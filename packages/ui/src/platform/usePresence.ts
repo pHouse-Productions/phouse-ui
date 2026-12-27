@@ -46,6 +46,7 @@ export const usePresence = (
           spring: spring && visible,
           native,
         }),
+      () => progress.setValue(goal),
       () => {
         settledAt.current = goal;
         if (!visible) setMounted(false);

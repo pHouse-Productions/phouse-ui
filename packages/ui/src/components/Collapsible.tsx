@@ -84,6 +84,7 @@ export const Collapsible = ({
       clearTimeout(timer);
       stop = runAnimation(
         () => move(progress, open ? 1 : 0, { native: false }),
+        () => progress.setValue(open ? 1 : 0),
         () => {
           setState({ open, settled: true });
           reportSettled();

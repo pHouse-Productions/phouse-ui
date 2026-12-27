@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useState, type ReactNode } from "react";
+import { act, Activity, useState, type ReactNode } from "react";
 import { Animated, Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -426,6 +426,64 @@ describe("HeightTransition on a phone", () => {
     view.leave();
     view.answer(1, 300);
     expect(start).not.toHaveBeenCalled();
+  });
+});
+
+describe("HeightTransition in a browser", () => {
+  const show = (step: string, mode: "visible" | "hidden" = "visible") => (
+    <UIProvider reducedMotion={false}>
+      <Activity mode={mode}>
+        <HeightTransition step={step}>
+          <Text testID="inside">{step}</Text>
+        </HeightTransition>
+      </Activity>
+    </UIProvider>
+  );
+  const frame = () =>
+    byTestId("inside")?.parentElement?.parentElement?.style.height;
+  /** Stops the clock on the way from 100 to 300. */
+  const startMoving = async () => {
+    contentHeight = 100;
+    const view = render(show("a"));
+    view.rerender(show("b"));
+    contentHeight = 300;
+    view.rerender(show("c"));
+    await wait(60);
+    const height = Number.parseFloat(frame() ?? "");
+    expect(height).toBeGreaterThan(100);
+    expect(height).toBeLessThan(300);
+    return { ...view, height };
+  };
+
+  it("lets go of its height when React hides it halfway", async () => {
+    const { rerender } = await startMoving();
+    rerender(show("c", "hidden"));
+    await settle();
+    rerender(show("c"));
+    expect(frame()).toBe("");
+    // The next step moves as usual.
+    contentHeight = 200;
+    rerender(show("d"));
+    expect(frame()).toBe("300px");
+    await settle();
+    expect(frame()).toBe("");
+  });
+
+  it("stops when it is unmounted halfway", async () => {
+    const { rerender } = await startMoving();
+    rerender(null);
+    expect(vi.getTimerCount()).toBe(0);
+    await settle();
+    expect(byTestId("inside")).toBeNull();
+  });
+
+  it("turns around from where it is", async () => {
+    const { rerender, height } = await startMoving();
+    contentHeight = 100;
+    rerender(show("d"));
+    expect(Number.parseFloat(frame() ?? "")).toBeCloseTo(height);
+    await settle();
+    expect(frame()).toBe("");
   });
 });
 

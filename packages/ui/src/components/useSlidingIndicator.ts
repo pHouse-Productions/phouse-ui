@@ -47,6 +47,10 @@ export const useSlidingIndicator = <Value extends string>(
           move(width, targetWidth, options),
         ]),
       () => {
+        left.setValue(x);
+        width.setValue(targetWidth);
+      },
+      () => {
         isMoving.current = false;
       },
     );

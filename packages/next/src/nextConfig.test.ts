@@ -37,6 +37,25 @@ describe("withPhouseUi and the types of Next.js", () => {
     expect(results[3]?.turbopack?.resolveAlias).toHaveProperty("canvas", false);
   });
 
+  it("takes a webpack function typed by NextConfig", () => {
+    const nextConfig: NextConfig = {
+      webpack: (config, { isServer }) => ({
+        ...config,
+        devtool: isServer ? false : "source-map",
+      }),
+    };
+    const config = withPhouseUi(nextConfig);
+    const result: NextConfig = config;
+    expect(result.webpack).toBeTypeOf("function");
+    class DefinePlugin {}
+    expect(
+      config.webpack({}, { isServer: false, webpack: { DefinePlugin } }),
+    ).toMatchObject({
+      devtool: "source-map",
+      resolve: { alias: { "react-native$": "react-native-web" } },
+    });
+  });
+
   it("still finds a mistake in the settings it reads", () => {
     const wrong = { turbopack: { resolveExtensions: ".ts" } };
     type Accepts<Config> = Config extends Parameters<typeof withPhouseUi>[0]

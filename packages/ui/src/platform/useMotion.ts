@@ -61,6 +61,9 @@ export const useMove = () => {
   );
 };
 
+/** Strict Mode interrupts once, or twice when a view waits for a measurement. */
+const maxRestarts = 3;
+
 /**
  * Runs an animation to its end and returns a function that stops it.
  *
@@ -68,12 +71,17 @@ export const useMove = () => {
  * detaches. Strict Mode detaches and attaches every new view once, but does not run
  * the effects of a parent that was already there again. So a view that mounts to
  * animate in would stay invisible. This starts the animation again from where it is.
+ *
+ * Something that keeps interrupting it wins after a few times. Then `jump` puts the
+ * values at their end, so nothing stays halfway, and `onEnd` runs as usual.
  */
 export const runAnimation = (
   create: () => Animated.CompositeAnimation,
+  jump: () => void,
   onEnd?: () => void,
 ): (() => void) => {
   let isStopped = false;
+  let restarts = 0;
   let animation: Animated.CompositeAnimation | undefined;
   const start = () => {
     animation = create();
@@ -82,7 +90,14 @@ export const runAnimation = (
       // Later, because the value is still detaching.
       else if (!isStopped)
         void Promise.resolve().then(() => {
-          if (!isStopped) start();
+          if (isStopped) return;
+          if (restarts < maxRestarts) {
+            restarts += 1;
+            start();
+          } else {
+            jump();
+            onEnd?.();
+          }
         });
     });
   };
@@ -110,6 +125,7 @@ export const useToggleValue = (
     settledAt.current = null;
     return runAnimation(
       () => move(value, goal, { duration, easing, spring, native }),
+      () => value.setValue(goal),
       () => {
         settledAt.current = goal;
       },

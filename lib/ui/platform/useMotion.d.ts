@@ -22,8 +22,11 @@ export declare const useMove: () => (value: Animated.Value, toValue: number, { d
  * detaches. Strict Mode detaches and attaches every new view once, but does not run
  * the effects of a parent that was already there again. So a view that mounts to
  * animate in would stay invisible. This starts the animation again from where it is.
+ *
+ * Something that keeps interrupting it wins after a few times. Then `jump` puts the
+ * values at their end, so nothing stays halfway, and `onEnd` runs as usual.
  */
-export declare const runAnimation: (create: () => Animated.CompositeAnimation, onEnd?: () => void) => (() => void);
+export declare const runAnimation: (create: () => Animated.CompositeAnimation, jump: () => void, onEnd?: () => void) => (() => void);
 /**
  * A value that follows `active` between 0 and 1. It starts settled, and turns
  * around from wherever it is when `active` changes on the way.

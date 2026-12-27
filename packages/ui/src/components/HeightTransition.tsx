@@ -59,6 +59,7 @@ export const HeightTransition = ({
       let hasEnded = false;
       const stop = runAnimation(
         () => move(height, next, { native: false }),
+        () => height.setValue(next),
         () => {
           hasEnded = true;
           stopRunning.current = null;
