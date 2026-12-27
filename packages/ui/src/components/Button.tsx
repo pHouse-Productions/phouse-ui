@@ -1,0 +1,189 @@
+import { createContext, useContext, type Ref } from "react";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+  type ViewInstance,
+} from "react-native";
+import { useFocusRing, useInteraction } from "../platform/useInteraction";
+import { usePressScale } from "../platform/useMotion";
+import { useResponsive } from "../platform/useResponsive";
+import { isWeb, webProps } from "../platform/web";
+import { splitIconStyle, useSlots, type SlotProps } from "../theme/slots";
+import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
+import { getDensityScale } from "../tokens/density";
+import { getControlHeight, type ControlSize } from "../tokens/scales";
+import { getButtonColors, type ButtonVariant } from "./buttonColors";
+import { AnimatedPressable } from "./AnimatedPressable";
+import type { IconComponent } from "./icon";
+import { SlotIcon } from "./SlotIcon";
+import { Text } from "./Text";
+
+export type ButtonProps = SlotProps<"Button"> & {
+  children: string;
+  onPress?: () => void;
+  variant?: ButtonVariant;
+  size?: ControlSize;
+  leftIcon?: IconComponent;
+  rightIcon?: IconComponent;
+  loading?: boolean;
+  disabled?: boolean;
+  fullWidth?: boolean;
+  /** Overrides the visible label when it lacks context, such as "Edit". */
+  "aria-label"?: string;
+  /** For a button that opens and closes something. `useDisclosure` sets these. */
+  "aria-expanded"?: boolean;
+  "aria-controls"?: string;
+  /** What the button opens. Web only. */
+  "aria-haspopup"?: "menu" | "dialog" | "listbox";
+  /** For a button that stays on or off. */
+  "aria-pressed"?: boolean;
+  testID?: string;
+  ref?: Ref<ViewInstance>;
+};
+
+/** Lets stacked action rows stretch their buttons without a prop on each. */
+export const FillButtonsContext = createContext(false);
+
+export const Button = ({
+  children,
+  onPress,
+  variant = "primary",
+  size = "md",
+  leftIcon,
+  rightIcon,
+  loading = false,
+  disabled = false,
+  fullWidth = false,
+  "aria-label": ariaLabel,
+  "aria-expanded": ariaExpanded,
+  "aria-controls": ariaControls,
+  "aria-haspopup": ariaHasPopup,
+  "aria-pressed": ariaPressed,
+  styles: slotStyles,
+  style,
+  testID,
+  ref,
+}: ButtonProps) => {
+  const { colors, density, spacing } = useTheme();
+  const styles = useStyles();
+  const slot = useSlots("Button", slotStyles);
+  const fill = useContext(FillButtonsContext) || fullWidth;
+  const { touch } = useResponsive();
+  const { hovered, pressed, focusVisible, interactionProps } = useInteraction();
+  const focusRing = useFocusRing(focusVisible);
+  const palette = getButtonColors(colors, variant, {
+    hovered,
+    pressed,
+    disabled,
+  });
+  const horizontalPadding = getDensityScale(density).space(
+    { sm: spacing.md, toolbar: spacing.md, md: spacing.lg, lg: 20 }[size],
+  );
+  const labelStyle = slot("label", [styles.label, { color: palette.content }]);
+  // Icons and the spinner follow a custom label color.
+  const { color: ink } = splitIconStyle(labelStyle, palette.content);
+  const iconSize = size === "sm" || size === "toolbar" ? 14 : 16;
+  const frame = slot(
+    [
+      "root",
+      variant,
+      hovered && "hovered",
+      pressed && "pressed",
+      disabled && "disabled",
+    ],
+    [
+      styles.base,
+      {
+        minHeight: getControlHeight(size, touch, density),
+        paddingHorizontal: horizontalPadding,
+        backgroundColor: palette.background,
+        borderColor: palette.border,
+      },
+      fill && styles.fill,
+      focusRing,
+    ],
+    style,
+  );
+  const pressScale = usePressScale(
+    pressed,
+    StyleSheet.flatten(frame)?.transform,
+  );
+  return (
+    <View style={styles.hug}>
+      <AnimatedPressable
+        {...interactionProps}
+        {...webProps({
+          "aria-controls": ariaControls,
+          "aria-haspopup": ariaHasPopup,
+          "aria-pressed": ariaPressed,
+        })}
+        ref={ref}
+        role="button"
+        aria-label={ariaLabel ?? children}
+        aria-busy={loading}
+        aria-expanded={ariaExpanded}
+        // Phones have no "pressed" state, so they say "selected".
+        aria-selected={isWeb ? undefined : ariaPressed}
+        disabled={disabled || loading}
+        onPress={onPress}
+        testID={testID}
+        style={[frame, pressScale]}
+      >
+        <View
+          style={slot("content", [styles.content, loading && styles.hidden])}
+        >
+          {leftIcon && (
+            <SlotIcon
+              icon={leftIcon}
+              size={iconSize}
+              color={palette.content}
+              style={slot("icon", { color: ink })}
+            />
+          )}
+          <Text
+            variant={size === "lg" ? "body" : "label"}
+            numberOfLines={1}
+            style={labelStyle}
+          >
+            {children}
+          </Text>
+          {rightIcon && (
+            <SlotIcon
+              icon={rightIcon}
+              size={iconSize}
+              color={palette.content}
+              style={slot("icon", { color: ink })}
+            />
+          )}
+        </View>
+        {loading && (
+          <View style={styles.spinner}>
+            <ActivityIndicator size={16} color={ink} />
+          </View>
+        )}
+      </AnimatedPressable>
+    </View>
+  );
+};
+
+const useStyles = createThemedStyles(({ borders, radii, spacing }) => ({
+  // Keeps content width in a column and follows alignment in a row.
+  hug: { flexDirection: "row" },
+  base: {
+    alignItems: "center",
+    borderRadius: radii.md,
+    borderWidth: borders.width,
+    flexShrink: 0,
+    justifyContent: "center",
+  },
+  fill: { flexGrow: 1, flexShrink: 1 },
+  content: { alignItems: "center", flexDirection: "row", gap: spacing.sm },
+  label: { fontWeight: "600" },
+  hidden: { opacity: 0 },
+  spinner: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+}));

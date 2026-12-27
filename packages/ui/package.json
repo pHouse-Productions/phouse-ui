@@ -1,0 +1,56 @@
+{
+  "name": "@phouse/ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Universal React Native and web components with curated themes.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens/*": "./src/tokens/*.ts",
+    "./theme/*": "./src/theme/*.ts",
+    "./utils/*": "./src/utils/*.ts",
+    "./components/recordFormModel": "./src/components/recordFormModel.ts",
+    "./AGENT_GUIDE.md": "./AGENT_GUIDE.md"
+  },
+  "files": [
+    "src",
+    "AGENT_GUIDE.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "lucide-react-native": "^1.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-native": ">=0.88",
+    "react-native-safe-area-context": ">=5",
+    "react-native-svg": ">=15",
+    "zod": "^3.23.0 || ^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.4",
+    "@types/react-dom": "^19.0.0",
+    "happy-dom": "^21.0.4",
+    "lucide-react-native": "^1.96.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7",
+    "zod3": "npm:zod@3.23.8"
+  }
+}

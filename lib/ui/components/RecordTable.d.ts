@@ -1,0 +1,65 @@
+import { type ReactNode } from "react";
+import type { TableDisplay } from "../hooks/useTableDisplay.js";
+import { type UseRecordTableOptions } from "../hooks/useRecordTable.js";
+import { type SlotProps } from "../theme/slots.js";
+import { type RecordColumn } from "./recordColumn.js";
+import type { RecordFilter } from "./recordQuery.js";
+import { type RecordBulkAction } from "./recordTableParts.js";
+export type { RecordColumn } from "./recordColumn.js";
+export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTableOptions<Row>, "mode" | "search" | "onSearchChange" | "sort" | "initialSort" | "onSortChange" | "filterValues" | "onFiltersChange" | "isFiltered" | "onResetFilters" | "totalCount" | "hasMore" | "loadingMore" | "onLoadMore"> & {
+    "aria-label": string;
+    rows: readonly Row[];
+    columns: readonly RecordColumn<Row>[];
+    getRowId: (row: Row) => string;
+    /** Names the row for screen readers, for example "Open PR-2048". */
+    getRowLabel?: (row: Row) => string;
+    onRowPress?: (row: Row) => void;
+    /** Marks the row whose record is open beside the list or over it. */
+    activeRowId?: string | null;
+    /** Buttons for one row, such as an `ActionMenu`. They never open the row. */
+    rowActions?: (row: Row) => ReactNode;
+    /** Width of the `rowActions` column. Defaults to 44. */
+    rowActionsWidth?: number;
+    searchable?: boolean;
+    searchPlaceholder?: string;
+    filters?: readonly RecordFilter<Row>[];
+    /**
+     * Pass `useFilterBar()` to share it with a `FilterBar`. Hides the table's own
+     * search. The bar then also shows this table's sort, columns and refresh.
+     */
+    filterState?: UseRecordTableOptions<Row>["filterState"];
+    /** Shows this many rows at first, with a "Load more" button for the rest. */
+    pageSize?: number;
+    /** Shown when there are no rows at all. */
+    emptyState?: ReactNode;
+    /** The first rows are on their way. */
+    loading?: boolean;
+    /** Newer rows are on their way. The current ones stay. */
+    refreshing?: boolean;
+    /**
+     * Loads the list again. Adds a refresh button to the toolbar. For pull to
+     * refresh on phones, give the `KeyboardSafeView` around it the same function.
+     */
+    onRefresh?: () => void;
+    /**
+     * Column choices and the table or cards view, from `useTableDisplay`. Adds
+     * their buttons to the toolbar, and to the phone filter sheet.
+     */
+    display?: TableDisplay;
+    /** Loaded rows stay under a message. Without rows it fills the table. */
+    error?: string | Error | null;
+    onRetry?: () => void;
+    /** Adds a box to each row, and one that ticks every visible row. */
+    selectable?: boolean;
+    /** Controls the ticked rows. Leave it out to let the table own them. */
+    selectedIds?: readonly string[];
+    onSelectedIdsChange?: (ids: string[]) => void;
+    /** Buttons that show while rows are ticked. */
+    bulkActions?: readonly RecordBulkAction[];
+};
+/**
+ * Records in rows, or in cards on a phone. By default it searches, sorts and
+ * pages `rows` itself. With `mode="server"` it shows `rows` as they are, and your
+ * server does that work.
+ */
+export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, activeRowId, rowActions, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;

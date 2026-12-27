@@ -1,0 +1,573 @@
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  View,
+  type GestureResponderEvent,
+} from "react-native";
+import { useFocusRing, useInteraction } from "../platform/useInteraction";
+import { usePresence } from "../platform/usePresence";
+import { useResponsive } from "../platform/useResponsive";
+import { isWeb, toElement, webProps } from "../platform/web";
+import {
+  splitIconStyle,
+  useSlots,
+  type SlotProps,
+  type SlotResolver,
+} from "../theme/slots";
+import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
+import { ThemeRegion } from "../theme/ThemeRegion";
+import { getDensityScale } from "../tokens/density";
+import { Badge } from "./Badge";
+import { Chevron } from "./Chevron";
+import { Collapsible } from "./Collapsible";
+import { HeightTransition } from "./HeightTransition";
+import {
+  getSideMenuItemLabel,
+  opensElsewhere,
+  selectSideMenuItem,
+  type SideMenuItem,
+  type SideMenuSection,
+} from "./sideMenuModel";
+import { SlotIcon } from "./SlotIcon";
+import { Text } from "./Text";
+
+type SideMenuContextValue = {
+  collapsed: boolean;
+  /** 1 while the labels are in full view. They fade as the menu becomes a rail. */
+  labels?: Animated.Value;
+};
+
+const SideMenuContext = createContext<SideMenuContextValue>({
+  collapsed: false,
+});
+
+/** The menu's labels leave and return in step with the width of the sidebar. */
+export const useRailTransition = (collapsed: boolean) => {
+  const { mounted, progress } = usePresence(!collapsed, {
+    appear: false,
+    enter: "normal",
+    exit: "normal",
+    easing: "standard",
+    // The width needs it, and both have to keep the same time.
+    native: false,
+  });
+  return { isRail: collapsed && !mounted, labels: progress };
+};
+
+/** Lets brand and footer content switch to an icon-only form in the rail. */
+export const useSideMenu = (): { collapsed: boolean } => {
+  const { collapsed } = useContext(SideMenuContext);
+  return { collapsed };
+};
+
+export type SideMenuProps = SlotProps<"SideMenu"> & {
+  sections: readonly SideMenuSection[];
+  activeId?: string;
+  onSelectItem?: (item: SideMenuItem) => void;
+  /** Logo and app name. `SideMenuBrand` also handles the collapsed rail. */
+  brand?: ReactNode;
+  /** Account, workspace or theme summary, pinned to the bottom. */
+  footer?: ReactNode;
+  /** Shows icons only. */
+  collapsed?: boolean;
+  /** A compact control beside the brand, such as close or collapse. */
+  headerAction?: ReactNode;
+  /** Keeps 44px rows at every width. Touch layouts always have them. */
+  roomy?: boolean;
+  /** Names the navigation landmark. */
+  "aria-label"?: string;
+};
+
+/** The menu itself, filling its parent. `AppShell` places it for you. */
+export const SideMenu = (props: SideMenuProps) => (
+  <ThemeRegion name="menu">
+    <Menu {...props} />
+  </ThemeRegion>
+);
+
+const Menu = ({
+  sections,
+  activeId,
+  onSelectItem,
+  brand,
+  footer,
+  collapsed = false,
+  headerAction,
+  roomy = false,
+  "aria-label": ariaLabel = "Main navigation",
+  styles: slotStyles,
+  style,
+}: SideMenuProps) => {
+  const styles = useStyles();
+  const slot = useSlots("SideMenu", slotStyles);
+  const { theme, density } = useTheme();
+  const { row } = getDensityScale(density);
+  const { touch } = useResponsive();
+  const { isRail, labels } = useRailTransition(collapsed);
+  return (
+    <SideMenuContext.Provider value={{ collapsed: isRail, labels }}>
+      <View
+        style={slot(
+          "root",
+          [styles.menu, theme.regions?.menu && styles.menuFilled],
+          style,
+        )}
+      >
+        {(brand || headerAction) && (
+          <HeightTransition step={isRail}>
+            <View
+              style={slot("header", [
+                styles.header,
+                isRail && styles.headerCollapsed,
+              ])}
+            >
+              {brand && (
+                <View style={isRail ? undefined : styles.brand}>{brand}</View>
+              )}
+              {headerAction}
+            </View>
+          </HeightTransition>
+        )}
+        <ScrollView
+          role="navigation"
+          aria-label={ariaLabel}
+          style={styles.scroll}
+          contentContainerStyle={styles.sections}
+        >
+          {sections.map((section, index) => (
+            <MenuSection
+              key={section.title ?? index}
+              section={section}
+              isFirst={index === 0}
+              activeId={activeId}
+              collapsed={collapsed}
+              rowHeight={roomy || touch ? row.touch : row.pointer}
+              slot={slot}
+            >
+              {section.items.map((item) => (
+                <MenuItem
+                  key={item.id}
+                  item={item}
+                  active={item.id === activeId}
+                  collapsed={isRail}
+                  labels={labels}
+                  height={roomy || touch ? row.touch : row.pointer}
+                  slot={slot}
+                  onSelect={() => selectSideMenuItem(item, onSelectItem)}
+                />
+              ))}
+            </MenuSection>
+          ))}
+        </ScrollView>
+        {footer && (
+          <View
+            style={slot("footer", [
+              styles.footer,
+              isRail && styles.footerCollapsed,
+            ])}
+          >
+            {footer}
+          </View>
+        )}
+      </View>
+    </SideMenuContext.Provider>
+  );
+};
+
+const MenuSection = ({
+  section: { title, items, collapsible = false, defaultOpen = true },
+  isFirst,
+  activeId,
+  collapsed,
+  rowHeight,
+  slot,
+  children,
+}: {
+  section: SideMenuSection;
+  isFirst: boolean;
+  activeId: string | undefined;
+  collapsed: boolean;
+  rowHeight: number;
+  slot: SlotResolver<"SideMenu">;
+  children: ReactNode;
+}) => {
+  const styles = useStyles();
+  const { spacing } = useTheme();
+  const contentId = useId();
+  const holdsActive = items.some(({ id }) => id === activeId);
+  const [state, setState] = useState({
+    isOpen: defaultOpen || holdsActive,
+    holdsActive,
+  });
+  // The place someone just went to must not stay hidden.
+  if (state.holdsActive !== holdsActive)
+    setState({ isOpen: state.isOpen || holdsActive, holdsActive });
+  const canClose = collapsible && title !== undefined;
+  const isOpen = !canClose || state.isOpen;
+  return (
+    <View
+      role="group"
+      aria-label={title}
+      style={slot("section", styles.section)}
+    >
+      {!isFirst && (
+        <Collapsible open={collapsed} gap={spacing.xxs} unmountOnCollapse>
+          <View style={styles.sectionDivider} />
+        </Collapsible>
+      )}
+      {title && (
+        <Collapsible open={!collapsed} gap={spacing.xxs} unmountOnCollapse>
+          {canClose ? (
+            <SectionButton
+              title={title}
+              isOpen={isOpen}
+              contentId={contentId}
+              height={rowHeight}
+              slot={slot}
+              onPress={() => setState({ isOpen: !isOpen, holdsActive })}
+            />
+          ) : (
+            <Text
+              variant="caption"
+              tone="subtle"
+              numberOfLines={1}
+              style={slot("sectionTitle", styles.sectionTitle)}
+            >
+              {title}
+            </Text>
+          )}
+        </Collapsible>
+      )}
+      <Collapsible
+        id={contentId}
+        open={isOpen || collapsed}
+        gap={spacing.xxs}
+        styles={{ content: styles.section }}
+      >
+        {children}
+      </Collapsible>
+    </View>
+  );
+};
+
+const SectionButton = ({
+  title,
+  isOpen,
+  contentId,
+  height,
+  slot,
+  onPress,
+}: {
+  title: string;
+  isOpen: boolean;
+  contentId: string;
+  height: number;
+  slot: SlotResolver<"SideMenu">;
+  onPress: () => void;
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { hovered, pressed, focusVisible, interactionProps } = useInteraction();
+  const focusRing = useFocusRing(focusVisible, -2);
+  return (
+    <Pressable
+      {...interactionProps}
+      role="button"
+      aria-label={title}
+      aria-expanded={isOpen}
+      {...webProps({ "aria-controls": contentId })}
+      onPress={onPress}
+      testID={`side-menu-section-${title}`}
+      style={[
+        styles.sectionButton,
+        { minHeight: height },
+        hovered && styles.itemHovered,
+        pressed && styles.itemPressed,
+        focusRing,
+      ]}
+    >
+      <View style={styles.itemLabel}>
+        <Text
+          variant="caption"
+          tone="subtle"
+          numberOfLines={1}
+          style={slot("sectionTitle", [
+            styles.sectionTitle,
+            styles.sectionButtonTitle,
+          ])}
+        >
+          {title}
+        </Text>
+      </View>
+      <Chevron
+        open={isOpen}
+        size={16}
+        color={colors.textSubtle}
+        style={slot("sectionChevron")}
+      />
+    </Pressable>
+  );
+};
+
+const MenuItem = ({
+  item,
+  active,
+  collapsed,
+  labels,
+  height,
+  slot,
+  onSelect,
+}: {
+  item: SideMenuItem;
+  active: boolean;
+  collapsed: boolean;
+  labels: Animated.Value;
+  height: number;
+  slot: SlotResolver<"SideMenu">;
+  onSelect: () => void;
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { hovered, pressed, focusVisible, interactionProps } = useInteraction();
+  const focusRing = useFocusRing(focusVisible, -2);
+  const { label, icon: Icon, badge, disabled = false, href } = item;
+  const isLink = isWeb && href !== undefined && !disabled;
+  const tone = disabled
+    ? colors.textSubtle
+    : active
+      ? colors.accentText
+      : hovered
+        ? colors.text
+        : colors.textMuted;
+  const labelStyle = slot(["itemLabel", active && "itemLabelActive"], {
+    color: tone,
+  });
+  const { color: ink } = splitIconStyle(labelStyle, tone);
+  const itemStyle = slot(
+    ["item", hovered && !disabled && "itemHovered", active && "itemActive"],
+    [
+      styles.item,
+      { height },
+      collapsed && styles.itemCollapsed,
+      !disabled && hovered && styles.itemHovered,
+      !disabled && pressed && styles.itemPressed,
+      active && styles.itemActive,
+      disabled && styles.itemDisabled,
+      focusRing,
+    ],
+  );
+
+  const press = (event: GestureResponderEvent) => {
+    if (isLink) {
+      if (opensElsewhere(event as object)) return;
+      event.preventDefault();
+    }
+    onSelect();
+  };
+
+  return (
+    <Pressable
+      {...interactionProps}
+      {...webProps({ "aria-current": active ? "page" : undefined })}
+      {...(isLink ? { href } : {})}
+      // The rail hides labels, so the browser shows them on hover.
+      ref={(node) => {
+        const element = toElement(node);
+        if (element) element.title = collapsed ? label : "";
+      }}
+      role={isLink ? "link" : "button"}
+      aria-label={getSideMenuItemLabel(item)}
+      accessibilityState={{ selected: active, disabled }}
+      disabled={disabled}
+      onPress={press}
+      testID={`side-menu-item-${item.id}`}
+      style={itemStyle}
+    >
+      {Icon ? (
+        <SlotIcon
+          icon={Icon}
+          size={18}
+          color={tone}
+          strokeWidth={1.75}
+          // It follows a custom label color.
+          style={slot(["itemIcon", active && "itemIconActive"], { color: ink })}
+        />
+      ) : (
+        collapsed && (
+          <Text variant="label" style={labelStyle}>
+            {label.charAt(0).toUpperCase()}
+          </Text>
+        )
+      )}
+      {!collapsed && (
+        <Animated.View style={[styles.itemLabel, { opacity: labels }]}>
+          <Text variant="label" numberOfLines={1} style={labelStyle}>
+            {label}
+          </Text>
+        </Animated.View>
+      )}
+      {badge !== undefined &&
+        (collapsed ? (
+          <View style={styles.badgeDot} />
+        ) : (
+          <Animated.View style={{ opacity: labels }}>
+            <Badge size="sm" tone={active ? "accent" : "neutral"}>
+              {String(badge)}
+            </Badge>
+          </Animated.View>
+        ))}
+    </Pressable>
+  );
+};
+
+export type SideMenuBrandProps = SlotProps<"SideMenuBrand"> & {
+  /** Logo, about 24px. The rail shows only this. */
+  mark: ReactNode;
+  name: string;
+  subtitle?: string;
+};
+
+export const SideMenuBrand = ({
+  mark,
+  name,
+  subtitle,
+  styles: slotStyles,
+  style,
+}: SideMenuBrandProps) => {
+  const styles = useStyles();
+  const slot = useSlots("SideMenuBrand", slotStyles);
+  const { collapsed, labels } = useContext(SideMenuContext);
+  return (
+    <View style={slot("root", styles.brandRow, style)}>
+      {mark}
+      {!collapsed && (
+        <Animated.View
+          style={[styles.brandText, labels && { opacity: labels }]}
+        >
+          <Text
+            variant="section"
+            numberOfLines={1}
+            style={slot("name", styles.brandName)}
+          >
+            {name}
+          </Text>
+          {subtitle && (
+            <Text
+              variant="caption"
+              tone="subtle"
+              numberOfLines={1}
+              style={slot("subtitle")}
+            >
+              {subtitle}
+            </Text>
+          )}
+        </Animated.View>
+      )}
+    </View>
+  );
+};
+
+const useStyles = createThemedStyles(
+  ({ borders, colors, density, radii, spacing, typography }) => {
+    const { bar, space } = getDensityScale(density);
+    return {
+      menu: { flex: 1 },
+      menuFilled: { backgroundColor: colors.surface },
+      header: {
+        alignItems: "center",
+        flexDirection: "row",
+        gap: spacing.sm,
+        minHeight: bar,
+        paddingLeft: spacing.xl,
+        paddingRight: spacing.sm,
+        paddingVertical: spacing.sm,
+      },
+      headerCollapsed: {
+        flexDirection: "column",
+        paddingLeft: 0,
+        paddingRight: 0,
+        paddingTop: spacing.lg,
+      },
+      brand: { flex: 1, minWidth: 0 },
+      brandRow: { alignItems: "center", flexDirection: "row", gap: 10 },
+      brandText: { flex: 1, minWidth: 0 },
+      brandName: {
+        letterSpacing: -0.3,
+        // Larger type needs more room, or its tall letters lose their tops.
+        lineHeight: Math.max(
+          20,
+          Math.round(typography.section.fontSize * 1.25),
+        ),
+      },
+      scroll: { flex: 1 },
+      sections: {
+        gap: space(spacing.lg),
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+      },
+      section: { gap: spacing.xxs },
+      sectionDivider: {
+        borderTopColor: colors.border,
+        borderTopWidth: borders.width,
+        height: space(spacing.lg),
+      },
+      sectionButton: {
+        alignItems: "center",
+        borderRadius: radii.md,
+        flexDirection: "row",
+        gap: spacing.sm,
+        paddingRight: spacing.md,
+      },
+      sectionButtonTitle: { paddingBottom: 0 },
+      sectionTitle: {
+        fontSize: 11,
+        fontWeight: "600",
+        letterSpacing: 0.6,
+        paddingBottom: spacing.xs,
+        paddingHorizontal: spacing.md,
+        textTransform: "uppercase",
+      },
+      item: {
+        alignItems: "center",
+        borderRadius: radii.md,
+        flexDirection: "row",
+        gap: 10,
+        paddingHorizontal: spacing.md,
+      },
+      itemCollapsed: { justifyContent: "center", paddingHorizontal: 0 },
+      itemHovered: { backgroundColor: colors.surfaceHover },
+      itemPressed: { backgroundColor: colors.surfacePressed },
+      itemActive: { backgroundColor: colors.accentSoft },
+      itemDisabled: { opacity: 0.6 },
+      itemLabel: { flex: 1, minWidth: 0 },
+      badgeDot: {
+        backgroundColor: colors.accent,
+        borderRadius: radii.full,
+        height: 6,
+        position: "absolute",
+        right: 6,
+        top: 6,
+        width: 6,
+      },
+      footer: {
+        borderTopColor: colors.border,
+        borderTopWidth: borders.width,
+        paddingHorizontal: spacing.xl,
+        paddingVertical: space(spacing.md),
+      },
+      footerCollapsed: {
+        alignItems: "center",
+        overflow: "hidden",
+        paddingHorizontal: 0,
+      },
+    };
+  },
+);

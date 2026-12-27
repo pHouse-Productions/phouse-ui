@@ -1,0 +1,142 @@
+import {
+  ActivityTimeline,
+  Banner,
+  Drawer,
+  RecordDetailView,
+  RecordForm,
+  Text,
+  useTheme,
+} from "@phouse/ui";
+import Check from "lucide-react-native/icons/check";
+import Clock from "lucide-react-native/icons/clock";
+import Pencil from "lucide-react-native/icons/pencil";
+import { useState } from "react";
+import { View } from "react-native";
+import { formatCurrency, formatDate } from "../../lib/format";
+import {
+  crewNames,
+  Job,
+  JobEditSchema,
+  jobFields,
+  statusDisplay,
+  type JobEdit,
+} from "./job";
+import { fillJob, sampleEmail } from "./mockAssistant";
+
+type JobTab = "details" | "activity" | "edit";
+
+export const JobInspector = ({
+  job,
+  visible,
+  onClose,
+  onChange,
+}: {
+  job: Job;
+  visible: boolean;
+  onClose: () => void;
+  onChange: (edit: Partial<JobEdit>) => void;
+}) => {
+  const { spacing } = useTheme();
+  const [tab, setTab] = useState<JobTab>("details");
+  return (
+    <Drawer
+      visible={visible}
+      onClose={onClose}
+      title={job.title}
+      hideHeader
+      scrollable={false}
+      size="full"
+    >
+      <RecordDetailView<JobTab>
+        title={job.title}
+        subtitle={`${job.id} at ${job.site}`}
+        status={statusDisplay[job.status]}
+        onClose={onClose}
+        primaryAction={
+          job.status === "done"
+            ? undefined
+            : {
+                label: "Mark done",
+                icon: Check,
+                onPress: () => onChange({ status: "done" }),
+              }
+        }
+        secondaryActions={[
+          { label: "Edit job", icon: Pencil, onPress: () => setTab("edit") },
+        ]}
+        overflowActions={[
+          {
+            label: "Wait for parts",
+            icon: Clock,
+            onPress: () => onChange({ status: "waiting" }),
+            disabled: job.status === "waiting",
+          },
+        ]}
+        metadata={[
+          { label: "Quote", value: formatCurrency(job.quote) },
+          { label: "Due", value: formatDate(job.due) },
+          { label: "Crew", value: crewNames[job.crew] },
+          { label: "Priority", value: job.urgent ? "Urgent" : "Standard" },
+        ]}
+        tab={tab}
+        onTabChange={setTab}
+        tabs={[
+          {
+            value: "details",
+            label: "Details",
+            content: (
+              <View style={{ gap: spacing.lg }}>
+                {Job.isOverdue(job) && (
+                  <Banner tone="warning" title="Past its due date">
+                    Agree a new date with the site contact.
+                  </Banner>
+                )}
+                <View style={{ gap: spacing.xs }}>
+                  <Text variant="label" tone="muted">
+                    Site contact
+                  </Text>
+                  <Text>{job.contact}</Text>
+                </View>
+                <View style={{ gap: spacing.xs }}>
+                  <Text variant="label" tone="muted">
+                    Notes
+                  </Text>
+                  <Text>{job.notes ?? "No notes yet."}</Text>
+                </View>
+              </View>
+            ),
+          },
+          {
+            value: "activity",
+            label: "Activity",
+            count: job.activity.length,
+            content: <ActivityTimeline items={job.activity} />,
+          },
+          {
+            value: "edit",
+            label: "Edit",
+            content: (
+              <RecordForm
+                // A change made elsewhere starts the form from the new values.
+                key={job.activity.length}
+                schema={JobEditSchema}
+                fields={jobFields}
+                initialValues={job}
+                onAiFill={fillJob}
+                aiFill={{
+                  samples: [{ label: "Use sample email", prompt: sampleEmail }],
+                }}
+                submitLabel="Save job"
+                onSubmit={async (values) => {
+                  await new Promise((resolve) => setTimeout(resolve, 300));
+                  onChange(values);
+                  setTab("details");
+                }}
+              />
+            ),
+          },
+        ]}
+      />
+    </Drawer>
+  );
+};

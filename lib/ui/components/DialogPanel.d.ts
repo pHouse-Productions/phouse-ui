@@ -1,0 +1,21 @@
+import { type ReactNode } from "react";
+import { type SlotProps } from "../theme/slots.js";
+export type DialogPanelProps = SlotProps<"Dialog"> & {
+    visible: boolean;
+    onClose: () => void;
+    title: string;
+    description?: string;
+    children?: ReactNode;
+    /** Actions in reading order: secondary first, primary last. */
+    footer?: ReactNode;
+    size?: "sm" | "md" | "lg";
+    /** Blocks Escape, backdrop and close-button dismissal while work runs. */
+    busy?: boolean;
+    /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
+    dismissKeyboardOnOpen?: boolean;
+    role?: "dialog" | "alertdialog";
+    /** Links the panel to its trigger. Pass `useDisclosure().id`. */
+    id?: string;
+};
+/** A dialog that never asks before it closes. `Dialog` adds that. */
+export declare const DialogPanel: (props: DialogPanelProps) => import("react").JSX.Element;

@@ -1,0 +1,88 @@
+{
+  "name": "phouse-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Universal React Native + Web (Expo & Next.js) UI components and vertical-SaaS app kit.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pHouse-Productions/phouse-ui.git"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./lib/ui/index.d.ts",
+      "default": "./lib/ui/index.js"
+    },
+    "./app-kit": {
+      "types": "./lib/app-kit/index.d.ts",
+      "default": "./lib/app-kit/index.js"
+    },
+    "./utils/dateOnly": {
+      "types": "./lib/ui/utils/dateOnly.d.ts",
+      "default": "./lib/ui/utils/dateOnly.js"
+    },
+    "./next": {
+      "types": "./lib/next/index.d.ts",
+      "default": "./lib/next/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "README.md",
+    "LICENSE",
+    "packages/ui/AGENT_GUIDE.md",
+    "packages/app-kit/AGENT_GUIDE.md"
+  ],
+  "packageManager": "pnpm@12.24.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @phouse/ui-showcase dev",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build:web": "pnpm --filter @phouse/ui-showcase export:web",
+    "serve:web": "node scripts/serve-web.mjs",
+    "build:lib": "node scripts/build-lib.mjs",
+    "build:lib:check": "node scripts/build-lib.mjs --check"
+  },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "lucide-react-native": "^1.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-native": ">=0.88",
+    "react-native-safe-area-context": ">=5",
+    "react-native-svg": ">=15",
+    "react-native-web": ">=0.21",
+    "zod": "^3.23.0 || ^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-query": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "react-native-web": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  }
+}

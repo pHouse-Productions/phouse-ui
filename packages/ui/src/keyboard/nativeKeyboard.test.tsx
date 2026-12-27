@@ -1,0 +1,170 @@
+// @vitest-environment happy-dom
+import { act, type ReactNode } from "react";
+import { Keyboard } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "../testing/render";
+import { ThemeProvider } from "../theme/ThemeProvider";
+import { movingKeyboardFrame, KeyboardFrameContext } from "./KeyboardFrame";
+import { KeyboardSafeView } from "./KeyboardSafeView";
+import { KeyboardStickyFooter } from "./KeyboardStickyFooter";
+
+const keyboard = vi.hoisted(() => {
+  const listeners = new Map<string, (event: object) => void>();
+  return {
+    listeners,
+    scheduleLayoutAnimation: vi.fn(),
+    metrics: () => undefined,
+    addListener: (name: string, listener: (event: object) => void) => {
+      const key = `${name}-${listeners.size}`;
+      listeners.set(key, listener);
+      return { remove: () => listeners.delete(key) };
+    },
+  };
+});
+const pull = vi.hoisted(() => ({
+  refreshing: false,
+  start: (): void => undefined,
+}));
+// Plays an iPhone: 844pt tall, with the keyboard's top at 500.
+vi.mock("react-native", async (load) => ({
+  ...(await load<object>()),
+  Keyboard: keyboard,
+  RefreshControl: ({
+    refreshing,
+    onRefresh,
+    children,
+  }: {
+    refreshing: boolean;
+    onRefresh: () => void;
+    children: ReactNode;
+  }) => {
+    pull.refreshing = refreshing;
+    pull.start = onRefresh;
+    return children;
+  },
+}));
+vi.mock("../platform/web", async (load) => ({
+  ...(await load<object>()),
+  isWeb: false,
+  isIos: true,
+}));
+
+const emit = (name: string, screenY = 500) =>
+  act(async () => {
+    const event = {
+      duration: 250,
+      easing: "keyboard",
+      endCoordinates: {
+        screenX: 0,
+        screenY,
+        width: 390,
+        height: 844 - Math.min(screenY, 500),
+      },
+    };
+    for (const [key, listener] of keyboard.listeners)
+      if (key.startsWith(`${name}-`)) listener(event);
+    // Boxes report their place on the next tick.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+const insets = { top: 47, right: 0, bottom: 34, left: 0 };
+const mount = (node: ReactNode) =>
+  render(
+    <ThemeProvider>
+      <SafeAreaInsetsContext.Provider value={insets}>
+        {node}
+      </SafeAreaInsetsContext.Provider>
+    </ThemeProvider>,
+  );
+const paddingOf = (zIndex: number) => {
+  const box = [...document.querySelectorAll("*")].find(
+    (element) => getComputedStyle(element).zIndex === String(zIndex),
+  );
+  return box && getComputedStyle(box).paddingBottom;
+};
+const footer = (
+  <KeyboardStickyFooter style={{ paddingBottom: 0, zIndex: 2 }}>
+    {null}
+  </KeyboardStickyFooter>
+);
+
+describe("with an iPhone keyboard", () => {
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 390, 844),
+    );
+  });
+
+  it("swaps the safe area for the keyboard's height, and back", async () => {
+    mount(<KeyboardSafeView style={{ zIndex: 1 }}>{null}</KeyboardSafeView>);
+    expect(paddingOf(1)).toBe("34px");
+    await emit("keyboardWillShow");
+    expect(paddingOf(1)).toBe("344px");
+    expect(Keyboard.scheduleLayoutAnimation).toHaveBeenCalled();
+    await emit("keyboardWillHide");
+    expect(paddingOf(1)).toBe("34px");
+  });
+
+  it("follows a keyboard that changes height while it is open", async () => {
+    mount(<KeyboardSafeView style={{ zIndex: 1 }}>{null}</KeyboardSafeView>);
+    await emit("keyboardWillShow");
+    await emit("keyboardWillChangeFrame", 440);
+    expect(paddingOf(1)).toBe("404px");
+    await emit("keyboardWillHide", 900);
+    await emit("keyboardWillChangeFrame", 900);
+    expect(paddingOf(1)).toBe("34px");
+  });
+
+  it("lifts a footer once inside a safe view", async () => {
+    mount(
+      <KeyboardSafeView scrollable={false} style={{ zIndex: 1 }}>
+        {footer}
+      </KeyboardSafeView>,
+    );
+    expect([paddingOf(1), paddingOf(2)]).toEqual(["0px", "34px"]);
+    await emit("keyboardWillShow");
+    expect([paddingOf(1), paddingOf(2)]).toEqual(["344px", "0px"]);
+  });
+
+  it("lifts a footer on its own", async () => {
+    mount(footer);
+    await emit("keyboardWillShow");
+    expect(paddingOf(2)).toBe("344px");
+  });
+
+  it("leaves the work to a sheet around it", async () => {
+    mount(
+      <KeyboardFrameContext.Provider value={movingKeyboardFrame}>
+        <KeyboardSafeView scrollable={false} style={{ zIndex: 1 }}>
+          {footer}
+        </KeyboardSafeView>
+      </KeyboardFrameContext.Provider>,
+    );
+    expect([paddingOf(1), paddingOf(2)]).toEqual(["0px", "0px"]);
+    await emit("keyboardWillShow");
+    expect([paddingOf(1), paddingOf(2)]).toEqual(["0px", "0px"]);
+  });
+});
+
+describe("pull to refresh", () => {
+  it.each([
+    ["finishes", true, () => Promise.resolve()],
+    ["fails", true, () => Promise.reject(new Error("Offline"))],
+    [
+      "throws at once",
+      false, // It is over before anything can draw.
+      () => {
+        throw new Error("Offline");
+      },
+    ],
+  ])("stops the spinner when the refresh %s", async (_name, spins, answer) => {
+    // An unhandled rejection would fail the whole run.
+    const onRefresh = vi.fn(answer);
+    mount(<KeyboardSafeView onRefresh={onRefresh}>{null}</KeyboardSafeView>);
+    act(() => pull.start());
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(pull.refreshing).toBe(spins);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    expect(pull.refreshing).toBe(false);
+  });
+});

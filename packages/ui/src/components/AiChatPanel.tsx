@@ -1,0 +1,493 @@
+import Check from "lucide-react-native/icons/check";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import SendHorizontal from "lucide-react-native/icons/send-horizontal";
+import { useEffect, useRef } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+} from "react-native";
+import {
+  useAiChat,
+  type AiChat,
+  type UseAiChatOptions,
+} from "../hooks/useAiChat";
+import { keyboardScrollProps } from "../keyboard/keyboard";
+import { KeyboardStickyFooter } from "../keyboard/KeyboardStickyFooter";
+import { useFocusRing, useInteraction } from "../platform/useInteraction";
+import { useResponsive } from "../platform/useResponsive";
+import { isSendKey } from "../platform/web";
+import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
+import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
+import { getDensityScale } from "../tokens/density";
+import { getControlHeight } from "../tokens/scales";
+import {
+  shouldFollowEnd,
+  type AiChatMessage,
+  type AiToolCall,
+} from "./aiChatModel";
+import { Banner } from "./Banner";
+import { Button } from "./Button";
+import { Collapsible } from "./Collapsible";
+import { Drawer } from "./Drawer";
+import { HitlActionCard } from "./HitlActionCard";
+import { IconButton } from "./IconButton";
+import { TextArea } from "./Input";
+import { Presence } from "./Presence";
+import { Heading, Text } from "./Text";
+
+export type AiChatPanelProps = SlotProps<"AiChatPanel"> &
+  UseAiChatOptions & {
+    title?: string;
+    description?: string;
+    /** Questions to start with, shown while the conversation is empty. */
+    suggestions?: readonly string[];
+    placeholder?: string;
+  } & (
+    | {
+        /** Fills its parent, which needs a height. */
+        presentation?: "embedded";
+        /** Set true when the panel reaches the bottom of the screen. */
+        safeArea?: boolean;
+      }
+    | {
+        /** A side drawer on wide screens and a full sheet on phones. */
+        presentation: "overlay";
+        visible: boolean;
+        onClose: () => void;
+      }
+  );
+
+/**
+ * A conversation with an assistant. It shows what the assistant is doing, and
+ * asks before anything is changed or sent.
+ */
+export const AiChatPanel = (props: AiChatPanelProps) => {
+  const {
+    title = "Assistant",
+    description,
+    suggestions = [],
+    placeholder = "Ask a question or describe a task",
+    styles: slotStyles,
+    style,
+  } = props;
+  const styles = useStyles();
+  const slot = useSlots("AiChatPanel", slotStyles);
+  // Out here, so closing the overlay keeps the conversation and the draft.
+  const chat = useAiChat(props);
+  const isOverlay = props.presentation === "overlay";
+  const content = (
+    <ChatContent
+      chat={chat}
+      suggestions={suggestions}
+      placeholder={placeholder}
+      safeArea={props.presentation !== "overlay" && props.safeArea === true}
+      isOverlay={isOverlay}
+      slot={slot}
+    />
+  );
+  if (isOverlay)
+    return (
+      <Drawer
+        visible={props.visible}
+        onClose={props.onClose}
+        title={title}
+        description={description}
+        scrollable={false}
+        size="full"
+        style={slot("root", undefined, style)}
+      >
+        {content}
+      </Drawer>
+    );
+  return (
+    <View
+      role="region"
+      aria-label={title}
+      style={slot("root", styles.panel, style)}
+    >
+      <View style={slot("header", styles.header)}>
+        <Heading level={2} variant="section" style={slot("title")}>
+          {title}
+        </Heading>
+        {description && (
+          <Text
+            variant="label"
+            tone="muted"
+            style={slot("description", styles.description)}
+          >
+            {description}
+          </Text>
+        )}
+      </View>
+      {content}
+    </View>
+  );
+};
+
+const ChatContent = ({
+  chat,
+  suggestions,
+  placeholder,
+  safeArea,
+  isOverlay,
+  slot,
+}: {
+  chat: AiChat;
+  suggestions: readonly string[];
+  placeholder: string;
+  safeArea: boolean;
+  /** Lines the content up with the drawer's own header. */
+  isOverlay: boolean;
+  slot: SlotResolver<"AiChatPanel">;
+}) => {
+  const styles = useStyles();
+  const { touch } = useResponsive();
+  const listRef = useRef<ScrollViewInstance>(null);
+  // Follow new messages, unless someone scrolled up to read.
+  const followsEnd = useRef(true);
+  const lastOffset = useRef(0);
+  const send = (text?: string) => {
+    followsEnd.current = true;
+    void chat.send(text);
+  };
+  const { density, motion, spacing } = useTheme();
+  const gap = getDensityScale(density).space(spacing.lg);
+  // Messages from before are in place. Only new ones move in.
+  const wasShown = useRef(false);
+  useEffect(() => {
+    wasShown.current = true;
+  }, []);
+  const isThinking = chat.isStreaming && chat.messages.at(-1)?.role === "user";
+  const isEmpty = chat.messages.length === 0;
+  return (
+    <View style={styles.fill}>
+      <ScrollView
+        {...keyboardScrollProps}
+        ref={listRef}
+        style={styles.fill}
+        contentContainerStyle={slot("messages", [
+          styles.messages,
+          isOverlay && styles.messagesOverlay,
+        ])}
+        scrollEventThrottle={100}
+        onScroll={({
+          nativeEvent: { contentOffset, contentSize, layoutMeasurement },
+        }) => {
+          followsEnd.current = shouldFollowEnd({
+            follows: followsEnd.current,
+            lastOffset: lastOffset.current,
+            offset: contentOffset.y,
+            viewHeight: layoutMeasurement.height,
+            contentHeight: contentSize.height,
+          });
+          lastOffset.current = contentOffset.y;
+        }}
+        onContentSizeChange={() => {
+          if (followsEnd.current)
+            listRef.current?.scrollToEnd({ animated: false });
+        }}
+      >
+        <View role="log" aria-label="Conversation" style={styles.log}>
+          {chat.messages.map((message) => (
+            <Presence
+              key={message.id}
+              visible
+              animateOnMount={wasShown.current}
+              from={{ opacity: 0, translateY: motion.distance.slide }}
+            >
+              <ChatMessage message={message} chat={chat} slot={slot} />
+            </Presence>
+          ))}
+        </View>
+        <Collapsible open={isThinking} gap={gap} unmountOnCollapse>
+          {isThinking && (
+            <Text variant="label" tone="subtle" role="status">
+              Thinking…
+            </Text>
+          )}
+        </Collapsible>
+        <Collapsible open={Boolean(chat.error)} gap={gap} unmountOnCollapse>
+          {chat.error && (
+            <Banner
+              tone="danger"
+              title={chat.error}
+              action={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onPress={() => {
+                    followsEnd.current = true;
+                    void chat.retry();
+                  }}
+                  testID="chat-retry"
+                >
+                  Try again
+                </Button>
+              }
+            />
+          )}
+        </Collapsible>
+        {isEmpty && suggestions.length > 0 && (
+          <View
+            role="group"
+            aria-label="Suggestions"
+            style={slot("suggestions", styles.suggestions)}
+          >
+            {suggestions.map((suggestion) => (
+              <SuggestionChip
+                key={suggestion}
+                label={suggestion}
+                slot={slot}
+                onPress={() => send(suggestion)}
+              />
+            ))}
+          </View>
+        )}
+      </ScrollView>
+      <KeyboardStickyFooter
+        safeArea={safeArea}
+        style={slot("composer", isOverlay && styles.composerOverlay)}
+      >
+        <View style={styles.composerRow}>
+          <TextArea
+            aria-label="Message"
+            placeholder={placeholder}
+            value={chat.draft}
+            onChangeText={chat.setDraft}
+            rows={2}
+            style={styles.composerInput}
+            testID="chat-input"
+            onKeyPress={(event) => {
+              // Phones send with the button, so Return can add a line.
+              if (touch || !isSendKey(event)) return;
+              event.preventDefault();
+              if (chat.canSend) send();
+            }}
+          />
+          <IconButton
+            icon={SendHorizontal}
+            variant="primary"
+            aria-label="Send message"
+            onPress={() => send()}
+            disabled={!chat.canSend}
+            testID="chat-send"
+          />
+        </View>
+      </KeyboardStickyFooter>
+    </View>
+  );
+};
+
+const ChatMessage = ({
+  message: { role, text, toolCalls = [], actions = [] },
+  chat,
+  slot,
+}: {
+  message: AiChatMessage;
+  chat: AiChat;
+  slot: SlotResolver<"AiChatPanel">;
+}) => {
+  const styles = useStyles();
+  if (role === "user")
+    return (
+      <View
+        aria-label={`You said: ${text ?? ""}`}
+        style={slot("userMessage", styles.userMessage)}
+      >
+        <Text style={slot("userText", styles.messageText)}>{text}</Text>
+      </View>
+    );
+  return (
+    <View style={slot("assistantMessage", styles.assistantMessage)}>
+      {toolCalls.length > 0 && (
+        <View style={styles.toolCalls}>
+          {toolCalls.map((toolCall) => (
+            <ToolCallPill key={toolCall.id} toolCall={toolCall} slot={slot} />
+          ))}
+        </View>
+      )}
+      {text && (
+        <Text selectable style={slot("assistantText", styles.messageText)}>
+          {text}
+        </Text>
+      )}
+      {actions.map((action) => (
+        <HitlActionCard
+          key={action.id}
+          action={action}
+          collapseDetails
+          onApprove={async ({ id }, approval) => {
+            // The card keeps its tick for a retry when this throws.
+            if (!(await chat.approveAction(id, approval)))
+              throw new Error("The action did not run.");
+          }}
+          onReject={async ({ id }) => {
+            await chat.rejectAction(id);
+          }}
+        />
+      ))}
+    </View>
+  );
+};
+
+const toolCallWords = {
+  running: "in progress",
+  done: "done",
+  error: "failed",
+} as const;
+
+const ToolCallPill = ({
+  toolCall: { label, status },
+  slot,
+}: {
+  toolCall: AiToolCall;
+  slot: SlotResolver<"AiChatPanel">;
+}) => {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const failed = status === "error";
+  return (
+    <View
+      role="status"
+      aria-label={`${label} ${toolCallWords[status]}`}
+      testID={`tool-call-${status}`}
+      style={slot("toolCall", [
+        styles.toolCall,
+        failed && { backgroundColor: colors.dangerSoft },
+      ])}
+    >
+      {status === "running" ? (
+        <ActivityIndicator size={12} color={colors.textMuted} />
+      ) : failed ? (
+        <CircleAlert size={14} color={colors.dangerText} strokeWidth={2} />
+      ) : (
+        <Check size={14} color={colors.successText} strokeWidth={2.5} />
+      )}
+      <Text
+        variant="caption"
+        tone={failed ? "danger" : "muted"}
+        style={slot("toolCallLabel", styles.toolCallLabel)}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+};
+
+const SuggestionChip = ({
+  label,
+  slot,
+  onPress,
+}: {
+  label: string;
+  slot: SlotResolver<"AiChatPanel">;
+  onPress: () => void;
+}) => {
+  const { density } = useTheme();
+  const styles = useStyles();
+  const { touch } = useResponsive();
+  const { hovered, focusVisible, interactionProps } = useInteraction();
+  const focusRing = useFocusRing(focusVisible);
+  const frame = slot("suggestion", [
+    styles.suggestion,
+    { minHeight: getControlHeight("md", touch, density) },
+    hovered && styles.suggestionHovered,
+    focusRing,
+  ]);
+  return (
+    <Pressable
+      {...interactionProps}
+      role="button"
+      aria-label={label}
+      onPress={onPress}
+      style={frame}
+      testID="chat-suggestion"
+    >
+      <Text variant="label">{label}</Text>
+    </Pressable>
+  );
+};
+
+const useStyles = createThemedStyles(
+  ({ borders, colors, density, radii, spacing, typography }) => {
+    const { space } = getDensityScale(density);
+    const edge = space(spacing.lg);
+    return {
+      panel: {
+        backgroundColor: colors.surface,
+        borderColor: colors.border,
+        borderRadius: radii.lg,
+        borderWidth: borders.width,
+        flex: 1,
+        minHeight: 0,
+        overflow: "hidden",
+      },
+      fill: { flex: 1, minHeight: 0 },
+      header: {
+        borderBottomColor: colors.border,
+        borderBottomWidth: borders.width,
+        gap: spacing.xxs,
+        paddingHorizontal: edge,
+        paddingVertical: space(spacing.md),
+      },
+      description: { fontWeight: "400" },
+      messages: { flexGrow: 1, gap: edge, padding: edge },
+      messagesOverlay: { paddingHorizontal: space(spacing.xl), paddingTop: 0 },
+      composerOverlay: { paddingHorizontal: space(spacing.xl) },
+      log: { gap: edge },
+      userMessage: {
+        alignSelf: "flex-end",
+        backgroundColor: colors.surfaceSubtle,
+        // Some dark themes give the drawer the same shade.
+        borderColor: colors.border,
+        borderWidth: borders.width,
+        borderRadius: radii.lg,
+        maxWidth: "85%",
+        paddingHorizontal: space(spacing.md),
+        paddingVertical: space(spacing.sm),
+      },
+      assistantMessage: { alignSelf: "stretch", gap: space(spacing.md) },
+      messageText: {
+        fontSize: typography.control.fontSize,
+        // Prose reads better with a little more air than a label.
+        lineHeight: typography.control.lineHeight + 1,
+      },
+      toolCalls: { alignItems: "flex-start", gap: spacing.xs },
+      toolCall: {
+        alignItems: "center",
+        backgroundColor: colors.surfaceSubtle,
+        borderColor: colors.border,
+        borderWidth: borders.width,
+        borderRadius: radii.full,
+        flexDirection: "row",
+        gap: 6,
+        maxWidth: "100%",
+        minHeight: 26,
+        paddingHorizontal: 10,
+        paddingVertical: spacing.xs,
+      },
+      toolCallLabel: { flexShrink: 1, letterSpacing: 0 },
+      suggestions: { gap: spacing.sm, marginTop: "auto" },
+      suggestion: {
+        alignSelf: "flex-start",
+        borderColor: colors.borderStrong,
+        borderRadius: radii.md,
+        borderWidth: borders.width,
+        justifyContent: "center",
+        maxWidth: "100%",
+        paddingHorizontal: space(spacing.md),
+        paddingVertical: spacing.sm,
+      },
+      suggestionHovered: { backgroundColor: colors.surfaceHover },
+      composerRow: {
+        alignItems: "flex-end",
+        flexDirection: "row",
+        gap: spacing.sm,
+      },
+      composerInput: { flex: 1 },
+    };
+  },
+);

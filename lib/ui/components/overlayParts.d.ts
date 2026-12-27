@@ -1,0 +1,35 @@
+import type { ReactNode } from "react";
+import { Animated, type StyleProp, type ViewStyle } from "react-native";
+import type { SlotResolver } from "../theme/slots.js";
+/**
+ * The slots every panel has. A panel's own `slot` function fits here, whether it
+ * belongs to a dialog, a sheet or a drawer.
+ */
+export type PanelSlotResolver = SlotResolver<"Dialog">;
+/** A panel on its way out takes no more presses. */
+export declare const leaving: ViewStyle;
+export declare const Backdrop: ({ progress, visible, onPress, style, }: {
+    progress: Animated.Value;
+    /** False while it fades out, so a late press goes through it. */
+    visible: boolean;
+    onPress: () => void;
+    /** Slot overrides from the panel that owns it. */
+    style?: StyleProp<ViewStyle>;
+}) => import("react").JSX.Element;
+export declare const OverlayHeader: ({ title, description, accessory, onClose, closeDisabled, slot, }: {
+    title: string;
+    description?: string;
+    accessory?: ReactNode;
+    onClose: () => void;
+    closeDisabled?: boolean;
+    slot: PanelSlotResolver;
+}) => import("react").JSX.Element;
+/** Trailing actions on wide screens; stacked, primary first, on phones. */
+export declare const ActionRow: ({ children, style, }: {
+    children: ReactNode;
+    style?: StyleProp<ViewStyle>;
+}) => import("react").JSX.Element;
+export declare const OverlayFooter: ({ children, slot, }: {
+    children: ReactNode;
+    slot: PanelSlotResolver;
+}) => import("react").JSX.Element;

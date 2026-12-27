@@ -1,0 +1,1214 @@
+# @phouse/ui guide for coding agents
+
+Build screens from these components and tokens. To change how they look, take the
+first step that does the job:
+
+1. A theme recipe, for the whole app.
+2. The `styles` prop, for one instance.
+3. A headless hook with your own markup, for a control that looks like none here.
+
+This package draws things and never fetches. If your app uses TanStack Query,
+[`@phouse/app-kit`](../app-kit/AGENT_GUIDE.md) adds server lists, server search fields
+and whole list screens on top.
+
+## Setup
+
+```tsx
+import { UIProvider } from "@phouse/ui";
+
+<UIProvider defaultPreset="executiveLight">{app}</UIProvider>;
+```
+
+Wrap the root once. Do not add another portal, toast or safe-area provider. To
+save the choice, control it with `preset` and `onPresetChange`.
+
+To follow the device's light or dark setting, add `defaultAppearance="system"`. To save
+that choice, control it with `appearance` and `onAppearanceChange`. Presets know their
+other side. A custom theme needs it in `alternatePreset`. Without any of these, the theme
+shows exactly as it is.
+
+### From an app outside this repository
+
+Install the built package and import from `phouse-ui`. This guide says `@phouse/ui`, which
+is the same package inside this repository.
+
+```sh
+npm install github:pHouse-Productions/phouse-ui#v0.1.0
+npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
+```
+
+It needs React 19.2 or later, and works with Zod 3.23 or later and Zod 4.
+
+In Next.js, wrap the config and use the components in files that start with
+`"use client"`:
+
+```ts
+// next.config.ts
+import { withPhouseUi } from "phouse-ui/next";
+
+export default withPhouseUi({});
+```
+
+`AppShell` fills its parent, so give `html` and `body` `height: "100%"`, and `body` also
+`display: "flex"`.
+
+The examples use Zod 4. In Zod 3, write `z.string().email()` for `z.email()`,
+`z.string().date()` for `z.iso.date()` and `z.string().regex(/^\d{2}:\d{2}$/)` for
+`z.iso.time({ precision: -1 })`. A `z.object(...)` with `.refine()` works in both.
+
+## Custom themes
+
+The five presets are starting points. Pass a preset name or a `Theme` to `preset`
+or `defaultPreset`.
+
+```tsx
+import { createTheme, UIProvider } from "@phouse/ui";
+
+const brandTheme = createTheme("executiveLight", {
+  colors: { accent: "#0F766E" },
+  radii: { md: 2, lg: 4 },
+});
+
+<UIProvider preset={brandTheme}>{app}</UIProvider>;
+```
+
+- The first argument is a preset name or another theme. It is never changed.
+- Override any part of `colors`, `radii`, `spacing`, `typography`, `scheme` or the
+  recipes below.
+- Set only `accent` and these follow with readable contrast: `accentHover`,
+  `accentPressed`, `onAccent` (labels on the fill), `accentSoft`, `accentText`
+  (accent-colored text) and `focusRing`. A value you pass always wins.
+- If you override a related token but not `accent`, the rest keep their base
+  values unless they would become hard to read.
+- Accent colors must be `#RRGGBB`. Anything else throws.
+- Create themes at module level or in `useMemo`. A new object on every render
+  rebuilds every style.
+- `presetName` is `null` while a custom theme is active. `setPreset` takes preset
+  names only, so keep a custom theme in your own state and pass it as `preset`.
+
+### Theme recipes
+
+```tsx
+import {
+  createShadow,
+  createTheme,
+  getShadowStyle,
+  noShadow,
+} from "@phouse/ui";
+
+const raised = createShadow({
+  color: "#17140F",
+  opacity: 1,
+  x: 4,
+  y: 4,
+  blur: 0,
+});
+
+const boldTheme = createTheme("warmLight", {
+  colors: { accent: "#F5A300" },
+  fonts: { sans: "Inter", heading: "Fraunces", mono: "JetBrains Mono" },
+  density: "compact",
+  borders: { width: 2, strongWidth: 3 },
+  shadows: { sm: noShadow, md: raised, lg: raised },
+  components: {
+    Card: { default: getShadowStyle(raised) },
+    Button: { root: { borderRadius: 999 }, label: { fontWeight: "700" } },
+  },
+});
+```
+
+| Recipe       | What it sets                                                                        |
+| ------------ | ----------------------------------------------------------------------------------- |
+| `fonts`      | `sans`, `heading`, `mono`, `numeric`. See "Fonts" below                             |
+| `typography` | Size, weight, `letterSpacing`, `textTransform` and `face` for each text variant     |
+| `density`    | `dense`, `compact`, `regular` (default) or `spacious`. Touch targets stay 44px      |
+| `borders`    | `width` for hairlines, `strongWidth` for emphasis such as the selected tab          |
+| `shadows`    | `none`, `sm`, `md`, `lg`. Build each with `createShadow` so it works on iOS and web |
+| `motion`     | Durations, easing, spring, scale and distance. See "Motion"                         |
+| `components` | Slot styles for every instance of a component. They add to the base theme's own     |
+| `regions`    | Separate colors for the side `menu` and the `topBar`                                |
+
+`headingFont` and `elevation` still work. `fonts.heading` and `shadows` win over
+them.
+
+`components` can also be a function. It gets the finished theme, so its styles
+follow a changed accent:
+
+```tsx
+createTheme("executiveLight", {
+  components: ({ colors }) => ({
+    Input: {
+      control: { borderWidth: 0, borderBottomWidth: 1, borderRadius: 0 },
+      controlFocused: { borderColor: colors.accent },
+    },
+  }),
+});
+```
+
+### Fonts
+
+Load the files in your app, for example with `useFonts` from `expo-font`. Then
+give each weight its loaded name:
+
+```tsx
+const theme = createTheme("executiveLight", {
+  fonts: {
+    sans: {
+      "400": "PlusJakartaSans_400Regular",
+      "600": "PlusJakartaSans_600SemiBold",
+    },
+    numeric: { "400": "JetBrainsMono_400Regular" },
+  },
+  typography: {
+    display: { textTransform: "uppercase", letterSpacing: 1 },
+    caption: { face: "mono" },
+  },
+});
+```
+
+- Use a name per weight for files you load. Text then gets the closest real
+  weight and never a fake bold. Use one string only for a family that holds every
+  weight, such as a system font.
+- `numeric` sets `tabular` text. Without it, numbers use their usual face.
+- In a text slot, `fontFamily` takes a face: `"sans"`, `"heading"`, `"mono"` or
+  `"numeric"`. It follows the slot's `fontWeight`.
+- On web, a system font shows until the file arrives. A phone shows nothing for a
+  missing name, so leave `fonts` out there until `useFonts` is done.
+- For text you draw without `Text`, spread `getFontStyle(theme, "sans", "600")`.
+
+### Regions
+
+```tsx
+createTheme("warmLight", {
+  regions: {
+    menu: { base: "midnight", colors: { surface: "#16191C" } },
+    topBar: { colors: { surface: "#FFD60A", canvas: "#FFD60A" } },
+  },
+});
+```
+
+- `base` starts from a preset and keeps your accent. Without it, a region starts
+  from the theme's own colors. Set `scheme` if you turn it dark by hand.
+- `AppShell` and `SideMenu` use regions already. Wrap your own bar in
+  `<ThemeRegion name="topBar">`. `useTheme()` inside it returns that region's
+  colors.
+- Popovers, dialogs and sheets opened from a region use the page's colors.
+
+### Hard shadows and 3D buttons
+
+`blur: 0` with `opacity: 1` draws a solid offset block on web, iOS and Android.
+For a button lip, use a thicker `borderBottomWidth` or a shadow with `x: 0`. Use the
+`pressed` slot to push it down.
+
+## Motion
+
+Components already move. Change how with the `motion` recipe. Every value is optional
+and these are the defaults:
+
+```tsx
+createTheme("executiveLight", {
+  motion: {
+    duration: { instant: 80, fast: 130, normal: 200, slow: 260 },
+    easing: {
+      standard: [0.2, 0, 0, 1],
+      enter: [0.16, 1, 0.3, 1],
+      exit: [0.4, 0, 1, 1],
+    },
+    spring: { stiffness: 420, damping: 38, mass: 1 },
+    scale: { press: 0.97, popover: 0.96, dialog: 0.97 },
+    distance: { slide: 8, toast: 16 },
+  },
+});
+```
+
+- Durations are milliseconds, distances are pixels, and easing is the four numbers of a
+  CSS `cubic-bezier`. Less `damping` bounces more.
+- `instant` is for presses, `fast` for things that leave, `normal` for things that arrive
+  or open, and `slow` for drawers and sheets.
+- Read them with `useTheme().motion`. For your own web CSS, `toCssEasing(motion.easing.enter)`
+  gives the curve. `defaultMotion` holds the defaults.
+
+### Reduced motion
+
+`useReducedMotion()` is true when the device asks for less movement. All components
+follow it and go straight to their end state. To decide in your app, pass
+`reducedMotion` to `UIProvider` or `ThemeProvider`. In your own animation, use a duration
+of 0 when it is true.
+
+```tsx
+<UIProvider reducedMotion={settings.reduceMotion}>{app}</UIProvider>
+```
+
+Pass `undefined` to follow the device.
+
+### Collapsible, Accordion and Presence
+
+```tsx
+<Collapsible open={showNotes}>
+  <Notes />
+</Collapsible>
+
+<Accordion defaultValue={["crew"]}>
+  <AccordionItem value="crew" title="Crew on site" subtitle="6 people">
+    <CrewList />
+  </AccordionItem>
+  <AccordionItem value="weather" title="Weather hold">
+    <Text>Lifting stops above 25 mph.</Text>
+  </AccordionItem>
+</Accordion>
+
+<Presence visible={saved} from={{ opacity: 0, translateY: 8 }}>
+  <Badge tone="success">Saved</Badge>
+</Presence>
+```
+
+- An open `Collapsible` has no fixed height, so its content can grow. A closed one cannot
+  be focused, pressed or read out.
+- Content that you remove in the same moment stays until it is closed. This works:
+  `<Collapsible open={Boolean(error)}>{error && <Banner title={error} />}</Collapsible>`.
+- In a parent with a `gap`, pass the same number as `gap`. The space then closes too.
+- Closed content stays mounted and keeps its state. `unmountOnCollapse` removes it.
+- `Presence` moves with opacity and transforms only, so it never changes the layout on the
+  way. `from` takes `opacity`, `scale`, `translateX` and `translateY`. For a movement of
+  your own, pass a function as `children`. It gets an `Animated.Value` from 0 to 1.
+- Do not add an animation library. Movement here uses React Native's `Animated`.
+
+## Slot styles
+
+Every component takes `styles`, keyed by slot. Slot names are typed, so let
+autocomplete list them, or read `ComponentSlots`.
+
+```tsx
+<Card styles={{ root: { borderRadius: 4 }, title: { fontSize: 22 } }}>
+  <CardHeader title="Crane rental" />
+</Card>
+```
+
+Later layers win:
+
+1. the component's base style
+2. `theme.components.<Component>.<slot>`
+3. `styles.<slot>`
+4. `style`, on the root only
+
+- Slots named for a variant or state, such as `Button.primary` or
+  `SideMenu.itemActive`, apply after the plain slot of the same layer. So
+  `styles.root` beats a theme's `primary`.
+- A later shorthand clears earlier narrow values: `padding` replaces
+  `paddingHorizontal`.
+- State slots: `Button` and `IconButton` have `hovered`, `pressed` and `disabled`.
+  `Input` and `TextArea` have `controlFocused`, `controlInvalid`,
+  `controlDisabled` and `inputDisabled`. `Select` has `triggerOpen`,
+  `triggerInvalid`, `triggerDisabled`, `placeholder` and `valueDisabled`.
+- `Badge` has a slot per tone. A theme can show a dot on every badge with
+  `Badge: { dot: { display: "flex" } }`, and `dot={false}` still hides it. `RecordTable` has `headerCell`, `rowAlternate` and
+  `cardAlternate` for stripes. If you set a row background, set `rowHovered` and
+  `cardPressed` too.
+- Set the sidebar's width in `AppShell.sidebarExpanded`, so the icon rail stays
+  slim.
+- A `backgroundColor` also replaces the hover and pressed colors. To keep
+  them, change the theme's `colors` instead.
+- `color` on an icon slot colors the icon. Button icons follow `label`.
+- `Card` passes `styles` to its header, content and footer. `AppShell` takes
+  `menuStyles` for its `SideMenu`. `show()` from `useToast` takes `styles`.
+- Below 768px a `Drawer` follows the theme's `BottomSheet` slots.
+- For your own components, call `resolveSlotStyles` with a slot name and the
+  layers `base`, `theme`, `styles` and `style`.
+
+## Headless hooks
+
+These hold the behavior of our own components and draw nothing. Import them from
+`@phouse/ui`.
+
+| Hook                | Runs                                | Options                                                                                                                                                                                                                                                                                                       | Returns                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useDisclosure`     | `Dialog`, `BottomSheet`, app drawer | `isOpen`, `defaultOpen`, `onOpenChange`, `closeOnEscape`, `dismissKeyboardOnOpen`, `id`                                                                                                                                                                                                                       | `isOpen`, `open`, `close`, `toggle`, `id`, `getTriggerProps`, `getOverlayProps`                                                                                                                                                                                                                                                                                                           |
+| `useSelect`         | `Select`                            | `options`, `value`, `defaultValue`, `onValueChange`, `filter`, `closeOnSelect`, `startValue` (highlighted on open while nothing is chosen), and all but `id` from above                                                                                                                                       | `value`, `selectedOption`, `options` (matching), `query`, `setQuery`, `highlightedIndex`, `setHighlightedIndex`, `selectOption`, `clear`, `isOpen`, `open`, `close`, `toggle`, `handleKey`, `activeId`, `getTriggerProps`, `getSearchProps`, `getListProps`, `getOptionProps(index)`                                                                                                      |
+| `useCombobox`       | `Combobox`                          | `value`, `onValueChange`, `multiple`, `options` or `searchFn`, `selectedOptions`, `onSearchChange`, `searchDebounceMs`, `loading`, `error`, `onRetry`, `onCreate`, `validValues`, `onPruneInvalid`, `pinSelected`, `isOpen`, `defaultOpen`, `onOpenChange`                                                    | `values`, `selectedOptions`, `options`, `pinnedCount`, `query`, `setQuery`, `isSearching`, `error`, `retry`, `toggleOption`, `removeValue`, `clear`, `canCreate`, `create`, `isCreating`, `createError`, `highlightedIndex`, `isOpen`, `open`, `close`, `toggle`, `handleKey`, `activeId`, `getTriggerProps`, `getSearchProps`, `getListProps`, `getOptionProps(index)`, `getCreateProps` |
+| `useRowSelection`   | `RecordTable`                       | `visibleIds`, `knownIds`, `selectedIds`, `onSelectedIdsChange`                                                                                                                                                                                                                                                | `selectedIds`, `isSelected`, `toggle`, `allState` true, false or "mixed", `toggleAll`, `hiddenCount`, `clear`                                                                                                                                                                                                                                                                             |
+| `useRecordTable`    | `RecordTable`                       | `rows`, `columns`, `filters`, `filterState`, `predicate`, `initialSearch`, `initialSort`, `initialSelection`, `pageSize`, `mode`, `search`, `onSearchChange`, `sort`, `onSortChange`, `filterValues`, `onFiltersChange`, `isFiltered`, `onResetFilters`, `totalCount`, `hasMore`, `loadingMore`, `onLoadMore` | `visibleRows`, `rows`, `search`, `setSearch`, `sort`, `setSort`, `toggleSort`, `selection`, `setFilter`, `getFilterOptions`, `isFiltered`, `resetFilters`, `loadMore`, `nextPageSize`, `hasMore`, `remainingCount`, `filteredCount`, `totalCount`                                                                                                                                         |
+| `useRecordForm`     | `RecordForm`                        | `schema`, `fields`, `initialValues`, `onSubmit`, `onInvalid`, `resetOnSubmit`                                                                                                                                                                                                                                 | `draft`, `setValue`, `blurField`, `errors`, `submitError`, `isValid`, `isDirty`, `isSubmitting`, `handleSubmit`, `reset`                                                                                                                                                                                                                                                                  |
+| `useHitlConfirm`    | `ConfirmDialog`                     | `onConfirm`, `requiresAcknowledgement`                                                                                                                                                                                                                                                                        | `acknowledged`, `setAcknowledged`, `canConfirm`, `confirm`, `reset`, `isPending`, `hasFailed`                                                                                                                                                                                                                                                                                             |
+| `useTableDisplay`   | `RecordTable`                       | `columns`, `storageKey`, `storage`, `defaultView`                                                                                                                                                                                                                                                             | `columnOptions`, `hiddenColumns`, `toggleColumn(key)`, `view`, `setView(view)`, `isCustomized`, `reset`                                                                                                                                                                                                                                                                                   |
+| `useFilterBar`      | `FilterBar`                         | `facets`, `searchText`, `search`, `defaultSearch`, `onSearchChange`, `selection`, `defaultSelection`, `onSelectionChange`                                                                                                                                                                                     | `search`, `setSearch`, `selection`, `isSelected`, `setFacet(key, value, options?)`, `getSelectedOptions(key)`, `toggleFacetValue`, `getDateRange`, `setDateRange`, `chips`, `removeFilter`, `activeCount`, `isActive`, `clearAll`, `clearCount`, `matchesFilters`, `matches`, `filterRows`, `controls` (joins the table to the bar)                                                       |
+| `useAiFormFill`     | `AiFillBar`, `RecordForm`           | `fields`, `values`, `onChange`, `onAiFill`                                                                                                                                                                                                                                                                    | `prompt`, `setPrompt`, `attachments`, `addAttachment`, `removeAttachment`, `canFill`, `isFilling`, `error`, `foundNothing`, `fill`, `retry`, `proposals`, `pendingCount`, `acceptField`, `undoField`, `acceptAll`, `discardAll`                                                                                                                                                           |
+| `useAiChat`         | `AiChatPanel`                       | `onSend`, `onApproveAction`, `onRejectAction`, `messages`, `defaultMessages`, `onMessagesChange`, `isStreaming`                                                                                                                                                                                               | `messages`, `draft`, `setDraft`, `send`, `canSend`, `isStreaming`, `error`, `retry`, `dismissError`, `approveAction(id, { acknowledged })`, `rejectAction(id)`                                                                                                                                                                                                                            |
+| `useFocusChain`     | `RecordForm`                        | `fields` (`name`, `multiline`, `disabled`, `isText`), `onDone`, `moveOnReturn`                                                                                                                                                                                                                                | `focused`, `focus`, `getInputProps(name)`, `getToolbarProps`                                                                                                                                                                                                                                                                                                                              |
+| `useFileField`      | `FileField`                         | `value`, `onValueChange`, `upload`, `read`, `onPickFiles`, `onBusy`, `accept`, `multiple`, `maxFiles`, `disabled`                                                                                                                                                                                             | `items`, `isBusy`, `notice`, `dismissNotice`, `canAdd`, `addFiles`, `isPicking`, `pickFiles`, `removeFile`, `retryUpload`, `retryRead`, `getPreviewUrl`                                                                                                                                                                                                                                   |
+| `useUnsavedChanges` | A screen with a draft               | `isDirty` as the first argument, then `confirm`, `onLeave`, `isActive`                                                                                                                                                                                                                                        | `isDirty`, `isBlocking`, `isConfirming`, `confirmLeave`, `leave`, `stay`, `allowLeave`                                                                                                                                                                                                                                                                                                    |
+
+```tsx
+const crew = useSelect({ options: crews, defaultValue: "mechanical" });
+
+<Pressable {...crew.getTriggerProps()} aria-label="Crew">
+  <Text>{crew.selectedOption?.label ?? "Pick a crew"}</Text>
+</Pressable>;
+{
+  crew.isOpen && (
+    <View {...crew.getListProps()} aria-label="Crews">
+      {crew.options.map((option, index) => (
+        <Pressable key={option.value} {...crew.getOptionProps(index)}>
+          <Text>{option.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+```
+
+- Spread the `get…Props()` results. They carry roles, state and keyboard handling.
+  Add your own `aria-label` and a visible style for `highlightedIndex`.
+- To drive a `Dialog`, `Drawer` or `BottomSheet` with `useDisclosure`, set
+  `closeOnEscape: false`. They already close on Escape.
+- `useDisclosure` does not trap focus. Use `Dialog` for anything modal.
+- `handleSubmit()`, `confirm()`, `fill()`, `send()` and `approveAction()` resolve to
+  `true` when the action worked.
+- With `useHitlConfirm`, only a person's tap may call `setAcknowledged(true)`. The
+  same goes for `acknowledged: true` in `approveAction`.
+
+## Ban the AI look
+
+Never:
+
+- use gradients, glows, glass effects or decorative blobs
+- use emoji as icons. Import from `lucide-react-native/icons/<name>`
+- write hex values or font names in a screen. Read tokens
+- put every item in its own bordered card
+- add shadows to single cards. Only overlays float, unless the theme's recipe
+  raises every card
+- show two primary buttons in one view
+- use status colors for decoration
+
+Always:
+
+- lead with one clear title, then the numbers or the list people came for
+- group with whitespace and hairlines first, and a `Card` second
+- set amounts, dates and counts with `tabular`, right-aligned in columns
+- write specific labels: "Archive request", not "Submit" or "OK"
+- pair a status color with a word
+- design the empty, loading and error states
+- check the screen at 390px and 1440px, in a light and a dark preset
+
+## Tokens
+
+```tsx
+import { createThemedStyles } from "@phouse/ui";
+
+const useStyles = createThemedStyles(({ borders, colors, radii, spacing }) => ({
+  panel: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    borderWidth: borders.width,
+    padding: spacing.lg,
+  },
+}));
+```
+
+Call `createThemedStyles` at module level and the hook it returns inside the
+component. Use `useTheme()` for `colors`, `radii`, `spacing`, `typeScale`, `fonts`,
+`density`, `borders`, `shadows`, `motion`, `isDark`, `presetName`, `setPreset`,
+`appearance` and `setAppearance`. Turn a shadow into a style with
+`getShadowStyle(shadows.md)`, and a density into sizes with
+`getDensityScale(density)`. The exported `radii`, `spacing` and
+`typeScale` are the defaults. They ignore custom themes, so do not style with them.
+
+| Group    | Tokens                                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| Surfaces | `canvas` (page), `surface` (cards), `surfaceRaised` (overlays), `surfaceSubtle` (insets)                         |
+| States   | `surfaceHover`, `surfacePressed`                                                                                 |
+| Lines    | `border`, `borderStrong` (fields), `controlBorder` (checkboxes)                                                  |
+| Ink      | `text`, `textMuted`, `textSubtle`, `textInverse`                                                                 |
+| Accent   | `accent`, `accentHover`, `accentPressed`, `onAccent`, `accentSoft`, `accentText`, `focusRing`                    |
+| Success  | `success`, `successText`, `successSoft`                                                                          |
+| Warning  | `warning`, `warningText`, `warningSoft`                                                                          |
+| Danger   | `danger`, `dangerHover`, `dangerPressed`, `onDanger`, `dangerText`, `dangerSoft`                                 |
+| Backdrop | `overlay`                                                                                                        |
+| Spacing  | `xxs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24, `xxl` 32, `xxxl` 48                                          |
+| Radii    | `sm` 4, `md` 6 (controls), `lg` 10 (containers), `xl` 16 (sheets), `full`                                        |
+| Borders  | `borders.width` 1, `borders.strongWidth` 2                                                                       |
+| Shadows  | `shadows.none`, `sm`, `md`, `lg`                                                                                 |
+| Motion   | `motion.duration`, `easing`, `spring`, `scale`, `distance`                                                       |
+| Layout   | `breakpoints.wide` 768 (tables, overlays), `desktop` 960 (sidebar), `large` 1200. Read them with `useBreakpoint` |
+
+For colored text use `accentText` or `dangerText`. `accent` and `danger` are fills.
+
+Presets: `executiveLight` (default), `executiveDark`, `warmLight`, `warmDark`,
+`midnight`.
+
+## Components
+
+| Component                                         | Use it for                                            | Key props                                                                                                                                                                     |
+| ------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppShell`                                        | The frame around an app                               | `mode`, `sections`, `activeId`, `onSelectItem`, `brand`, `footer`, `title`, `actions`                                                                                         |
+| `SideMenu`                                        | The menu alone, in your own frame                     | `sections`, `activeId`, `onSelectItem`, `brand`, `footer`, `collapsed`                                                                                                        |
+| `ScreenHeader`                                    | A screen's title, way back and actions                | `title`, `count`, `subtitle`, `phoneSubtitle`, `back`, `badges`, `actions`, `aiAction`, `maxSlots`, `region`                                                                  |
+| `ActionMenu`                                      | Actions behind one "More" button                      | `actions`, `label` or `aria-label`, `icon`, `variant`                                                                                                                         |
+| `Text`                                            | All text                                              | `variant` display, title, section, body, control, label, caption, mono; `tone`; `tabular`                                                                                     |
+| `Heading`                                         | Page outline                                          | `level` 1 to 3                                                                                                                                                                |
+| `Button`                                          | Actions                                               | `variant` primary, secondary, outline, ghost, danger; `size`; `loading`; `leftIcon`, `aria-pressed`                                                                           |
+| `IconButton`                                      | Compact actions                                       | `icon`, `aria-label` (required)                                                                                                                                               |
+| `Card`, `CardHeader`, `CardContent`, `CardFooter` | One bounded group                                     | `variant` default, subtle, flat; `padding`                                                                                                                                    |
+| `Badge`                                           | Status                                                | `tone`, `dot`, `size`                                                                                                                                                         |
+| `Input`                                           | One line of text                                      | `label`, `helperText`, `error`, `size`, `clearable`, `leftIcon`, `leftSlot`, `rightSlot`                                                                                      |
+| `TextArea`                                        | Several lines of text                                 | `label`, `helperText`, `error`, `rows`. It has no icon, slot or clear button                                                                                                  |
+| `Select`                                          | One of many. Popover or bottom sheet                  | `options` with `description`, `meta` and `group`; `searchable`                                                                                                                |
+| `Combobox`                                        | One or more of many, from a server                    | `multiple`, `value`, `options` or `searchFn`, `selectedOptions`, `onCreate`, `validValues`, `fieldError`                                                                      |
+| `DateField`                                       | One day, as `YYYY-MM-DD`                              | `value`, `onValueChange`, `min`, `max`, `today`, `clearable`, `stepper`                                                                                                       |
+| `TimeField`                                       | One time, as 24-hour `HH:mm`                          | `value`, `onValueChange`, `stepMinutes`, `min`, `max`, `startAt`                                                                                                              |
+| `DateRangeFilter`                                 | A range of days. Either side can stay open            | `value` `{ start, end }`, `mode` range, day, anchor; `presets`, `stepper`, `today`                                                                                            |
+| `Calendar`                                        | A month in the page, without a field                  | `value` or `range`, `onValueChange`, `min`, `max`, `today`, `weekStartsOn`                                                                                                    |
+| `Switch`                                          | A setting that applies at once                        | `label`, `description`, `hideLabel`, `value`, `onValueChange`                                                                                                                 |
+| `Checkbox`                                        | A choice saved with a form                            | `label`, `checked`, `indeterminate`, `onCheckedChange`                                                                                                                        |
+| `SegmentedControl`                                | 2 to 5 views of the same data                         | `options`, `value`, `aria-label`                                                                                                                                              |
+| `Tabs`                                            | Sibling sections                                      | `items` with `count`, `aria-label`                                                                                                                                            |
+| `Accordion`, `AccordionItem`                      | Sections that open under their headers                | Accordion: `multiple`, `value`, `defaultValue`, `onValueChange`, `headingLevel`. Item: `value`, `title`, `subtitle`, `icon`, `accessory`, `disabled`, `unmountOnCollapse`     |
+| `Collapsible`                                     | One part that opens and closes                        | `open`, `gap`, `slide`, `animateOnMount`, `unmountOnCollapse`, `onSettled`                                                                                                    |
+| `Presence`                                        | Something that comes and goes                         | `visible`, `from`, `animateOnMount`, `spring`, `duration`, `onExited`                                                                                                         |
+| `FilterPills`                                     | One-tap filters                                       | `options`, `value` (`null` means all). With `multiple`, `value` is a list and `[]` means all                                                                                  |
+| `Dialog`                                          | One short task                                        | `visible`, `title`, `footer`, `size`, `busy`, `dirty`, `dirtyMessage`, `confirmDiscard`                                                                                       |
+| `ConfirmDialog`                                   | A decision                                            | `variant` default, destructive, destructive-hitl                                                                                                                              |
+| `DoubleConfirmDialog`                             | Deletes, payments, external sends                     | `acknowledgement` (required)                                                                                                                                                  |
+| `Drawer`                                          | Record detail. Bottom sheet below 768px               | `visible`, `title`, `headerAccessory`, `footer`, `hideHeader`, `size`, `scrollable`, `dirty`, `dirtyMessage`, `confirmDiscard`                                                |
+| `BottomSheet`                                     | A sheet at every width                                | Same as `Drawer`                                                                                                                                                              |
+| `useToast`                                        | Results that need no action                           | `show({ tone, title, description })`                                                                                                                                          |
+| `Banner`                                          | A message tied to nearby content                      | `tone`, `title`, `action`, `onDismiss`                                                                                                                                        |
+| `EmptyState`                                      | Nothing to show yet                                   | `icon`, `title`, `description`, `action`                                                                                                                                      |
+| `RecordTable`                                     | Lists of records. Cards below 768px                   | `rows`, `columns`, `filters`, `filterState`, `onRowPress`, `pageSize`, `mode`, `selectable`, `bulkActions`, `activeRowId`, `rowActions`, `display`, `onRefresh`, `refreshing` |
+| `RecordForm`                                      | Create and edit forms                                 | `schema`, `fields`, `onSubmit` or `form`, `waitingFor`, `children`, `onAiFill`, `aiFill`, `keyboardToolbar`                                                                   |
+| `ResponsiveGrid`                                  | Cards in 1 to 4 columns                               | `columns` by `sm`, `md`, `lg`, `xl`; `gap`; `measure` window, container                                                                                                       |
+| `FilterBar`                                       | Search, filter chips and "Clear all" above a list     | `facets` or `filters` (from `useFilterBar`), `presentation`, `activeFilters`, `searchDebounceMs`, `resultCount`, `searchable`, `searchPlaceholder`                            |
+| `SearchableFilter`                                | One toolbar chip that opens a list to search and tick | `label`, `value`, `onValueChange`, `options` or `searchFn`, `selectAll`, `onCreate`, `multiple` (on by default)                                                               |
+| `RecordDetailView`                                | One record, in a `Drawer` or a page                   | `title`, `status`, `primaryAction`, `secondaryActions`, `overflowActions`, `metadata`, `tabs`, `footer`                                                                       |
+| `ActivityTimeline`                                | What happened to a record                             | `items` with `title`, `time`, `tone`                                                                                                                                          |
+| `AiFillBar`                                       | Pasted text to field values, in your own form         | `fill` (from `useAiFormFill`), `samples`, `onPickAttachment`                                                                                                                  |
+| `AiChatPanel`                                     | An assistant that asks before it acts                 | `onSend`, `onApproveAction`, `suggestions`, `presentation` embedded, overlay                                                                                                  |
+| `HitlActionCard`                                  | One proposed action, outside a chat                   | `action`, `onApprove`, `onReject`, `collapseDetails`                                                                                                                          |
+| `KeyboardSafeView`                                | A phone screen with fields                            | `footer`, `onRefresh`, `scrollable`, `scrollProps`, `safeArea`                                                                                                                |
+| `KeyboardStickyFooter`                            | A Save bar or composer above the keyboard             | `safeArea`                                                                                                                                                                    |
+| `KeyboardToolbar`                                 | The iOS bar above the keyboard                        | `id`, `onPrevious`, `onNext`, `onDone`, `doneLabel`                                                                                                                           |
+| `AuthScreen`                                      | Sign-in with an emailed code                          | `brand`, `onSendCode`, `onVerify`, `onPasskey`, `footer`, `initialEmail`, `codeLength`, `resendSeconds`                                                                       |
+| `OtpInput`                                        | A code from an email or text                          | `value`, `onValueChange`, `onComplete`, `length`, `label`, `error`, `autoFocus`                                                                                               |
+| `PasskeyList`                                     | Someone's passkeys                                    | `passkeys`, `onAdd`, `onRemove`, `error`, `onRetry`                                                                                                                           |
+| `FileField`                                       | Files that upload right away                          | `value`, `onValueChange`, `upload`, `read`, `onBusy`, `accept`, `multiple`, `maxFiles`, `onPickFiles`                                                                         |
+| `Skeleton`                                        | The shape of what is loading                          | `variant` rect, text, circle, card; `width`, `height`, `radius`, `lines`, `aria-label`                                                                                        |
+| `LoadMore`                                        | More rows under your own list                         | `loadedCount`, `totalCount`, `hasMore`, `onLoadMore`, `loading`, `error`, `onRetry`, `hideRetry`                                                                              |
+| `SettingsGroup`, `SettingsRow`                    | A settings page                                       | Group: `title`, `description`, `footer`. Row: `label`, `description`, `icon`, `value`, `accessory`, `onPress`, `destructive`, `error`                                         |
+| `ThemeSelector`                                   | System, light or dark                                 | `value`, `onValueChange`, `size`, `fullWidth`                                                                                                                                 |
+| `McpConnectionsPanel`                             | AI apps connected to an account                       | `endpointUrl`, `status`, `clients`, `onRevoke`, `onCopy`, `loading`, `error`, `onRetry`                                                                                       |
+| `OAuthConsentCard`                                | Agreeing to another app's access                      | `client`, `scopes`, `account`, `onApprove`, `onDeny`, `confirmFor` elevated, destructive, never                                                                               |
+
+Pass icons as components: `leftIcon={Plus}`, not `leftIcon={<Plus />}`.
+
+## Patterns
+
+### App shell and side menu
+
+```tsx
+const sections: SideMenuSection[] = [
+  { items: [{ id: "/", label: "Today", icon: House, href: "/" }] },
+  {
+    title: "Work",
+    items: [
+      { id: "/jobs", label: "Jobs", icon: HardHat, href: "/jobs", badge: 12 },
+    ],
+  },
+];
+
+<AppShell
+  brand={<SideMenuBrand mark={<Logo />} name="Acme" subtitle="Field ops" />}
+  sections={sections}
+  activeId={pathname}
+  onSelectItem={({ id }) => router.navigate(id)}
+  footer={<AccountSummary />}
+  title="Jobs"
+  collapsible
+>
+  <Slot />
+</AppShell>;
+```
+
+- `mode="responsive"` (default) shows a 248px sidebar from 960px and a hamburger
+  menu below it. `"drawer"` and `"sidebar"` keep one layout at every width.
+- The drawer closes with its X, the backdrop, Escape, the Android back button or
+  a chosen item. Set `closeOnSelect={false}` to keep it open.
+- The shell owns the drawer unless you pass `open` and `onOpenChange`. The rail
+  works the same way with `collapsed` and `onCollapsedChange`.
+- `collapsible` adds the icon rail button, so give every item an `icon`. Custom
+  `brand` and `footer` content must fit 64px. Read `useSideMenu().collapsed` to
+  switch to a compact form. `SideMenuBrand` already does.
+- Set `collapsible: true` on a section to make its title open and close its items. Add
+  `defaultOpen: false` to start closed. It opens by itself when its item becomes the
+  active one. The rail always shows every item.
+- Set `href` on web routes so people can open them in a new tab.
+- Below 960px, keep `actions` to one compact control.
+- Use `Drawer` for record detail. It opens from the right.
+- To embed a shell in a page, wrap it in `<PortalProvider contained>` inside a
+  box with a height and `overflow: "hidden"`.
+
+### Table
+
+```tsx
+const columns: RecordColumn<Invoice>[] = [
+  { key: "title", header: "Invoice", value: (r) => r.title, mobile: "title" },
+  {
+    key: "status",
+    header: "Status",
+    value: (r) => r.status,
+    render: (r) => <Badge tone="success">{r.status}</Badge>,
+    mobile: "status",
+  },
+  {
+    key: "amount",
+    header: "Amount",
+    type: "number",
+    kind: "money",
+    value: (r) => r.amount,
+    format: (r) => formatCurrency(r.amount),
+    mobile: "value",
+  },
+];
+
+<RecordTable
+  aria-label="Invoices"
+  rows={invoices}
+  columns={columns}
+  getRowId={(r) => r.id}
+  onRowPress={openInvoice}
+/>;
+```
+
+Set `type` so sorting compares numbers and dates correctly. Set `mobile` on each
+column to place it on phone cards. If `render` shows extra text, return it from
+`searchText` so search finds it.
+
+```ts
+type RecordColumnKind = "text" | "date" | "number" | "money" | "status";
+
+type RecordColumn<Row> = QueryColumn<Row> & {
+  header: string;
+  render?: (row: Row) => ReactNode;
+  renderMobile?: (row: Row) => ReactNode;
+  sortable?: boolean;
+  align?: "left" | "right";
+  kind?: RecordColumnKind;
+  width?: number;
+  flex?: number;
+  minWidth?: number;
+  emphasis?: "strong" | "default" | "muted";
+  mobile?: "title" | "value" | "subtitle" | "status" | "meta" | "hidden";
+  mobileLabel?: string;
+  hideable?: boolean;
+  defaultHidden?: boolean;
+};
+```
+
+**Widths.** Columns share the table's width by `flex`, but never get narrower than their
+kind needs. When they do not all fit, the table scrolls sideways, and the browser fades
+the edge that has more.
+
+| Kind                           | Narrowest width             |
+| ------------------------------ | --------------------------- |
+| The title, or the first column | 200                         |
+| `text`                         | 120, up to 160 by `flex`    |
+| `number`                       | 120                         |
+| `money`                        | 136                         |
+| `date`                         | 116, up to 192 by its text  |
+| `status`                       | 120, up to 204 by its label |
+
+- `kind` follows `type`, and `mobile: "status"` makes a `status`. Set `"money"` yourself.
+- `minWidth` replaces the number in the table above. `width` is exact, so use it only for
+  something that never grows.
+- A long header also makes its column wider.
+- The first column is medium weight in full ink, and the others are muted. Change that
+  with `emphasis`. What `render` returns keeps its own look.
+
+**Cards.** A card has three lines:
+
+1. `title` on the left and `status` on the right.
+2. Every `subtitle`, such as the site and the lead.
+3. Every `meta`, such as the number and the date, and `value` on the right.
+
+- Cards draw `renderMobile`, or else `render`, or else the plain value. So a red overdue
+  date stays red. Return text such as `"2.00 h"` or a node.
+- `meta` values start with the column's header. Set `mobileLabel` for other words, or
+  `mobileLabel: ""` for none. A label that only repeats the status is left out.
+- Put each filter's value on the card, so people see why a record matched.
+- The line above the cards shows the count and the sort. A press on the sort opens the
+  `FilterBar` sheet, or a list of its own without a bar.
+
+### Column choices and the cards view
+
+```tsx
+const display = useTableDisplay({ columns, storageKey: "invoices" });
+
+<RecordTable {...table} columns={columns} display={display} />;
+```
+
+```ts
+type TableView = "table" | "cards";
+
+type TableDisplayStorage = {
+  getItem: (key: string) => string | null | Promise<string | null>;
+  setItem: (key: string, value: string) => unknown;
+};
+
+type UseTableDisplayOptions<Row> = {
+  columns: readonly RecordColumn<Row>[];
+  storageKey?: string;
+  storage?: TableDisplayStorage;
+  defaultView?: TableView;
+};
+```
+
+- It adds a "Columns" button and a table or cards switch. With a `FilterBar` they sit in
+  its toolbar, and in its sheet on phones.
+- The title is always shown. `hideable: false` locks another column, and
+  `defaultHidden: true` starts one hidden. "Reset to defaults" goes back to that.
+- Until someone picks a view, wide screens show a table and phones show cards.
+- `storageKey` saves the choices. Browsers use `localStorage`. On a phone they last until
+  the app closes, unless you pass a store: `storage: AsyncStorage` fits as it is. Keep
+  the store outside the component, so it stays the same object.
+
+### Refreshing a list
+
+```tsx
+<KeyboardSafeView onRefresh={reload}>
+  <RecordTable {...table} onRefresh={reload} refreshing={isRefreshing} />
+</KeyboardSafeView>
+```
+
+- On iOS and Android, `KeyboardSafeView` adds pull to refresh with React Native's
+  `RefreshControl`. Return a promise from `onRefresh`, and the spinner stays until it
+  settles.
+- Everywhere else, `RecordTable` shows a refresh button in the toolbar.
+- `refreshing` keeps the current rows and says "Updating".
+
+### Table from a server
+
+```tsx
+<RecordTable
+  aria-label="Jobs"
+  mode="server"
+  rows={loadedRows}
+  columns={columns}
+  getRowId={(r) => r.id}
+  search={search}
+  onSearchChange={setSearch}
+  sort={sort}
+  onSortChange={setSort}
+  totalCount={480}
+  hasMore={hasMore}
+  onLoadMore={loadNextPage}
+  loading={isFirstLoad}
+  refreshing={isRefreshing}
+  loadingMore={isLoadingPage}
+  error={error}
+  onRetry={retry}
+/>
+```
+
+- `mode="server"` shows `rows` as they come. The table only reports what people ask for.
+- Keep passing the loaded rows while a refresh runs or after it fails. The table shows
+  the error above them. Without rows, the error fills the table.
+- With TanStack Query, `useServerRecordTable` in app-kit does all of this.
+
+### Selection and the open row
+
+```tsx
+<RecordTable
+  {...table}
+  selectable
+  selectedIds={ids}
+  onSelectedIdsChange={setIds}
+  bulkActions={[
+    { id: "assign", label: "Assign", onPress: assign },
+    {
+      id: "delete",
+      label: "Delete",
+      destructive: true,
+      onPress: confirmDelete,
+    },
+  ]}
+  activeRowId={openId}
+  rowActions={(r) => (
+    <ActionMenu variant="ghost" size="sm" actions={actionsFor(r)} />
+  )}
+/>
+```
+
+- Each bulk action gets the ticked ids. "Select all" ticks the visible rows only.
+- The bulk bar shows at the bottom of the screen after the first tick. On iOS and Android
+  it floats above the Home Indicator, so put the table in a `KeyboardSafeView`.
+- `activeRowId` marks the record that is open beside the list.
+- Put row buttons in `rowActions`, never in a column's `render`. A button inside a row
+  that opens is a button inside a button. `useInsidePressable()` tells your own cell
+  whether it sits in one.
+
+### Screen header
+
+```tsx
+<ScreenHeader
+  title="Jobs"
+  back={{ label: "Back to sites", onPress: goBack }}
+  count={48}
+  badges={<Badge tone="warning">3 late</Badge>}
+  actions={[
+    { id: "new", label: "New job", icon: Plus, priority: 10, onPress: addJob },
+    { id: "export", label: "Export", onPress: exportJobs },
+    {
+      id: "delete",
+      label: "Delete list",
+      destructive: true,
+      onPress: confirmDelete,
+    },
+  ]}
+  aiAction={{ id: "ask", label: "Ask AI", onPress: openAssistant }}
+/>
+```
+
+- The highest `priority` actions are buttons. The rest go behind "More", destructive
+  ones last. `maxSlots` sets how many: 1 on phones, 3 on tablets and 4 on wide screens
+  by default. Pass a number, or `{ phone, tablet, desktop }`.
+- `count` is a small badge beside the title, for the number of records.
+- Phones keep `subtitle` to one line. Set `phoneSubtitle` to `"full"` to show it all, or to
+  `"hidden"` to leave it out.
+- The assistant never moves into "More". On phones, actions with an `icon` lose their
+  words.
+
+### Dates and times
+
+```tsx
+<DateField label="Due" value={due} onValueChange={setDue} today={serverToday} clearable />
+<TimeField label="Arrival" value={time} onValueChange={setTime} min="07:00" max="18:00" />
+<DateRangeFilter label="Due" value={range} onValueChange={setRange} today={serverToday} />
+```
+
+- A date is the text `YYYY-MM-DD`. Never pass it through `new Date()`, which can move
+  it a day. Use the exported `addDays`, `getDaysBetween`, `formatDateOnly` and friends,
+  also available without React from `@phouse/ui/utils/dateOnly`.
+- A time is 24-hour `HH:mm`. People see "2:05 PM", without dots.
+- `today` defaults to the device's date. Pass your server's date where it matters.
+- In a `RecordForm`, use `type: "date"` with `z.iso.date()` and `type: "time"` with
+  `z.iso.time({ precision: -1 })`. A blank one becomes `null` if the schema allows only
+  that.
+- In a `FilterBar`, use `{ key, label, type: "dateRange", value: (r) => r.due }`.
+
+### Combobox
+
+```tsx
+<Combobox
+  multiple
+  label="Crew"
+  value={crewIds}
+  onValueChange={setCrewIds}
+  searchFn={(query, { signal }) => api.findPeople(query, signal)}
+  selectedOptions={savedCrew}
+  onCreate={addAndPickPerson}
+/>
+```
+
+- Use `Select` for a short fixed list, and `Combobox` for records you search.
+- Picks stay as chips while the search changes. `selectedOptions` names the ones a saved
+  record came with.
+- `onCreate` saves the record. Add its id to `value` there too, and its name to
+  `selectedOptions`. `useAsyncCombobox` in app-kit does both.
+- `searchFn` drops late answers for you. Or fetch yourself: pass `options`, `loading`,
+  `error` and `onSearchChange`.
+- When another field narrows the choices, pass `validValues`. Picks that no longer fit
+  are removed and reported to `onPruneInvalid`.
+- `error` is for the search. A validation message goes in `fieldError`.
+- With `useCombobox`, `pinSelected` lists the picks first. The first `pinnedCount` of
+  `options` are those picks.
+
+### Form
+
+```tsx
+const VendorSchema = z.object({
+  name: z.string().min(2, "Use at least 2 characters"),
+  email: z.email(),
+  limit: z.number().positive("Enter an amount above $0"),
+});
+
+<RecordForm
+  schema={VendorSchema}
+  fields={[
+    { name: "name", label: "Vendor name", type: "text", required: true },
+    { name: "email", label: "Email", type: "email", required: true },
+    { name: "limit", label: "Limit", type: "number", prefix: "$" },
+  ]}
+  onSubmit={saveVendor}
+  submitLabel="Add vendor"
+/>;
+```
+
+Rules and messages belong in the schema. `onSubmit` gets parsed, typed values.
+Reject its promise to show a save error.
+
+### Responsive layout
+
+```tsx
+const { breakpoint, isCompact } = useBreakpoint();
+
+<ResponsiveGrid columns={{ sm: 1, md: 2, xl: 4 }} gap="md">
+  {cards}
+</ResponsiveGrid>;
+```
+
+`breakpoint` is `sm` below 768px, then `md`, `lg` from 960px and `xl` from 1200px.
+A size you leave out uses the next smaller one. Set `measure="container"` for a grid
+inside a drawer or a column.
+
+### Filter bar with a table
+
+```tsx
+const filters = useFilterBar<Job>({
+  facets: [
+    { key: "status", label: "Status", options: statuses, multiple: true, value: (r) => r.status },
+  ],
+});
+
+<FilterBar filters={filters} searchPlaceholder="Search jobs" />
+<RecordTable aria-label="Jobs" rows={jobs} columns={columns} getRowId={(r) => r.id} filterState={filters} />
+```
+
+- Each filter is a chip that opens a list of checkboxes. A list with more than 7 options,
+  or one from a server, also has a search field, a count and "Clear". Picks move to the top the next time the list opens or the search changes.
+- Below 768px one button with a count opens a bottom sheet. It lists the filters, and each
+  one opens inside the sheet with "Back". With a table below, "Sort by" comes first, and
+  its columns and view come last. "Clear all" and "Done" stay at the bottom. With
+  `resultCount`, "Done" becomes "Show 12 records".
+- Give each facet an `icon`. When the bar itself gets narrow, as beside an open record, its
+  chips show only the icon and a count.
+- `filterState` replaces the table's own search box and its "Clear" button. The table still searches its
+  columns, so leave `searchText` out.
+- For your own list, set `searchText` and call `filters.filterRows(rows)`.
+
+| Prop               | Values                           | What it does                                                                                                                                                              |
+| ------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `presentation`     | `"popover"` (default), `"pills"` | `"pills"` lays every plain facet out in a row, on phones too. Dates and async facets stay chips                                                                           |
+| `activeFilters`    | `"clear"` (default), `"chips"`   | `"clear"` shows an active filter once, on its own chip, with "Clear all" beside it. `"chips"` adds a line with one removable chip per value. Phones always have that line |
+| `searchDebounceMs` | A number, 0 by default           | Waits before `setSearch` runs, for a search in the URL. An outside change never replaces what someone is typing                                                           |
+
+A facet has a `key`, a `label`, an optional `icon`, and one of three types:
+
+```ts
+type FilterFacet<Row> =
+  OptionFacet<Row> | AsyncOptionFacet<Row> | DateRangeFacet<Row>;
+```
+
+| Type               | `type`                   | Its own fields                                                                                                                                          |
+| ------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OptionFacet`      | `"options"`, or left out | `options`, `value(row)`, `multiple` (off by default), `searchable` (on above 7 options), `selectAll`                                                    |
+| `AsyncOptionFacet` | `"async"`                | `value(row)`, `multiple`, `options`, `selectedOptions`, `onSearchChange`, `searchFn`, `searchDebounceMs`, `loading`, `error`, `onRetry`, `onOpenChange` |
+| `DateRangeFacet`   | `"dateRange"`            | `value(row)`, a day or null; `presets`, `today`, `min`, `max`                                                                                           |
+
+- `FilterFacet` gained `AsyncOptionFacet`. Its `options` can be missing, so code that reads
+  `facet.options` after `facet.type !== "dateRange"` must also rule out `"async"`. Or type
+  a list of plain facets as `OptionFacet<Row>[]`.
+- `FilterOption` is now the same type as `SelectOption`: `value`, `label`, and optional
+  `description`, `meta`, `group` and `disabled`.
+- An async facet needs `searchFn`, or `options` with `onSearchChange`. With TanStack Query,
+  use `useAsyncFilterFacet` from app-kit.
+
+```tsx
+const lead: AsyncOptionFacet<Job> = {
+  type: "async",
+  key: "lead",
+  label: "Lead",
+  multiple: true,
+  value: (job) => job.leadId,
+  searchFn: (query, { signal }) => api.findPeople(query, signal),
+  selectedOptions: leadsFromLink,
+};
+```
+
+- `selectedOptions` names values that came from a link or a saved view. The names of
+  everything picked here are remembered.
+- With your own chips, call `getFilterChips(facets, selection, known)`. `known` is a
+  `KnownOptions`: options by facet key, for names the list no longer shows.
+
+### SearchableFilter
+
+Use it for a filter outside a `FilterBar`. `FilterBar` draws the same chip.
+
+```tsx
+<SearchableFilter
+  label="Site"
+  options={sites}
+  value={siteIds}
+  onValueChange={(ids) => setSiteIds(ids)}
+  selectAll
+/>
+```
+
+- `value` is a list. With `multiple={false}` it is `string | null`, and a pick closes the
+  list. `onValueChange` also gets the picked options, with their names.
+- For a server, pass `searchFn`, or `options`, `loading`, `error`, `onRetry` and
+  `onSearchChange`. `searchFn` cancels old requests and drops late answers.
+- `searchable` is on for a server, and for a list with more than 7 options. Set it to
+  `true` or `false` to decide yourself. A short list without a search also has no
+  "None selected" line.
+- `selectAll` works on a list in memory. During a search it adds only the matches.
+- `onCreate` adds a "Create" row for text with no exact match. `createLabel` changes its
+  words.
+- **More props:** `selectedOptions`, `searchable`, `searchPlaceholder`, `emptyText`,
+  `searchDebounceMs`, `icon`, `clearable` (on by default), `disabled`, `isOpen`,
+  `defaultOpen`, `onOpenChange`, `testID`, `styles` and `style`.
+- **Keys:** the arrows, Home and End move, Enter picks, and Space picks after an arrow key.
+  Escape closes the list and returns to the chip.
+- **Slots:** `root`, `rootActive`, `rootOpen`, `rootDisabled`, `icon`, `label`, `value`,
+  `chevron`, `clearButton`, `popover`, `actions`, `actionsText`, `checkbox`,
+  `checkboxSelected`, `status`, `statusText`, `createOption`, `createLabel`, and the list
+  slots of `Select`. The list starts from the theme's `Select` slots.
+- In a `FilterBar`, the theme's `SearchableFilter` slots style the lists, and
+  `FilterBar.trigger`, `triggerActive` and `popover` style the chips.
+
+### Record detail
+
+```tsx
+<Drawer
+  visible={open}
+  onClose={close}
+  title={job.title}
+  hideHeader
+  size="full"
+  scrollable={false}
+>
+  <RecordDetailView
+    title={job.title}
+    status={{ label: "Waiting on parts", tone: "warning" }}
+    primaryAction={{ label: "Mark done", onPress: finish }}
+    overflowActions={[{ label: "Archive job", onPress: archive }]}
+    onClose={close}
+    metadata={[{ label: "Due", value: "Mar 12, 2026" }]}
+    tabs={[{ value: "details", label: "Details", content: <Details /> }]}
+  />
+</Drawer>
+```
+
+The view scrolls by itself and keeps its tabs in sight. So turn off the drawer's own
+header and scrolling, as above.
+
+### AI form fill
+
+```tsx
+<RecordForm
+  schema={JobSchema}
+  fields={fields}
+  onSubmit={saveJob}
+  onAiFill={async ({ prompt, attachments }) => ({
+    fields: {
+      amount: { value: 4850, confidence: 0.98, reason: "Revised quote" },
+    },
+  })}
+/>
+```
+
+- Suggestions show in the fields, marked "AI suggested", with Undo and Accept.
+- Saving stays off until each one is settled. Typing over one settles it.
+- Values that do not fit a field, such as an unknown option, are left out.
+- Call your own backend in `onAiFill`. Never put a model key in the app.
+
+### Assistant chat
+
+```tsx
+<AiChatPanel
+  presentation="overlay"
+  visible={open}
+  onClose={close}
+  suggestions={["Which jobs are overdue?"]}
+  onSend={async ({ messages, update }) => streamReply(messages, update)}
+  onApproveAction={(action) => runAction(action.id)}
+/>
+```
+
+- Call `update(message)` with the same `id` as the reply streams, or return the whole
+  reply.
+- Show work in progress with `toolCalls`: `running`, `done` or `error`.
+- Put each change in `actions`. Use `risk: "write"` for your own records, and
+  `"destructive"` for deletes, payments and anything sent outside. A destructive action
+  runs only after a person ticks its `acknowledgement`.
+- Run nothing before `onApproveAction`, and check the permission again on your server.
+- Once someone has decided, the card folds its details behind a "Show details" button. In
+  your own layout, set `collapseDetails` on `HitlActionCard` for the same.
+- An embedded panel fills its parent, so give the parent a height.
+
+### Phone keyboard
+
+```tsx
+<KeyboardSafeView footer={<Button onPress={save}>Save visit</Button>}>
+  {fields}
+</KeyboardSafeView>
+```
+
+- The footer clears the Home Indicator, then sits on the keyboard when it opens.
+- Use `KeyboardStickyFooter` yourself only with `scrollable={false}` or in a plain flex column, never inside `footer`, which already adds one.
+- In your own `ScrollView`, spread `keyboardScrollProps`. A tap on a button then works
+  while the keyboard is open, and a drag closes the keyboard. Our components already
+  do this.
+- `RecordForm` moves Next, Next, Done on phones, and Done on the last field submits.
+  With a computer keyboard, Enter submits. iOS also gets a bar with Previous, Next and
+  Done.
+- For your own fields, use `useFocusChain`: spread `getInputProps(name)` on each one and
+  `getToolbarProps()` on one `KeyboardToolbar`.
+- Overlays close the keyboard when they open. Set `dismissKeyboardOnOpen={false}` to
+  keep someone typing.
+- `Dialog`, `Drawer` and `BottomSheet` already avoid the keyboard. Do not add a
+  `KeyboardAvoidingView`.
+- `dismissKeyboard()` and `useKeyboardVisible()` cover the rest. All of it runs in Expo
+  Go.
+
+### Sign-in
+
+```tsx
+<KeyboardSafeView>
+  <AuthScreen
+    brand={{ title: "Sign in to Acme", logo: <Logo /> }}
+    onSendCode={(email) => auth.sendCode(email)}
+    onVerify={(email, code) => auth.verify(email, code)}
+    onPasskey={() => auth.signInWithPasskey()}
+  />
+</KeyboardSafeView>
+```
+
+- Reject `onSendCode` or `onVerify` with a clear message to show it. The email is locked
+  until someone presses Change email. "Send again" waits 30 seconds.
+- A canceled or unsupported passkey prompt shows as a note, and a real failure as an
+  error. `onPasskey`, and `onAdd` of `PasskeyList`, can throw what the browser threw, or
+  return `{ status: "ok" | "cancelled" | "unsupported", message? }`. For your own
+  screen, `toPasskeyResult(error)` tells them apart. It is null for a real failure.
+- Move on yourself after `onVerify`. This package has no router and no auth client.
+
+### Files
+
+```tsx
+const [files, setFiles] = useState<readonly FileFieldItem<string, Reading>[]>(
+  [],
+);
+
+<FileField
+  label="Receipts"
+  accept=".pdf,image/*"
+  multiple
+  maxFiles={5}
+  value={files}
+  onValueChange={setFiles}
+  upload={(file, { signal }) => api.upload(file, { signal })}
+  read={(fileId, { signal }) => api.readReceipt(fileId, { signal })}
+  onBusy={setBusy}
+/>;
+```
+
+- `upload` gets `{ name, size?, mimeType?, uri?, file? }`. On the web use `file`. On a
+  phone use `uri`. What it returns is `uploaded` on the item.
+- `read` is optional, for an AI or OCR. When it fails, the file stays and only the
+  reading runs again. Its answer is `item.read`.
+- Turn Save off while `onBusy` says true. `useOperationForm` in app-kit does this.
+- A phone has no picker without a module of yours. Pass `onPickFiles`, for example with
+  `expo-document-picker`, and return a list. An empty list means canceled. The web
+  has its own picker and drop.
+
+### Unsaved changes
+
+```tsx
+<Drawer
+  visible={open}
+  onClose={close}
+  title="Edit job"
+  dirty={form.isDirty}
+  dirtyMessage="Your notes are not saved yet."
+>
+  {fields}
+</Drawer>
+```
+
+- `Dialog`, `Drawer` and `BottomSheet` ask before X, the backdrop, Escape, a swipe or
+  the Android back button closes them. For your own question, return a boolean from
+  `confirmDiscard`.
+- Your own buttons call `close` directly, so Save never asks.
+- For a whole screen, `useUnsavedChanges(isDirty)` covers a closed tab and the Android
+  back button. Render a `ConfirmDialog` with `visible={isConfirming}`,
+  `onConfirm={leave}` and `onClose={stay}`. For the browser's Back button and your router,
+  use `useUnsavedChangesGuard` from app-kit.
+
+### Settings
+
+```tsx
+const { appearance, setAppearance } = useTheme();
+
+<SettingsGroup title="General" footer="Saved to your account.">
+  <SettingsRow
+    icon={Bell}
+    label="Email alerts"
+    error={saveError}
+    accessory={
+      <Switch
+        hideLabel
+        label="Email alerts"
+        value={alerts}
+        onValueChange={saveAlerts}
+      />
+    }
+  />
+  <SettingsRow label="Appearance">
+    <ThemeSelector
+      value={appearance ?? "system"}
+      onValueChange={setAppearance}
+      fullWidth
+    />
+  </SettingsRow>
+  <SettingsRow label="Sign out" destructive onPress={signOut} />
+</SettingsGroup>;
+```
+
+A row with `onPress` and no `accessory` gets an arrow. Show a failed save in the row's
+`error`, and put the old value back. `appearance` is null until the provider gets
+`appearance` or `defaultAppearance`, or someone picks one.
+
+### AI connections and consent
+
+```tsx
+<McpConnectionsPanel
+  endpointUrl="https://api.acme.com/mcp"
+  status="connected"
+  clients={[{ id: "claude", name: "Claude", scopes: ["jobs:read"] }]}
+  onRevoke={({ id }) => api.revokeClient(id)}
+/>
+
+<OAuthConsentCard
+  client={{ name: "Claude", redirectHost: "claude.ai" }}
+  account={{ email: user.email }}
+  scopes={[
+    { id: "jobs:read", label: "See your jobs", access: "read" },
+    { id: "jobs:delete", label: "Delete jobs", access: "destructive" },
+  ]}
+  onApprove={approve}
+  onDeny={deny}
+/>
+```
+
+- Revoking always asks first. Reject the promise to show an error.
+- `redirectHost` is where the person goes next. Read it from the redirect address your
+  server checked, never from the app's name.
+- Set `access` from what the scope can really do. Changes and deletes stand out, and
+  `"destructive"` needs a second yes. A person approves. An agent never may.
+- On a phone without the Clipboard web API, copy inside `onCopy(url)` with a module of
+  yours. Return false when it did not work.
+
+### Destructive or external action
+
+```tsx
+<DoubleConfirmDialog
+  visible={open}
+  onClose={close}
+  onConfirm={sendPayment}
+  title="Send $84,250 to Tidewater Electric?"
+  description="The transfer starts right away. It cannot be recalled."
+  acknowledgement="I checked the vendor and the amount."
+  confirmLabel="Send payment"
+/>
+```
+
+Name the record and the consequence. Never tick the acknowledgement in code. An
+agent may open this dialog, but a person must confirm it.

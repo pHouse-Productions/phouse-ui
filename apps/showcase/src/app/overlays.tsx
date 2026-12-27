@@ -1,0 +1,287 @@
+import {
+  Banner,
+  BottomSheet,
+  Button,
+  Card,
+  ConfirmDialog,
+  Dialog,
+  DoubleConfirmDialog,
+  Drawer,
+  EmptyState,
+  Input,
+  Text,
+  useTheme,
+  useToast,
+  type FeedbackTone,
+} from "@phouse/ui";
+import FolderOpen from "lucide-react-native/icons/folder-open";
+import { useState } from "react";
+import { View } from "react-native";
+import { DetailList } from "../components/DetailList";
+import { Cluster, Page, Section } from "../components/Page";
+
+type Overlay = "dialog" | "confirm" | "hitl" | "drawer" | "sheet";
+
+const toasts: Record<
+  FeedbackTone,
+  { button: string; title: string; description?: string }
+> = {
+  info: {
+    button: "Info",
+    title: "Inspection moved to 2:00 PM",
+    description: "Everyone on the site list can see the new time.",
+  },
+  success: { button: "Success", title: "Delivery confirmed" },
+  warning: {
+    button: "Warning",
+    title: "Quote expires tomorrow",
+    description: "Approve it or ask the vendor for more time.",
+  },
+  danger: {
+    button: "Danger",
+    title: "Upload did not finish",
+    description: "Check your connection, then send the file again.",
+  },
+};
+
+const liftDetails = [
+  { label: "Window", value: "7:00 AM to 11:30 AM" },
+  { label: "Radius", value: "42 ft", tabular: true },
+  { label: "Load", value: "8,400 lb", tabular: true },
+  { label: "Wind limit", value: "25 mph", tabular: true },
+];
+
+const wait = (milliseconds: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+const OverlaysAndFeedback = () => {
+  const toast = useToast();
+  const { spacing } = useTheme();
+  const [open, setOpen] = useState<Overlay | null>(null);
+  const [siteName, setSiteName] = useState("Mill Row Clinic");
+  const [bannerVisible, setBannerVisible] = useState(true);
+  const close = () => setOpen(null);
+  return (
+    <Page
+      title="Overlays & feedback"
+      description="Escape and the backdrop close the top layer. Focus returns to the control that opened it."
+    >
+      <Section
+        title="Dialogs"
+        description="For one short task or a decision that blocks the next step."
+      >
+        <Cluster>
+          <Button
+            variant="outline"
+            onPress={() => setOpen("dialog")}
+            testID="open-dialog"
+          >
+            Rename site
+          </Button>
+          <Button
+            variant="outline"
+            onPress={() => setOpen("confirm")}
+            testID="open-confirm"
+          >
+            Send for approval
+          </Button>
+        </Cluster>
+      </Section>
+
+      <Section
+        title="Double confirm"
+        description="For deletes, payments and external sends. The red button stays locked until a person confirms they understand."
+      >
+        <Button
+          variant="danger"
+          onPress={() => setOpen("hitl")}
+          testID="open-hitl"
+        >
+          Send payment
+        </Button>
+      </Section>
+
+      <Section
+        title="Panels"
+        description="The drawer becomes a bottom sheet below 768px. Drag the handle down to close a sheet."
+      >
+        <Cluster>
+          <Button
+            variant="outline"
+            onPress={() => setOpen("drawer")}
+            testID="open-drawer"
+          >
+            Open drawer
+          </Button>
+          <Button
+            variant="outline"
+            onPress={() => setOpen("sheet")}
+            testID="open-sheet"
+          >
+            Open bottom sheet
+          </Button>
+        </Cluster>
+      </Section>
+
+      <Section
+        title="Toasts"
+        description="Three show at once and the rest wait. Hover to keep one on screen."
+      >
+        <Cluster>
+          {(Object.keys(toasts) as FeedbackTone[]).map((tone) => {
+            const { button, title, description } = toasts[tone];
+            return (
+              <Button
+                key={tone}
+                variant="outline"
+                onPress={() => toast.show({ tone, title, description })}
+                testID={`show-toast-${tone}`}
+              >
+                {button}
+              </Button>
+            );
+          })}
+          <Button variant="ghost" onPress={toast.clear}>
+            Clear all
+          </Button>
+        </Cluster>
+      </Section>
+
+      <Section
+        title="Banners"
+        description="Stay beside the content they explain until the situation changes."
+      >
+        <View style={{ gap: spacing.md }}>
+          {bannerVisible && (
+            <Banner
+              title="The east gate closes at noon on Friday"
+              onDismiss={() => setBannerVisible(false)}
+            >
+              Schedule deliveries before 11:30 AM.
+            </Banner>
+          )}
+          <Banner tone="success" title="All inspections passed">
+            Level 3 can be handed over.
+          </Banner>
+          <Banner
+            tone="warning"
+            title="Two quotes expire this week"
+            action={
+              <Button size="sm" variant="outline">
+                Review quotes
+              </Button>
+            }
+          >
+            Prices may change after the expiry date.
+          </Banner>
+          <Banner tone="danger" title="The last sync failed">
+            Changes made after 9:40 AM are only on this device.
+          </Banner>
+        </View>
+      </Section>
+
+      <Section
+        title="Empty state"
+        description="Says what belongs here and offers the first step."
+      >
+        <Card>
+          <EmptyState
+            icon={FolderOpen}
+            title="No drawings yet"
+            description="Upload the first set and the crew can open it on site."
+            action={<Button variant="outline">Upload drawings</Button>}
+          />
+        </Card>
+      </Section>
+
+      <Dialog
+        visible={open === "dialog"}
+        onClose={close}
+        title="Rename site"
+        description="The new name appears on open and future requests."
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onPress={close}>
+              Cancel
+            </Button>
+            <Button
+              onPress={() => {
+                close();
+                toast.show({ tone: "success", title: "Site renamed" });
+              }}
+            >
+              Save name
+            </Button>
+          </>
+        }
+      >
+        <Input label="Site name" value={siteName} onChangeText={setSiteName} />
+      </Dialog>
+
+      <ConfirmDialog
+        visible={open === "confirm"}
+        onClose={close}
+        onConfirm={async () => {
+          await wait(700);
+          toast.show({ tone: "success", title: "Sent for approval" });
+        }}
+        title="Send this quote for approval?"
+        description="You can still edit it until the approver opens it."
+        confirmLabel="Send"
+      />
+
+      <DoubleConfirmDialog
+        visible={open === "hitl"}
+        onClose={close}
+        onConfirm={async () => {
+          await wait(700);
+          toast.show({
+            tone: "success",
+            title: "Payment sent",
+            description: "$84,250 to Tidewater Electric",
+          });
+        }}
+        title="Send $84,250 to Tidewater Electric?"
+        description="The bank transfer starts right away. It cannot be recalled."
+        acknowledgement="I checked the vendor and the amount."
+        confirmLabel="Send payment"
+      >
+        <DetailList
+          details={[
+            { label: "Invoice", value: "INV-7731", tabular: true },
+            { label: "Account", value: "Ending 0142", tabular: true },
+          ]}
+        />
+      </DoubleConfirmDialog>
+
+      <Drawer
+        visible={open === "drawer"}
+        onClose={close}
+        title="Lift plan, east pad"
+        description="Harbor Point Tower"
+        footer={<Button onPress={close}>Done</Button>}
+      >
+        <DetailList details={liftDetails} />
+      </Drawer>
+
+      <BottomSheet
+        visible={open === "sheet"}
+        onClose={close}
+        title="Lift plan, east pad"
+        description="Harbor Point Tower"
+        footer={<Button onPress={close}>Done</Button>}
+      >
+        <View style={{ gap: spacing.lg }}>
+          <Text>
+            Keep the exclusion zone clear until the signal person calls all
+            clear.
+          </Text>
+          <DetailList details={liftDetails} />
+        </View>
+      </BottomSheet>
+    </Page>
+  );
+};
+
+export default OverlaysAndFeedback;

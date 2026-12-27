@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+  - apps/*
+
+# Expo and Metro resolve one copy of React Native most reliably from a flat tree.
+nodeLinker: hoisted

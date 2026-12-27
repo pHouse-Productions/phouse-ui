@@ -1,0 +1,44 @@
+import { type ReactNode } from "react";
+import { type SlotProps } from "../theme/slots.js";
+import type { ThemeRegionName } from "../tokens/theme.js";
+import { type HeaderAction } from "./actionModel.js";
+type MaxSlots = {
+    phone?: number;
+    tablet?: number;
+    desktop?: number;
+};
+export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
+    title: string;
+    /** How many records there are, in a small badge beside the title. */
+    count?: number;
+    subtitle?: string;
+    /**
+     * What phones do with the subtitle. `line` (default) keeps it to one line, `full`
+     * shows it all and `hidden` leaves it out.
+     */
+    phoneSubtitle?: "line" | "full" | "hidden";
+    /** Shows a back button. Pass a label to say where it goes. */
+    back?: (() => void) | {
+        label?: string;
+        onPress: () => void;
+    };
+    /** Status beside the title. */
+    badges?: ReactNode;
+    /** The ones with the highest `priority` are buttons. "More" has the rest. */
+    actions?: readonly HeaderAction[];
+    /** Opens your assistant. It never moves into "More". */
+    aiAction?: Omit<HeaderAction, "priority" | "destructive">;
+    /**
+     * How many actions are buttons, besides "More" and the assistant. Defaults to 1
+     * on phones, 3 on tablets and 4 on wide screens. The header's own width decides,
+     * so it shows fewer beside an open panel.
+     */
+    maxSlots?: number | MaxSlots;
+    /** Document outline level. Defaults to 1. */
+    level?: 1 | 2;
+    /** Draws the header in one of the theme's regions, such as a dark top bar. */
+    region?: ThemeRegionName;
+};
+/** What the screen is, how to leave it, and what a person can do here. */
+export declare const ScreenHeader: (props: ScreenHeaderProps) => import("react").JSX.Element;
+export {};
