@@ -38,6 +38,7 @@ export type AiFillSnapshot<Name extends string = string> = {
   previousValues: Readonly<Record<string, unknown>>;
   appliedFields: readonly Name[];
   previousAiFilledKeys: readonly Name[];
+  previousUserEditedKeys?: readonly Name[];
 };
 
 export type AiFillInput = {

@@ -132,6 +132,7 @@ export function useAiFormFill({
   const notices = useLatestState<readonly AiFillNoticeItem[]>([]);
   const running = useRef(false);
   const sessionRef = useRef(0);
+  const proposalUserEditedRef = useRef<Set<string>>(new Set());
   const lastInput = useRef<AiFillInput | null>(null);
   const baselineRef = useRef<Readonly<Record<string, unknown>>>(
     defaultValues ?? { ...values },
@@ -215,8 +216,10 @@ export function useAiFormFill({
     fields
       .map(({ name }) => name)
       .filter((name) => proposals.getLatest()[name] !== undefined);
-  const settle = (name: string) =>
+  const settle = (name: string) => {
+    proposalUserEditedRef.current.delete(name);
     proposals.update(({ [name]: _settled, ...rest }) => rest);
+  };
 
   const pruneSnapshotField = (name: string) => {
     snapshots.update((stack) => {
@@ -251,6 +254,7 @@ export function useAiFormFill({
   const undoField = (name: string) => {
     const proposal = proposals.getLatest()[name];
     if (!proposal) return;
+    const wasUserEdited = proposalUserEditedRef.current.has(name);
     settle(name);
     aiFilledKeys.update((current) => {
       if (!current.has(name)) return current;
@@ -258,6 +262,9 @@ export function useAiFormFill({
       next.delete(name);
       return next;
     });
+    if (wasUserEdited) {
+      internalUserEdited.update((current) => new Set([...current, name]));
+    }
     pruneSnapshotField(name);
     writeField(name, proposal.previousValue);
   };
@@ -267,16 +274,27 @@ export function useAiFormFill({
     const top = stack.at(-1);
     if (!top) return false;
     const protectedKeys = getProtectedKeys();
+    const priorEdited = new Set(top.previousUserEditedKeys ?? []);
+    const restoredEdited: string[] = [];
     snapshots.update((current) => current.slice(0, -1));
     for (const name of top.appliedFields) {
       if (protectedKeys.has(name)) continue;
       settle(name);
       writeField(name, top.previousValues[name]);
+      if (priorEdited.has(name)) restoredEdited.push(name);
     }
+    if (restoredEdited.length > 0) {
+      internalUserEdited.update(
+        (current) => new Set([...current, ...restoredEdited]),
+      );
+    }
+    const restoredSet = new Set(restoredEdited);
     aiFilledKeys.update(
       () =>
         new Set(
-          top.previousAiFilledKeys.filter((name) => !protectedKeys.has(name)),
+          top.previousAiFilledKeys.filter(
+            (name) => !protectedKeys.has(name) && !restoredSet.has(name),
+          ),
         ),
     );
     return true;
@@ -326,7 +344,9 @@ export function useAiFormFill({
 
       const next = getProposals(nowFields, nowValues, result, { skipKeys });
       const earlier = proposals.getLatest();
+      const priorUserEdited = internalUserEdited.getLatest();
       const appliedFields: string[] = [];
+      const restoredToEdited: string[] = [];
       const previousValues: Record<string, unknown> = {};
       for (const { name } of nowFields) {
         const proposal = next[name];
@@ -341,8 +361,14 @@ export function useAiFormFill({
         if (nowMode === "review") {
           // Back at the person's own value, so there is nothing left to review.
           if (areValuesEqual(proposal.value, previousValue)) {
+            if (proposalUserEditedRef.current.has(name)) {
+              restoredToEdited.push(name);
+            }
             settle(name);
           } else {
+            if (priorUserEdited.has(name)) {
+              proposalUserEditedRef.current.add(name);
+            }
             proposals.update((current) => ({
               ...current,
               [name]: { ...proposal, previousValue },
@@ -352,20 +378,33 @@ export function useAiFormFill({
       }
 
       if (appliedFields.length > 0) {
+        const replacedUserEdited = appliedFields.filter((name) =>
+          priorUserEdited.has(name),
+        );
         snapshots.update((current) => [
           ...current,
           {
             previousValues,
             appliedFields,
             previousAiFilledKeys: [...priorAiFilled],
+            ...(replacedUserEdited.length > 0 && {
+              previousUserEditedKeys: replacedUserEdited,
+            }),
           },
         ]);
+        const restoredSet = new Set(restoredToEdited);
         aiFilledKeys.update(
-          (current) => new Set([...current, ...appliedFields]),
+          (current) =>
+            new Set(
+              [...current, ...appliedFields].filter(
+                (name) => !restoredSet.has(name),
+              ),
+            ),
         );
         internalUserEdited.update((current) => {
           const nextEdited = new Set(current);
           for (const name of appliedFields) nextEdited.delete(name);
+          for (const name of restoredToEdited) nextEdited.add(name);
           return nextEdited;
         });
       }
@@ -489,6 +528,7 @@ export function useAiFormFill({
       notices.update(() => []);
       internalUserEdited.update(() => new Set());
       aiFilledKeys.update(() => new Set());
+      proposalUserEditedRef.current.clear();
       pendingWritesRef.current.clear();
       baselineRef.current = latest.current.defaultValues ?? {
         ...latest.current.values,

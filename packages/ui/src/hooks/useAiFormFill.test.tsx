@@ -640,4 +640,75 @@ describe("RecordForm with onAiFill", () => {
     expect(onAiFill.mock.calls[1]?.[0]).toEqual({ prompt: "second" });
     expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("Beacon");
   });
+
+  it("restores userEditedKeys after undoField in review mode", async () => {
+    const onAiFill = vi
+      .fn<Fill>()
+      .mockResolvedValueOnce({
+        fields: { vendor: { value: "V1" }, amount: { value: 100 } },
+      })
+      .mockResolvedValueOnce({
+        fields: { vendor: { value: "V2" }, amount: { value: 200 } },
+      });
+    render(
+      <UIProvider reducedMotion>
+        <RecordForm
+          schema={z.object({ vendor: z.string(), amount: z.number() })}
+          fields={[
+            { name: "vendor", label: "Vendor", type: "text" },
+            { name: "amount", label: "Amount", type: "number" },
+          ]}
+          onSubmit={vi.fn()}
+          onAiFill={onAiFill}
+        />
+      </UIProvider>,
+    );
+    type(byTestId("field-vendor"), "mine");
+    type(byTestId("ai-fill-prompt"), "first");
+    await act(async () => press(byTestId("ai-fill-submit")));
+    expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("V1");
+    press(byTestId("undo-vendor"));
+    expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("mine");
+
+    type(byTestId("ai-fill-prompt"), "follow up");
+    await act(async () => press(byTestId("ai-fill-submit")));
+    expect(onAiFill.mock.calls[1]?.[0]).toMatchObject({
+      turn: 2,
+      userEditedKeys: ["vendor"],
+    });
+    expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("mine");
+    expect((byTestId("field-amount") as HTMLInputElement).value).toBe("200");
+  });
+
+  it("restores userEditedKeys after undoApply in apply mode", async () => {
+    const onAiFill = vi
+      .fn<Fill>()
+      .mockResolvedValueOnce({ fields: { vendor: { value: "V1" } } })
+      .mockResolvedValueOnce({ fields: { vendor: { value: "V2" } } });
+    render(
+      <UIProvider reducedMotion>
+        <RecordForm
+          schema={z.object({ vendor: z.string() })}
+          fields={[{ name: "vendor", label: "Vendor", type: "text" }]}
+          aiFill={{ mode: "apply" }}
+          onSubmit={vi.fn()}
+          onAiFill={onAiFill}
+        />
+      </UIProvider>,
+    );
+    type(byTestId("field-vendor"), "mine");
+    type(byTestId("ai-fill-prompt"), "first");
+    await act(async () => press(byTestId("ai-fill-submit")));
+    expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("V1");
+    press(byTestId("ai-undo-apply"));
+    expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("mine");
+
+    type(byTestId("ai-fill-prompt"), "follow up");
+    await act(async () => press(byTestId("ai-fill-submit")));
+    expect(onAiFill.mock.calls[1]?.[0]).toMatchObject({
+      turn: 2,
+      userEditedKeys: ["vendor"],
+    });
+    expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("mine");
+  });
 });
