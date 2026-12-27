@@ -74,7 +74,8 @@ export const CopyField = ({
     const result = await copying.run(async () => {
       const copied = await copyText(value);
       if (!onCopy) return copied;
-      return copied || (await onCopy(value, { copied })) !== false;
+      const answer = await onCopy(value, { copied });
+      return copied || answer !== false;
     }, "");
     setState(result.ok && result.value ? "copied" : "failed");
   };

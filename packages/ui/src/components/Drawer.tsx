@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -6,7 +6,11 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
-import { keyboardScrollProps, useKeyboardVisible } from "../keyboard/keyboard";
+import {
+  keyboardScrollProps,
+  useKeyboardLift,
+  useKeyboardVisible,
+} from "../keyboard/keyboard";
 import {
   KeyboardFrameContext,
   movingKeyboardFrame,
@@ -335,19 +339,28 @@ const DockedContent = (
   const slot = useSlots("Drawer", props.styles);
   const frame = useDrawerExpand(props.expand);
   const isExpanded = frame.width.expanded;
+  const insets = useInsets();
+  const containerRef = useRef<ViewInstance>(null);
+  const { isVisible, lift } = useKeyboardLift(containerRef);
+  const outer = useContext(KeyboardFrameContext);
+  const bottom = outer ? 0 : isVisible ? lift : insets.bottom;
   useLayoutEffect(() => {
     props.onFrameExpanded(isExpanded);
     return () => props.onFrameExpanded(false);
   }, [isExpanded, props.onFrameExpanded]);
   return (
     <View
+      ref={containerRef}
       role="complementary"
       aria-label={props.title}
       testID="docked-drawer"
-      style={[
-        slot("root", styles.dockedPanel, props.style),
-        isExpanded && styles.panelExpanded,
-      ]}
+      style={padForInsets(
+        [
+          slot("root", styles.dockedPanel, props.style),
+          isExpanded && styles.panelExpanded,
+        ],
+        { bottom },
+      )}
     >
       <DrawerBody
         plain={props}

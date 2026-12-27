@@ -161,6 +161,44 @@ describe("CopyField", () => {
       ),
     ).toBeTruthy();
   });
+
+  it("calls onCopy on success and honors fallback return values on failure", async () => {
+    const onCopy = vi.fn<() => boolean>();
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    });
+    const { rerender } = render(
+      app(<CopyField value="tok_ok" onCopy={onCopy} testID="ok" />),
+    );
+    press(getTestId("ok-copy"));
+    await wait(5);
+    expect(onCopy).toHaveBeenCalledExactlyOnceWith("tok_ok", { copied: true });
+    expect(getTestId("ok-copy").textContent).toBe("Copied");
+
+    onCopy.mockReset().mockReturnValueOnce(true);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("Denied")) },
+      configurable: true,
+    });
+    rerender(app(<CopyField value="tok_fb" onCopy={onCopy} testID="fb" />));
+    press(getTestId("fb-copy"));
+    await wait(5);
+    expect(onCopy).toHaveBeenCalledExactlyOnceWith("tok_fb", { copied: false });
+    expect(getTestId("fb-copy").textContent).toBe("Copied");
+
+    onCopy.mockReset().mockReturnValueOnce(false);
+    rerender(app(<CopyField value="tok_no" onCopy={onCopy} testID="no" />));
+    press(getTestId("no-copy"));
+    await wait(5);
+    expect(onCopy).toHaveBeenCalledExactlyOnceWith("tok_no", { copied: false });
+    expect(
+      getRole(
+        "status",
+        "Copying does not work here. Select the value and copy it yourself.",
+      ),
+    ).toBeTruthy();
+  });
 });
 
 describe("StatStrip", () => {
