@@ -5,6 +5,7 @@ import { Animated, ScrollView, View } from "react-native";
 import { keyboardScrollProps } from "../keyboard/keyboard";
 import { KeyboardSafeView } from "../keyboard/KeyboardSafeView";
 import { KeyboardStickyFooter } from "../keyboard/KeyboardStickyFooter";
+import type { DrawerExpandProps } from "../platform/DrawerFrame";
 import { useControllableState } from "../platform/useControllableState";
 import { useToggleValue } from "../platform/useMotion";
 import { useSlots, type SlotProps } from "../theme/slots";
@@ -15,6 +16,7 @@ import type { StatusTone } from "../tokens/theme";
 import { ActionMenu } from "./ActionMenu";
 import { Badge } from "./Badge";
 import { Button, type ButtonProps } from "./Button";
+import { useContentExpand } from "./drawerExpand";
 import type { IconComponent } from "./icon";
 import { IconButton } from "./IconButton";
 import { ActionRow } from "./overlayParts";
@@ -50,34 +52,37 @@ export type DetailTab<Value extends string = string> = {
 };
 
 export type RecordDetailViewProps<Tab extends string = string> =
-  SlotProps<"RecordDetailView"> & {
-    title: string;
-    subtitle?: string;
-    status?: { label: string; tone?: StatusTone };
-    /** The one main action. */
-    primaryAction?: DetailAction;
-    secondaryActions?: readonly DetailAction[];
-    /** Rare or risky actions, behind a "More actions" button. */
-    overflowActions?: readonly DetailAction[];
-    onBack?: () => void;
-    onClose?: () => void;
-    metadata?: readonly DetailMetadata[];
-    /** Columns by the view's own width, so a drawer gets fewer. */
-    metadataColumns?: GridColumns;
-    tabs?: readonly DetailTab<Tab>[];
-    /** Controls the open tab. Leave it out to let the view own it. */
-    tab?: Tab;
-    defaultTab?: Tab;
-    onTabChange?: (tab: Tab) => void;
-    /** Content above the tabs, or all of it when there are none. */
-    children?: ReactNode;
-    /** Stays at the bottom, above the phone keyboard. */
-    footer?: ReactNode;
-  };
+  SlotProps<"RecordDetailView"> &
+    // In a side `Drawer` the button is on unless `expandable` is false.
+    DrawerExpandProps & {
+      title: string;
+      subtitle?: string;
+      status?: { label: string; tone?: StatusTone };
+      /** The one main action. */
+      primaryAction?: DetailAction;
+      secondaryActions?: readonly DetailAction[];
+      /** Rare or risky actions, behind a "More actions" button. */
+      overflowActions?: readonly DetailAction[];
+      onBack?: () => void;
+      onClose?: () => void;
+      metadata?: readonly DetailMetadata[];
+      /** Columns by the view's own width, so a drawer gets fewer. */
+      metadataColumns?: GridColumns;
+      tabs?: readonly DetailTab<Tab>[];
+      /** Controls the open tab. Leave it out to let the view own it. */
+      tab?: Tab;
+      defaultTab?: Tab;
+      onTabChange?: (tab: Tab) => void;
+      /** Content above the tabs, or all of it when there are none. */
+      children?: ReactNode;
+      /** Stays at the bottom, above the phone keyboard. */
+      footer?: ReactNode;
+    };
 
 /**
  * One record: what it is, its key facts and its sections. Use it as a page, or
- * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`.
+ * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`. There it
+ * also has a button that widens the drawer to the whole window.
  */
 export const RecordDetailView = <Tab extends string = string>({
   title,
@@ -96,12 +101,30 @@ export const RecordDetailView = <Tab extends string = string>({
   onTabChange,
   children,
   footer,
+  expandable,
+  expanded,
+  defaultExpanded,
+  onExpandedChange,
+  onExpand,
+  expandHref,
+  expandLabel,
+  collapseLabel,
   styles: slotStyles,
   style,
 }: RecordDetailViewProps<Tab>) => {
   const styles = useStyles();
   const slot = useSlots("RecordDetailView", slotStyles);
   const { width, onLayout } = useOwnWidth();
+  const expandButton = useContentExpand({
+    expandable,
+    expanded,
+    defaultExpanded,
+    onExpandedChange,
+    onExpand,
+    expandHref,
+    expandLabel,
+    collapseLabel,
+  });
   const [chosenTab, setTab] = useControllableState<Tab | undefined>(
     controlledTab,
     defaultTab ?? tabs[0]?.value,
@@ -178,6 +201,7 @@ export const RecordDetailView = <Tab extends string = string>({
                 }}
               />
             )}
+            {expandButton}
             {onClose && (
               <IconButton
                 icon={X}

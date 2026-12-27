@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { StyleSheet, View } from "react-native";
+import { DrawerFrameContext } from "./DrawerFrame";
 import { InsidePressableContext } from "./InsidePressable";
 import type { PortalProviderProps } from "./portal";
 import { toElement, webStyle } from "./web";
@@ -32,10 +33,12 @@ export const Portal = ({ children }: { children: ReactNode }) => {
   if (host === undefined)
     throw new Error("Overlays must render inside <UIProvider>.");
   if (!host) return null;
-  // An overlay a row opens is not inside that row on screen.
+  // On screen, an overlay is not inside the row or the drawer that opens it.
   return createPortal(
     <InsidePressableContext.Provider value={false}>
-      <View style={styles.layer}>{children}</View>
+      <DrawerFrameContext.Provider value={null}>
+        <View style={styles.layer}>{children}</View>
+      </DrawerFrameContext.Provider>
     </InsidePressableContext.Provider>,
     host,
   );

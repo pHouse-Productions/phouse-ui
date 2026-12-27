@@ -85,7 +85,7 @@ export { Dialog, type DialogProps } from "./components/Dialog.js";
 export { Popover, type PopoverProps } from "./components/Popover.js";
 export { ConfirmDialog, DoubleConfirmDialog, type ConfirmDialogProps, type DoubleConfirmDialogProps, } from "./components/ConfirmDialog.js";
 export { BottomSheet, type PanelProps } from "./components/BottomSheet.js";
-export { Drawer } from "./components/Drawer.js";
+export { Drawer, type DrawerProps } from "./components/Drawer.js";
 export { ToastProvider, useToast, type ToastApi, } from "./components/ToastProvider.js";
 export type { ToastInput } from "./components/toastReducer.js";
 export { Banner, type BannerProps, type FeedbackTone, } from "./components/Banner.js";

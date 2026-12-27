@@ -2,7 +2,12 @@ import { useContext } from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
-type Insets = { top: number; right: number; bottom: number; left: number };
+export type Insets = {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+};
 
 const noInsets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 

@@ -68,6 +68,7 @@ export const OverlayHeader = ({
   title,
   description,
   accessory,
+  expandButton,
   onClose,
   closeDisabled,
   slot,
@@ -75,6 +76,8 @@ export const OverlayHeader = ({
   title: string;
   description?: string;
   accessory?: ReactNode;
+  /** Sits right before the close button. */
+  expandButton?: ReactNode;
   onClose: () => void;
   closeDisabled?: boolean;
   slot: PanelSlotResolver;
@@ -94,7 +97,8 @@ export const OverlayHeader = ({
         )}
         {accessory}
       </View>
-      <View style={touch ? styles.closeTouch : styles.close}>
+      <View style={[styles.corner, touch ? styles.closeTouch : styles.close]}>
+        {expandButton}
         <IconButton
           icon={X}
           size="sm"
@@ -167,6 +171,7 @@ const useStyles = createThemedStyles(
       justifyContent: "flex-end",
     },
     actionsNarrow: { flexDirection: "column-reverse", gap: spacing.sm },
+    corner: { flexDirection: "row" },
     // Center the icon on the title line and align it with the content edge.
     close: { marginRight: -spacing.sm, marginTop: -spacing.xs },
     closeTouch: { marginRight: -14, marginTop: -10 },

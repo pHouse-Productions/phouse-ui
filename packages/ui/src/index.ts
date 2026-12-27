@@ -327,7 +327,7 @@ export {
   type DoubleConfirmDialogProps,
 } from "./components/ConfirmDialog";
 export { BottomSheet, type PanelProps } from "./components/BottomSheet";
-export { Drawer } from "./components/Drawer";
+export { Drawer, type DrawerProps } from "./components/Drawer";
 export {
   ToastProvider,
   useToast,

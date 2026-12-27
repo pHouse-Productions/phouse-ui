@@ -18,10 +18,12 @@ export declare const Backdrop: ({ progress, visible, onPress, style, webAttribut
     /** From `webProps`. */
     webAttributes?: object;
 }) => import("react").JSX.Element;
-export declare const OverlayHeader: ({ title, description, accessory, onClose, closeDisabled, slot, }: {
+export declare const OverlayHeader: ({ title, description, accessory, expandButton, onClose, closeDisabled, slot, }: {
     title: string;
     description?: string;
     accessory?: ReactNode;
+    /** Sits right before the close button. */
+    expandButton?: ReactNode;
     onClose: () => void;
     closeDisabled?: boolean;
     slot: PanelSlotResolver;

@@ -9,6 +9,11 @@ export type IconButtonProps = SlotProps<"IconButton"> & {
     /** Required because an icon alone has no accessible name. */
     "aria-label": string;
     onPress?: () => void;
+    /**
+     * Makes it a real link on the web. A plain click still runs `onPress` when there is
+     * one. iOS and Android need `onPress`.
+     */
+    href?: string;
     variant?: ButtonVariant;
     size?: ControlSize;
     loading?: boolean;
@@ -21,4 +26,4 @@ export type IconButtonProps = SlotProps<"IconButton"> & {
     testID?: string;
     ref?: Ref<ViewInstance>;
 };
-export declare const IconButton: ({ icon, "aria-label": ariaLabel, onPress, "aria-expanded": ariaExpanded, "aria-controls": ariaControls, "aria-haspopup": ariaHasPopup, variant, size, loading, disabled, testID, styles: slotStyles, style, ref, }: IconButtonProps) => import("react").JSX.Element;
+export declare const IconButton: ({ icon, "aria-label": ariaLabel, onPress, href, "aria-expanded": ariaExpanded, "aria-controls": ariaControls, "aria-haspopup": ariaHasPopup, variant, size, loading, disabled, testID, styles: slotStyles, style, ref, }: IconButtonProps) => import("react").JSX.Element;

@@ -1,5 +1,5 @@
 import { type StyleProp, type ViewStyle } from "react-native";
-type Insets = {
+export type Insets = {
     top: number;
     right: number;
     bottom: number;
@@ -11,4 +11,3 @@ export declare const useInsets: () => Insets;
  * never puts controls under a notch. Name only the edges the box touches.
  */
 export declare const padForInsets: (style: StyleProp<ViewStyle>, insets: Partial<Insets>) => ViewStyle;
-export {};

@@ -261,6 +261,7 @@ const OverlaysAndFeedback = () => {
         title="Lift plan, east pad"
         description="Harbor Point Tower"
         footer={<Button onPress={close}>Done</Button>}
+        expandable
       >
         <DetailList details={liftDetails} />
       </Drawer>

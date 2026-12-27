@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import type { DrawerExpandProps } from "../platform/DrawerFrame.js";
 import { type SlotProps } from "../theme/slots.js";
 import type { StatusTone } from "../tokens/theme.js";
 import { type ButtonProps } from "./Button.js";
@@ -24,7 +25,7 @@ export type DetailTab<Value extends string = string> = {
     count?: number;
     content: ReactNode;
 };
-export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"RecordDetailView"> & {
+export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"RecordDetailView"> & DrawerExpandProps & {
     title: string;
     subtitle?: string;
     status?: {
@@ -53,6 +54,7 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
 };
 /**
  * One record: what it is, its key facts and its sections. Use it as a page, or
- * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`.
+ * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`. There it
+ * also has a button that widens the drawer to the whole window.
  */
-export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, status, primaryAction, secondaryActions, overflowActions, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, children, footer, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;
+export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, status, primaryAction, secondaryActions, overflowActions, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;

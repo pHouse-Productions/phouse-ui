@@ -251,6 +251,8 @@ const JobsScreen = () => {
   it opens in a `Drawer`, which is a bottom sheet on phones.
 - The open record slides in and out. Your `renderDetail` stays mounted until it is gone. A
   record that is open from the start, as from a link, is in place at once.
+- Beside the list, a `RecordDetailView` has no expand button, because there is no drawer to
+  widen. Pass it `expandHref` or `onExpand` to link to the record's own page.
 - To keep the open record in the URL, control `activeRowId` with
   `onActiveRowIdChange`. Pass the record itself as `activeRow` when the list may not
   have loaded it.
