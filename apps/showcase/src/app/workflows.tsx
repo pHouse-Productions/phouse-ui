@@ -1,18 +1,24 @@
 import {
   AiChatPanel,
+  AiFillBar,
+  Badge,
   Button,
   createThemedStyles,
   FilterBar,
   HitlActionCard,
   IconButton,
+  Input,
   RecordDetailView,
   RecordTable,
   SegmentedControl,
   StatStrip,
+  Text,
+  useAiFormFill,
   useFilterBar,
   useToast,
   type AiAction,
   type AiChatSendInput,
+  type RecordFormField,
 } from "@phouse/ui";
 import MessageSquareText from "lucide-react-native/icons/message-square-text";
 import Printer from "lucide-react-native/icons/printer";
@@ -44,6 +50,55 @@ const WorkflowsAndAi = () => {
   const [detailState, setDetailState] = useState<
     "ready" | "loading" | "missing" | "error"
   >("ready");
+  const [voiceActive, setVoiceActive] = useState(false);
+  const [fillValues, setFillValues] = useState<Record<string, unknown>>({
+    title: "",
+    site: "Harbor Point",
+    amount: "",
+  });
+  const fillDemoFields: RecordFormField[] = [
+    { name: "title", label: "Title", type: "text" },
+    { name: "site", label: "Site", type: "text" },
+    { name: "amount", label: "Amount", type: "number", prefix: "$" },
+  ];
+  const aiFillDemo = useAiFormFill({
+    fields: fillDemoFields,
+    values: fillValues,
+    mode: "apply",
+    onChange: (name, value) =>
+      setFillValues((current) => ({ ...current, [name]: value })),
+    onAiFill: async ({ turn = 1 }) =>
+      turn === 1
+        ? {
+            fields: {
+              title: { value: "Dock seal replacement" },
+              amount: { value: 4200 },
+            },
+            notices: [
+              {
+                kind: "warning",
+                message: "Amount excludes weekend crane fee.",
+              },
+              {
+                kind: "unmatched",
+                message: "Reference PO-884 did not match an open job.",
+              },
+            ],
+          }
+        : {
+            fields: {
+              title: { value: "Dock seal + sensor calibration" },
+              site: { value: "Harbor Point — West Gate" },
+              amount: { value: 4850 },
+            },
+            notices: [
+              {
+                kind: "ambiguity",
+                message: "Two crews match 'after-hours electrical'.",
+              },
+            ],
+          },
+  });
   const filters = useFilterBar({ facets: jobFilters });
   const openJob = jobs.find(({ id }) => id === openId);
   const previewJob = jobs[0];
@@ -65,6 +120,14 @@ const WorkflowsAndAi = () => {
       const job = jobs.find(({ id }) => rescheduleActionId(id) === action.id);
       if (job) change(job.id, { due: newDueDate }, "The assistant");
       else toast.show({ tone: "success", title: "Emails sent (demo only)" });
+    },
+    onEditAction: (action: AiAction) => {
+      toast.show({ title: `Editing ${action.title}` });
+      const firstJob = jobs[0];
+      if (firstJob) {
+        setOpenId(firstJob.id);
+        setInspecting(true);
+      }
     },
   };
 
@@ -126,10 +189,88 @@ const WorkflowsAndAi = () => {
 
       <Section
         title="AiChatPanel, embedded"
-        description="The same assistant inside a page. It has its own conversation. The last suggestion fails once, to show the error and its retry."
+        description="Header and context slots, custom message rendering, composer extras, and onEditAction wired to HitlActionCard."
       >
         <View style={styles.chat} testID="embedded-chat">
-          <AiChatPanel {...assistant} title="Dispatch assistant" />
+          <AiChatPanel
+            {...assistant}
+            title="Dispatch assistant"
+            headerSlot={<Badge tone="accent">Live</Badge>}
+            contextSlot={
+              <Text variant="caption" tone="muted">
+                {`Scope: ${matchCount} visible jobs`}
+              </Text>
+            }
+            renderMessageContent={(message) =>
+              message.role === "assistant" && message.text ? (
+                <Text selectable>{message.text}</Text>
+              ) : undefined
+            }
+            composerExtras={
+              <>
+                <Button
+                  size="sm"
+                  variant={voiceActive ? "secondary" : "ghost"}
+                  onPress={() => setVoiceActive((active) => !active)}
+                >
+                  {voiceActive ? "Stop dictation" : "Voice note"}
+                </Button>
+                <Text variant="caption" tone="subtle">
+                  {voiceActive ? "Listening…" : "Ctrl/Cmd + Enter to send"}
+                </Text>
+              </>
+            }
+          />
+        </View>
+      </Section>
+
+      <Section
+        title="AiFillBar follow-up, undo & notices"
+        description="Edit Site to lock it, run Fill, then send a follow-up turn to see edited fields preserved, notices, and apply-then-undo."
+      >
+        <View style={styles.hitlBox}>
+          <View style={styles.list}>
+            <AiFillBar
+              fill={aiFillDemo}
+              samples={[
+                {
+                  label: "Sample email",
+                  prompt: "Replace dock seal at Harbor Point, budget $4,200.",
+                },
+                {
+                  label: "Follow-up",
+                  prompt: "Add sensor calibration, raise total to $4,850.",
+                },
+              ]}
+              composerExtras={
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={() =>
+                    aiFillDemo.setPrompt("Follow-up from voice transcript.")
+                  }
+                >
+                  Dictate
+                </Button>
+              }
+            />
+            <View style={styles.fillFields}>
+              {fillDemoFields.map((field) => (
+                <Input
+                  key={field.name}
+                  label={field.label}
+                  value={String(fillValues[field.name] ?? "")}
+                  onChangeText={(next) => {
+                    aiFillDemo.markUserEdited(field.name);
+                    setFillValues((current) => ({
+                      ...current,
+                      [field.name]: next,
+                    }));
+                  }}
+                />
+              ))}
+            </View>
+          </View>
         </View>
       </Section>
 
@@ -255,6 +396,7 @@ const useStyles = createThemedStyles(({ borders, colors, radii, spacing }) => ({
     overflow: "hidden",
   },
   hitlBox: { maxWidth: 560 },
+  fillFields: { gap: spacing.sm },
 }));
 
 export default WorkflowsAndAi;

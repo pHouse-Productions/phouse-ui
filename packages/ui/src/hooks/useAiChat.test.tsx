@@ -3,7 +3,13 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { AiAction, AiChatMessage } from "../components/aiChatModel";
 import { shouldFollowEnd } from "../components/aiChatModel";
-import { AiChatPanel, HitlActionCard, UIProvider } from "../index";
+import {
+  AiChatPanel,
+  Button,
+  HitlActionCard,
+  Text,
+  UIProvider,
+} from "../index";
 import { press, pressKey, render, renderHook, type } from "../testing/render";
 import {
   useAiChat,
@@ -281,6 +287,102 @@ describe("AiChatPanel", () => {
     await settle("approve-d");
     expect(onApproveAction).toHaveBeenCalledTimes(2);
     expect(byTestId("action-d")?.textContent).toContain("Approved");
+  });
+
+  it("supports headerSlot, contextSlot, renderMessageContent fallback, composerExtras, and onEditAction", async () => {
+    const onEditAction = vi.fn();
+    const diffAction: AiAction = {
+      id: "edit-me",
+      risk: "write",
+      title: "Update quote",
+      diffs: [{ label: "Amount", before: "$900", after: "$1,150" }],
+      warnings: ["Over budget"],
+    };
+    const messages: AiChatMessage[] = [
+      { id: "u1", role: "user", text: "Adjust quote" },
+      {
+        id: "a1",
+        role: "assistant",
+        text: "**Updated** quote ready.",
+        actions: [diffAction],
+      },
+    ];
+    const { rerender } = render(
+      <UIProvider reducedMotion>
+        <AiChatPanel
+          defaultMessages={messages}
+          onSend={vi.fn()}
+          onEditAction={onEditAction}
+          headerSlot={<Text>Thread #4</Text>}
+          contextSlot={<Text>Job WO-104</Text>}
+          composerExtras={<Text>0 / 500</Text>}
+          renderMessageContent={(msg) =>
+            msg.role === "assistant" ? (
+              <Text testID={`rich-${msg.id}`}>{`Rich: ${msg.text}`}</Text>
+            ) : undefined
+          }
+          renderActionCard={({ action, defaultCard }) => (
+            <div data-testid={`wrapped-${action.id}`}>{defaultCard}</div>
+          )}
+        />
+      </UIProvider>,
+    );
+    expect(byTestId("chat-header-slot")?.textContent).toContain("Thread #4");
+    expect(byTestId("chat-context-slot")?.textContent).toContain("Job WO-104");
+    expect(byTestId("chat-composer-extras")?.textContent).toContain("0 / 500");
+    expect(byTestId("rich-a1")?.textContent).toBe(
+      "Rich: **Updated** quote ready.",
+    );
+    // User message fell back to default text renderer.
+    expect(document.body.textContent).toContain("Adjust quote");
+    expect(byTestId("wrapped-edit-me")).toBeTruthy();
+    press(byTestId("edit-edit-me"));
+    expect(onEditAction).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "edit-me" }),
+    );
+
+    // Overlay mode also mounts headerSlot.
+    rerender(
+      <UIProvider reducedMotion>
+        <AiChatPanel
+          presentation="overlay"
+          visible
+          onClose={vi.fn()}
+          onSend={vi.fn()}
+          headerSlot={<Text>Overlay header</Text>}
+        />
+      </UIProvider>,
+    );
+    expect(byTestId("chat-header-slot")?.textContent).toContain(
+      "Overlay header",
+    );
+  });
+
+  it("replaces composer with renderComposer and sends via provided callback", async () => {
+    const onSend = vi.fn<UseAiChatOptions["onSend"]>();
+    render(
+      <UIProvider reducedMotion>
+        <AiChatPanel
+          onSend={onSend}
+          renderComposer={({ send, setDraft }) => (
+            <Button
+              testID="custom-send"
+              onPress={() => {
+                setDraft("Voice note");
+                send("Voice note");
+              }}
+            >
+              Send voice
+            </Button>
+          )}
+        />
+      </UIProvider>,
+    );
+    expect(byTestId("chat-input")).toBeNull();
+    await settle("custom-send");
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Voice note" }),
+    );
   });
 });
 

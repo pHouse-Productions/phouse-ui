@@ -142,6 +142,7 @@ export {
 export {
   useAiFormFill,
   type AiFormFill,
+  type AiFormFillMode,
   type UseAiFormFillOptions,
 } from "./hooks/useAiFormFill";
 export {
@@ -380,11 +381,14 @@ export {
 } from "./components/recordQuery";
 export { RecordForm, type RecordFormProps } from "./components/RecordForm";
 export {
+  areValuesEqual,
   createDraft,
   validateDraft,
+  type RecordFormCustomField,
   type RecordFormDraft,
   type RecordFormErrors,
   type RecordFormField,
+  type RecordFormFieldRenderProps,
   type RecordFormResult,
   type RecordFormInput,
   type RecordFormOutput,
@@ -444,11 +448,21 @@ export type {
   AiAttachment,
   AiFieldValue,
   AiFillInput,
+  AiFillNotice,
+  AiFillNoticeItem,
+  AiFillNoticeKind,
   AiFillResult,
+  AiFillSnapshot,
+  AiFillTurn,
   AiProposal,
   AiProposals,
 } from "./components/aiFillModel";
-export { AiChatPanel, type AiChatPanelProps } from "./components/AiChatPanel";
+export {
+  AiChatPanel,
+  type AiChatActionRenderProps,
+  type AiChatComposerRenderProps,
+  type AiChatPanelProps,
+} from "./components/AiChatPanel";
 export {
   HitlActionCard,
   type HitlActionCardProps,

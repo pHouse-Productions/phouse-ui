@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import {
+  areValuesEqual,
   createDraft,
   validateDraft,
   type RecordFormDraft,
@@ -10,10 +11,13 @@ import {
   type RecordFormSchema,
 } from "../components/recordFormModel";
 
-export type UseRecordFormOptions<Schema extends RecordFormSchema> = {
+export type UseRecordFormOptions<
+  Schema extends RecordFormSchema,
+  TValues extends Readonly<Record<string, unknown>> = RecordFormInput<Schema>,
+> = {
   schema: Schema;
   fields: readonly RecordFormField<keyof RecordFormInput<Schema> & string>[];
-  initialValues?: Partial<RecordFormInput<Schema>>;
+  initialValues?: Partial<TValues>;
   /** Receives parsed schema output. A rejected promise sets `submitError`. */
   onSubmit: (values: RecordFormOutput<Schema>) => void | Promise<void>;
   /** Runs on a failed check with the first field to fix, for moving focus. */
@@ -23,22 +27,27 @@ export type UseRecordFormOptions<Schema extends RecordFormSchema> = {
 };
 
 const isSameDraft = (a: RecordFormDraft, b: RecordFormDraft) =>
-  Object.keys({ ...a, ...b }).every((name) => a[name] === b[name]);
+  Object.keys({ ...a, ...b }).every((name) => areValuesEqual(a[name], b[name]));
 
 /**
  * Draft state and checks for a form with a Zod schema. Numbers stay text while
- * someone types, and `onSubmit` gets parsed values.
+ * someone types, custom fields hold arbitrary values, and `onSubmit` gets parsed values.
  */
-export const useRecordForm = <Schema extends RecordFormSchema>({
+export const useRecordForm = <
+  Schema extends RecordFormSchema,
+  TValues extends Readonly<Record<string, unknown>> = RecordFormInput<Schema>,
+>({
   schema,
   fields,
   initialValues,
   onSubmit,
   onInvalid,
   resetOnSubmit = false,
-}: UseRecordFormOptions<Schema>) => {
+}: UseRecordFormOptions<Schema, TValues>) => {
   type Name = keyof RecordFormInput<Schema> & string;
-  const [draft, setDraft] = useState(() => createDraft(fields, initialValues));
+  const [draft, setDraft] = useState<RecordFormDraft<TValues>>(() =>
+    createDraft<TValues>(fields, initialValues),
+  );
   const [saved, setSaved] = useState(draft);
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -54,7 +63,7 @@ export const useRecordForm = <Schema extends RecordFormSchema>({
   const blurField = (...names: Name[]) =>
     setTouched((current) => new Set([...current, ...names]));
   const reset = () => {
-    const next = createDraft(fields, initialValues);
+    const next = createDraft<TValues>(fields, initialValues);
     setDraft(next);
     setSaved(next);
     setTouched(new Set());
@@ -64,7 +73,7 @@ export const useRecordForm = <Schema extends RecordFormSchema>({
   return {
     /** What each control holds. */
     draft,
-    setValue: (name: Name, value: string | boolean) => {
+    setValue: (name: Name, value: unknown) => {
       setDraft((current) => ({ ...current, [name]: value }));
       setSubmitError(null);
     },
@@ -82,7 +91,7 @@ export const useRecordForm = <Schema extends RecordFormSchema>({
     handleSubmit: async ({
       onInvalid: onInvalidHere = onInvalid,
     }: Pick<
-      UseRecordFormOptions<Schema>,
+      UseRecordFormOptions<Schema, TValues>,
       "onInvalid"
     > = {}): Promise<boolean> => {
       if (running.current) return false;
@@ -115,6 +124,7 @@ export const useRecordForm = <Schema extends RecordFormSchema>({
 };
 
 /** What `useRecordForm` returns, for a `RecordForm` that you control. */
-export type RecordFormState<Schema extends RecordFormSchema> = ReturnType<
-  typeof useRecordForm<Schema>
->;
+export type RecordFormState<
+  Schema extends RecordFormSchema,
+  TValues extends Readonly<Record<string, unknown>> = RecordFormInput<Schema>,
+> = ReturnType<typeof useRecordForm<Schema, TValues>>;

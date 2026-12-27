@@ -145,12 +145,19 @@ export type ComponentSlots = {
     suggestions: ViewStyle;
     suggestion: ViewStyle;
     composer: ViewStyle;
+    headerSlot: ViewStyle;
+    context: ViewStyle;
+    composerExtras: ViewStyle;
   };
   AiFillBar: {
     root: ViewStyle;
     attachment: ViewStyle;
     attachmentLabel: TextStyle;
     actions: ViewStyle;
+    composerExtras: ViewStyle;
+    notices: ViewStyle;
+    notice: ViewStyle;
+    undoBar: ViewStyle;
     /** The count with Accept all and Discard all. */
     summary: ViewStyle;
     summaryText: TextStyle;
@@ -283,7 +290,12 @@ export type ComponentSlots = {
     boundLabel: TextStyle;
     boundValue: TextStyle;
   };
-  Dialog: PanelSlots;
+  Dialog: PanelSlots & {
+    /** Dismissible notice tray docked cleanly above the footer. */
+    noticeTray: ViewStyle;
+    /** Non-modal docked bar swapped into the footer slot. */
+    footerDock: ViewStyle;
+  };
   /** The side panel. On phones a drawer is a `BottomSheet`. */
   Drawer: SheetSlots;
   EmptyState: {
@@ -450,11 +462,13 @@ export type ComponentSlots = {
   RecordForm: {
     root: ViewStyle;
     field: ViewStyle;
+    fieldFullWidth: ViewStyle;
     /** A field that shows an AI suggestion. */
     fieldSuggested: ViewStyle;
     /** The badge, reason and buttons under a suggested field. */
     suggestion: ViewStyle;
     actions: ViewStyle;
+    footer: ViewStyle;
   };
   RecordTable: {
     root: ViewStyle;

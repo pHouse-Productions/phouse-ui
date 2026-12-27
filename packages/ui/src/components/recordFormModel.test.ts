@@ -5,6 +5,7 @@ import {
   createDraft,
   parseNumber,
   validateDraft,
+  type RecordFormDraft,
   type RecordFormField,
 } from "./recordFormModel";
 
@@ -50,7 +51,7 @@ const validDraft = {
   notes: "",
 };
 
-const errorsFor = (draft: Record<string, string | boolean>) => {
+const errorsFor = (draft: RecordFormDraft) => {
   const result = validateDraft(schema, fields, draft);
   return result.success ? null : result;
 };

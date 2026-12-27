@@ -35,6 +35,8 @@ export type UseAiChatOptions = {
   /** Runs an approved action. A rejected promise marks it as failed. */
   onApproveAction?: (action: AiAction) => void | Promise<void>;
   onRejectAction?: (action: AiAction) => void | Promise<void>;
+  /** Called when a person chooses "Edit in form" on an action card. */
+  onEditAction?: (action: AiAction) => void;
   /** Set it when the reply streams after `onSend` resolves. */
   isStreaming?: boolean;
 };
@@ -49,6 +51,7 @@ export const useAiChat = ({
   onSend,
   onApproveAction,
   onRejectAction,
+  onEditAction,
   isStreaming: streamsOutside = false,
 }: UseAiChatOptions) => {
   const idPrefix = useId();
@@ -195,6 +198,10 @@ export const useAiChat = ({
         });
         return false;
       }
+    },
+    editAction: (id: string) => {
+      const action = findAction(getMessages(), id);
+      if (action) onEditAction?.(action);
     },
   };
 };

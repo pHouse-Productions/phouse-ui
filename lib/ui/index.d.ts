@@ -28,7 +28,7 @@ export { KeyboardSafeView, type KeyboardSafeViewProps, } from "./keyboard/Keyboa
 export { KeyboardStickyFooter, type KeyboardStickyFooterProps, } from "./keyboard/KeyboardStickyFooter.js";
 export { KeyboardToolbar, type KeyboardToolbarProps, } from "./keyboard/KeyboardToolbar.js";
 export { useAiChat, type AiChat, type AiChatSendInput, type UseAiChatOptions, } from "./hooks/useAiChat.js";
-export { useAiFormFill, type AiFormFill, type UseAiFormFillOptions, } from "./hooks/useAiFormFill.js";
+export { useAiFormFill, type AiFormFill, type AiFormFillMode, type UseAiFormFillOptions, } from "./hooks/useAiFormFill.js";
 export { pruneValues, useCombobox, type ComboboxBehavior, type ComboboxOption, type ComboboxSelection, type ComboboxState, type UseComboboxOptions, } from "./hooks/useCombobox.js";
 export { useFileField, type FileFieldState, type UseFileFieldOptions, } from "./hooks/useFileField.js";
 export { useUnsavedChanges, type UnsavedChanges, type UseUnsavedChangesOptions, } from "./hooks/useUnsavedChanges.js";
@@ -100,7 +100,7 @@ export type { RecordBulkAction } from "./components/recordTableParts.js";
 export { columnFloors, getColumnFloor, getTableLayout, type TableLayout, } from "./components/tableLayout.js";
 export { filterRows, queryRows, searchRows, sortRows, toggleSort, type FilterSelection, type QueryColumn, type RecordFilter, type RecordValue, type SortDirection, type SortState, } from "./components/recordQuery.js";
 export { RecordForm, type RecordFormProps } from "./components/RecordForm.js";
-export { createDraft, validateDraft, type RecordFormDraft, type RecordFormErrors, type RecordFormField, type RecordFormResult, type RecordFormInput, type RecordFormOutput, type RecordFormSchema, } from "./components/recordFormModel.js";
+export { areValuesEqual, createDraft, validateDraft, type RecordFormCustomField, type RecordFormDraft, type RecordFormErrors, type RecordFormField, type RecordFormFieldRenderProps, type RecordFormResult, type RecordFormInput, type RecordFormOutput, type RecordFormSchema, } from "./components/recordFormModel.js";
 export { ResponsiveGrid, resolveColumns, useOwnWidth, type GridColumns, type ResponsiveGridProps, } from "./components/ResponsiveGrid.js";
 export { FilterBar, type FilterBarProps } from "./components/FilterBar.js";
 export { SearchableFilter, type SearchableFilterProps, type SearchableFilterSelection, } from "./components/SearchableFilter.js";
@@ -108,8 +108,8 @@ export { getFacetRange, getFilterChips, matchesFacets, matchesSearch, setFacetRa
 export { RecordDetailView, type DetailAction, type DetailBadge, type DetailMetadata, type DetailTab, type RecordDetailViewProps, } from "./components/RecordDetailView.js";
 export { ActivityTimeline, type ActivityItem, type ActivityTimelineProps, } from "./components/ActivityTimeline.js";
 export { AiFillBar, type AiFillBarOptions, type AiFillBarProps, } from "./components/AiFillBar.js";
-export type { AiAttachment, AiFieldValue, AiFillInput, AiFillResult, AiProposal, AiProposals, } from "./components/aiFillModel.js";
-export { AiChatPanel, type AiChatPanelProps } from "./components/AiChatPanel.js";
+export type { AiAttachment, AiFieldValue, AiFillInput, AiFillNotice, AiFillNoticeItem, AiFillNoticeKind, AiFillResult, AiFillSnapshot, AiFillTurn, AiProposal, AiProposals, } from "./components/aiFillModel.js";
+export { AiChatPanel, type AiChatActionRenderProps, type AiChatComposerRenderProps, type AiChatPanelProps, } from "./components/AiChatPanel.js";
 export { HitlActionCard, type HitlActionCardProps, type HitlActionDiff, type HitlResultLink, } from "./components/HitlActionCard.js";
 export type { AiAction, AiActionStatus, AiChatMessage, AiToolCall, } from "./components/aiChatModel.js";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton.js";

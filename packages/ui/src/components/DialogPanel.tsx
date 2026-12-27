@@ -1,10 +1,11 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   View,
+  type ScrollViewInstance,
   type ViewInstance,
 } from "react-native";
 import { keyboardScrollProps, useKeyboardVisible } from "../keyboard/keyboard";
@@ -24,6 +25,7 @@ import { getShadowStyle } from "../theme/shadowStyle";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { PageTheme } from "../theme/ThemeRegion";
 import { getDensityScale } from "../tokens/density";
+import { Collapsible } from "./Collapsible";
 import {
   Backdrop,
   leaving,
@@ -39,6 +41,14 @@ export type DialogPanelProps = SlotProps<"Dialog"> & {
   children?: ReactNode;
   /** Actions in reading order: secondary first, primary last. */
   footer?: ReactNode;
+  /** Dismissible notice tray docked cleanly above the footer. */
+  noticeTray?: ReactNode;
+  /** Swappable non-modal docked composer or bar replacing the footer slot. */
+  footerDock?: ReactNode;
+  /** Ref forwarded to the dialog body ScrollView. */
+  scrollRef?: Ref<ScrollViewInstance>;
+  /** Set false while an embedded drawing or signature pad captures gestures. */
+  scrollEnabled?: boolean;
   /**
    * `full` covers the whole screen on phones. On wider screens it leaves a margin
    * around it. Its height never follows its content.
@@ -69,6 +79,10 @@ const Panel = ({
   description,
   children,
   footer,
+  noticeTray,
+  footerDock,
+  scrollRef,
+  scrollEnabled = true,
   size = "md",
   busy = false,
   dismissKeyboardOnOpen,
@@ -176,6 +190,8 @@ const Panel = ({
             {(children || isFull) && (
               <KeyboardFrameContext.Provider value={movingKeyboardFrame}>
                 <ScrollView
+                  ref={scrollRef}
+                  scrollEnabled={scrollEnabled}
                   style={isFull ? styles.bodyFull : styles.body}
                   contentContainerStyle={slot("body", [
                     styles.bodyContent,
@@ -187,7 +203,26 @@ const Panel = ({
                 </ScrollView>
               </KeyboardFrameContext.Provider>
             )}
-            {footer && <OverlayFooter slot={slot}>{footer}</OverlayFooter>}
+            <Collapsible open={Boolean(noticeTray)} unmountOnCollapse>
+              {noticeTray && (
+                <View
+                  style={slot("noticeTray", styles.noticeTray)}
+                  testID="dialog-notice-tray"
+                >
+                  {noticeTray}
+                </View>
+              )}
+            </Collapsible>
+            {footerDock ? (
+              <View
+                style={slot(["footer", "footerDock"], styles.footerDock)}
+                testID="dialog-footer-dock"
+              >
+                {footerDock}
+              </View>
+            ) : (
+              footer && <OverlayFooter slot={slot}>{footer}</OverlayFooter>
+            )}
           </View>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -233,6 +268,22 @@ const useStyles = createThemedStyles(
     bodyContent: {
       paddingBottom: getDensityScale(density).space(spacing.xl),
       paddingHorizontal: getDensityScale(density).space(spacing.xl),
+    },
+    noticeTray: {
+      backgroundColor: colors.surfaceSubtle,
+      borderTopColor: colors.border,
+      borderTopWidth: borders.width,
+      flexShrink: 0,
+      paddingHorizontal: getDensityScale(density).space(spacing.xl),
+      paddingVertical: getDensityScale(density).space(spacing.md),
+    },
+    footerDock: {
+      alignSelf: "stretch",
+      borderTopColor: colors.border,
+      borderTopWidth: borders.width,
+      flexShrink: 0,
+      paddingHorizontal: getDensityScale(density).space(spacing.xl),
+      paddingVertical: getDensityScale(density).space(spacing.lg),
     },
   }),
 );

@@ -1,4 +1,5 @@
-import { type ReactNode } from "react";
+import { type ReactNode, type Ref } from "react";
+import { type ScrollViewInstance } from "react-native";
 import { type SlotProps } from "../theme/slots.js";
 export type DialogPanelProps = SlotProps<"Dialog"> & {
     visible: boolean;
@@ -8,6 +9,14 @@ export type DialogPanelProps = SlotProps<"Dialog"> & {
     children?: ReactNode;
     /** Actions in reading order: secondary first, primary last. */
     footer?: ReactNode;
+    /** Dismissible notice tray docked cleanly above the footer. */
+    noticeTray?: ReactNode;
+    /** Swappable non-modal docked composer or bar replacing the footer slot. */
+    footerDock?: ReactNode;
+    /** Ref forwarded to the dialog body ScrollView. */
+    scrollRef?: Ref<ScrollViewInstance>;
+    /** Set false while an embedded drawing or signature pad captures gestures. */
+    scrollEnabled?: boolean;
     /**
      * `full` covers the whole screen on phones. On wider screens it leaves a margin
      * around it. Its height never follows its content.

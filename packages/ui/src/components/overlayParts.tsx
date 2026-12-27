@@ -10,18 +10,24 @@ import {
 } from "react-native";
 import { useResponsive } from "../platform/useResponsive";
 import { webStyle } from "../platform/web";
-import type { SlotResolver } from "../theme/slots";
+import type { ComponentSlots } from "../tokens/componentSlots";
 import { getDensityScale } from "../tokens/density";
 import { createThemedStyles } from "../theme/ThemeProvider";
 import { FillButtonsContext } from "./Button";
 import { IconButton } from "./IconButton";
 import { Heading, Text } from "./Text";
 
+type PanelSharedSlot = "header" | "title" | "description" | "footer";
+
 /**
- * The slots every panel has. A panel's own `slot` function fits here, whether it
- * belongs to a dialog, a sheet or a drawer.
+ * The header and footer slots every panel shares. A panel's own `slot`
+ * function fits here, whether it belongs to a dialog, a sheet or a drawer.
  */
-export type PanelSlotResolver = SlotResolver<"Dialog">;
+export type PanelSlotResolver = <Slot extends PanelSharedSlot>(
+  slot: Slot | readonly (Slot | false)[],
+  base?: StyleProp<ComponentSlots["Dialog"][Slot]>,
+  style?: StyleProp<ComponentSlots["Dialog"][Slot]>,
+) => StyleProp<ComponentSlots["Dialog"][Slot]>;
 
 /** A panel on its way out takes no more presses. */
 export const leaving: ViewStyle = { pointerEvents: "none" };

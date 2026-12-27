@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SelectOption } from "./selectOptions";
 
 /** The parts of a problem that Zod 3 and Zod 4 both report. */
@@ -68,59 +69,146 @@ type FieldBase<Name extends string> = {
   required?: boolean;
   /** Shows the value but does not let anyone change it. */
   disabled?: boolean;
+  /** Spans all columns when `RecordForm` renders in a responsive grid. */
+  fullWidth?: boolean;
 };
 
-export type RecordFormField<Name extends string = string> = FieldBase<Name> &
-  (
-    | { type: "text" | "email"; placeholder?: string }
-    | { type: "number"; placeholder?: string; prefix?: string }
-    | { type: "textarea"; placeholder?: string; rows?: number }
-    | {
-        type: "select";
-        options: readonly SelectOption[];
-        placeholder?: string;
-        searchable?: boolean;
-      }
-    | { type: "switch" }
-    /** Holds `YYYY-MM-DD`. Check it with `z.iso.date()`. */
-    | {
-        type: "date";
-        placeholder?: string;
-        min?: string;
-        max?: string;
-        /** Your server's date. Defaults to today on this device. */
-        today?: string;
-        stepper?: boolean;
-      }
-    /** Holds 24-hour `HH:mm`. Check it with `z.iso.time({ precision: -1 })`. */
-    | {
-        type: "time";
-        placeholder?: string;
-        min?: string;
-        max?: string;
-        stepMinutes?: number;
-      }
-  );
+/** What controls hold while someone edits. Built-in numbers stay text until parsed. */
+export type RecordFormDraft<
+  TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
+> = Readonly<Partial<Record<keyof TValues & string, unknown>>>;
 
-/** What controls hold while someone edits. Numbers stay text until parsed. */
-export type RecordFormDraft = Readonly<Record<string, string | boolean>>;
+type RecordFormCustomFieldBase<Name extends string = string> =
+  FieldBase<Name> & {
+    kind: "custom";
+    type?: "custom";
+    /** Initial value used when `initialValues[name]` is undefined. */
+    defaultValue?: unknown;
+    /** Formats a draft value for AI suggestion "Was …" descriptions. */
+    formatValue?: (value: unknown) => string;
+  };
+
+export type RecordFormFieldRenderProps<
+  Name extends string = string,
+  TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
+> = {
+  field: RecordFormCustomFieldBase<Name>;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  onBlur: () => void;
+  error: string | undefined;
+  disabled: boolean;
+  draft: RecordFormDraft<TValues>;
+};
+
+export type RecordFormCustomField<Name extends string = string> =
+  RecordFormCustomFieldBase<Name> & {
+    /** Renders this field. Falls back to `RecordForm`'s `renderField` when omitted. */
+    renderField?: (
+      props: RecordFormFieldRenderProps<string, Record<string, unknown>>,
+    ) => ReactNode;
+  };
+
+export type RecordFormField<Name extends string = string> =
+  | (FieldBase<Name> & { kind?: undefined } & (
+        | { type: "text" | "email"; placeholder?: string }
+        | { type: "number"; placeholder?: string; prefix?: string }
+        | { type: "textarea"; placeholder?: string; rows?: number }
+        | {
+            type: "select";
+            options: readonly SelectOption[];
+            placeholder?: string;
+            searchable?: boolean;
+          }
+        | { type: "switch" }
+        /** Holds `YYYY-MM-DD`. Check it with `z.iso.date()`. */
+        | {
+            type: "date";
+            placeholder?: string;
+            min?: string;
+            max?: string;
+            /** Your server's date. Defaults to today on this device. */
+            today?: string;
+            stepper?: boolean;
+          }
+        /** Holds 24-hour `HH:mm`. Check it with `z.iso.time({ precision: -1 })`. */
+        | {
+            type: "time";
+            placeholder?: string;
+            min?: string;
+            max?: string;
+            stepMinutes?: number;
+          }
+      ))
+  | RecordFormCustomField<Name>;
+
 export type RecordFormErrors = Readonly<Record<string, string>>;
 
 export type RecordFormResult<Output> =
   | { success: true; data: Output }
   | { success: false; errors: RecordFormErrors; formError: string | null };
 
-export const createDraft = (
-  fields: readonly RecordFormField[],
-  initialValues: Readonly<Record<string, unknown>> = {},
-): RecordFormDraft =>
-  Object.fromEntries(
-    fields.map(({ name, type }) => {
-      const value = initialValues[name];
-      if (type === "switch") return [name, value === true];
-      return [name, value === null || value === undefined ? "" : String(value)];
-    }),
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== "object" || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+
+/** Cycle-safe structural equality for primitives, Dates, arrays and plain objects. */
+export const areValuesEqual = (
+  a: unknown,
+  b: unknown,
+  seen: WeakMap<object, WeakSet<object>> = new WeakMap(),
+): boolean => {
+  if (Object.is(a, b)) return true;
+  if (a instanceof Date && b instanceof Date)
+    return Object.is(a.getTime(), b.getTime());
+  if (
+    typeof a !== "object" ||
+    a === null ||
+    typeof b !== "object" ||
+    b === null
+  )
+    return false;
+  let seenForA = seen.get(a);
+  if (seenForA?.has(b)) return true;
+  if (!seenForA) {
+    seenForA = new WeakSet();
+    seen.set(a, seenForA);
+  }
+  seenForA.add(b);
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+      return false;
+    return a.every((item, index) => areValuesEqual(item, b[index], seen));
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every(
+    (key) => Object.hasOwn(b, key) && areValuesEqual(a[key], b[key], seen),
   );
+};
+
+export const createDraft = <
+  TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
+>(
+  fields: readonly RecordFormField<keyof TValues & string>[],
+  initialValues: Readonly<Record<string, unknown>> = {},
+): RecordFormDraft<TValues> => {
+  const out: Partial<Record<keyof TValues & string, unknown>> = {};
+  for (const field of fields) {
+    const value = initialValues[field.name];
+    if (field.kind === "custom")
+      out[field.name] = value !== undefined ? value : field.defaultValue;
+    else if (field.type === "switch") out[field.name] = value === true;
+    else
+      out[field.name] =
+        value === null || value === undefined ? "" : String(value);
+  }
+  return out;
+};
 
 /** Reads "1,250.50" as 1250.5. Returns undefined when blank, NaN when invalid. */
 export const parseNumber = (text: string): number | undefined => {
@@ -131,7 +219,7 @@ export const parseNumber = (text: string): number | undefined => {
 /**
  * Turns the draft into schema input. A blank optional field becomes undefined,
  * so `z.email().optional()` accepts it and `.default()` applies. A blank date or
- * time becomes null when the schema only allows that.
+ * time becomes null when the schema only allows that. Custom fields pass through.
  */
 export const coerceDraft = (
   schema: RecordFormSchema,
@@ -139,8 +227,10 @@ export const coerceDraft = (
   draft: RecordFormDraft,
 ): Record<string, unknown> =>
   Object.fromEntries(
-    fields.map(({ name, type }) => {
-      const value = draft[name];
+    fields.map((field) => {
+      const value = draft[field.name];
+      if (field.kind === "custom") return [field.name, value];
+      const { name, type } = field;
       if (typeof value !== "string") return [name, value];
       if (type === "number") return [name, parseNumber(value)];
       if (type === "select") return [name, value === "" ? undefined : value];
@@ -186,8 +276,16 @@ const describeIssue = (
   draft: RecordFormDraft,
 ): string | undefined => {
   const label = field.label.toLowerCase();
-  if (field.type === "select") return `Choose ${label}`;
   const value = draft[field.name];
+  if (field.kind === "custom") {
+    const empty =
+      value === undefined ||
+      value === null ||
+      (typeof value === "string" && value.trim() === "") ||
+      (Array.isArray(value) && value.length === 0);
+    return empty ? `Enter ${label}` : undefined;
+  }
+  if (field.type === "select") return `Choose ${label}`;
   const isBlank = typeof value === "string" && value.trim() === "";
   if (field.type === "date")
     return isBlank

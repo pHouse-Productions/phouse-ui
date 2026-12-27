@@ -7,9 +7,9 @@ import type {
   RecordFormDraft,
   RecordFormField,
 } from "../components/recordFormModel";
-import { RecordForm, UIProvider } from "../index";
+import { AiFillBar, RecordForm, Text, UIProvider } from "../index";
 import { press, render, renderHook, type } from "../testing/render";
-import { useAiFormFill } from "./useAiFormFill";
+import { useAiFormFill, type AiFormFillMode } from "./useAiFormFill";
 
 type Name = "vendor" | "amount" | "site" | "urgent" | "owner";
 const fields: RecordFormField<Name>[] = [
@@ -44,22 +44,34 @@ const result: AiFillResult = {
 };
 type Fill = (input: AiFillInput) => Promise<AiFillResult>;
 
-const setup = (onAiFill: Fill = async () => result) => {
+const setup = (
+  onAiFill: Fill = async () => result,
+  extra: {
+    mode?: AiFormFillMode;
+    initial?: Record<string, unknown>;
+    formFields?: RecordFormField<string>[];
+    userEditedKeys?: readonly string[];
+  } = {},
+) => {
   const hook = renderHook(() => {
-    const [values, setValues] = useState(start);
+    const [values, setValues] = useState<Record<string, unknown>>(
+      extra.initial ?? start,
+    );
     const fill = useAiFormFill({
-      fields,
+      fields: extra.formFields ?? fields,
       values,
       onChange: (name, value) =>
         setValues((current) => ({ ...current, [name]: value })),
       onAiFill,
+      mode: extra.mode,
+      userEditedKeys: extra.userEditedKeys,
     });
     return { values, setValues, fill };
   }, undefined);
   return {
     hook,
-    run: async () => {
-      act(() => hook.current.fill.setPrompt(" Invoice text "));
+    run: async (promptText = " Invoice text ") => {
+      act(() => hook.current.fill.setPrompt(promptText));
       await act(async () => void (await hook.current.fill.fill()));
     },
   };
@@ -187,6 +199,157 @@ describe("useAiFormFill", () => {
       prompt: "",
       attachments: [{ id: "2", name: "b.pdf" }],
     });
+  });
+
+  it("supports unknown/array values on custom fields", async () => {
+    const customFields: RecordFormField<string>[] = [
+      { name: "tags", label: "Tags", kind: "custom", defaultValue: [] },
+    ];
+    const { hook, run } = setup(
+      async () => ({ fields: { tags: { value: ["urgent", "roof"] } } }),
+      { initial: { tags: [] }, formFields: customFields },
+    );
+    await run("Tag this urgent roof");
+    expect(hook.current.values["tags"]).toEqual(["urgent", "roof"]);
+  });
+
+  it("updates blank, default, and AI-filled keys on follow-up while preserving userEditedKeys", async () => {
+    const onAiFill = vi
+      .fn<Fill>()
+      .mockResolvedValueOnce({
+        fields: {
+          vendor: { value: "AI Vendor" },
+          amount: { value: 500 },
+        },
+      })
+      .mockResolvedValueOnce({
+        fields: {
+          vendor: { value: "Overwritten?" },
+          amount: { value: 750 },
+          site: { value: "south" },
+        },
+      });
+    const { hook, run } = setup(onAiFill, {
+      initial: {
+        vendor: "",
+        amount: "",
+        site: "north",
+        urgent: false,
+        owner: "Lee",
+      },
+      userEditedKeys: ["site"],
+    });
+    await run("First turn");
+    // External manual edit to vendor protects it on Turn 2.
+    act(() =>
+      hook.current.setValues((current) => ({
+        ...current,
+        vendor: "My Vendor",
+      })),
+    );
+    await run("Raise amount and change vendor");
+    expect(onAiFill.mock.calls[1]?.[0]).toMatchObject({
+      turn: 2,
+      userEditedKeys: expect.arrayContaining(["vendor", "site"]),
+    });
+    expect(hook.current.values).toMatchObject({
+      vendor: "My Vendor",
+      amount: "750",
+      site: "north",
+    });
+  });
+
+  it("provides apply-then-undo snapshots in apply mode and clears on discardAll", async () => {
+    const onAiFill = vi
+      .fn<Fill>()
+      .mockResolvedValueOnce({
+        fields: { vendor: { value: "V1" }, amount: { value: 100 } },
+      })
+      .mockResolvedValueOnce({ fields: { amount: { value: 200 } } });
+    const { hook, run } = setup(onAiFill, { mode: "apply" });
+    await run("Turn 1");
+    expect(hook.current.fill).toMatchObject({
+      pendingCount: 0,
+      canUndoApply: true,
+      lastAppliedCount: 2,
+    });
+    await run("Turn 2");
+    act(() => void hook.current.fill.undoApply());
+    expect(hook.current.values).toMatchObject({ vendor: "V1", amount: "100" });
+    act(() => void hook.current.fill.clearUndo());
+    expect(hook.current.fill.canUndoApply).toBe(false);
+
+    const reviewSetup = setup(async () => ({
+      fields: { vendor: { value: "Temp" } },
+    }));
+    await reviewSetup.run("Review turn");
+    act(() => reviewSetup.hook.current.fill.discardAll());
+    expect(reviewSetup.hook.current.fill.canUndoApply).toBe(false);
+  });
+
+  it("stores and dismisses structured notices without setting foundNothing", async () => {
+    const { hook, run } = setup(async () => ({
+      fields: {},
+      notices: [
+        { id: "n1", kind: "warning", message: "Check total." },
+        { id: "n2", kind: "unmatched", message: "PO-999 not found." },
+        { id: "n3", kind: "ambiguity", message: "Two matching sites." },
+      ],
+    }));
+    await run("Ambiguous note");
+    expect(hook.current.fill.foundNothing).toBe(false);
+    expect(hook.current.fill.notices).toHaveLength(3);
+    act(() => hook.current.fill.dismissNotice("n2"));
+    expect(hook.current.fill.notices.map((n) => n.id)).toEqual(["n1", "n3"]);
+  });
+});
+
+describe("AiFillBar notices, undo bar, and composerExtras", () => {
+  const byTestId = (id: string) =>
+    document.querySelector(`[data-testid="${id}"]`);
+
+  it("renders notices tray, dismisses items, shows composerExtras and undo bar", async () => {
+    const Demo = () => {
+      const [values, setValues] = useState<Record<string, unknown>>(start);
+      const fill = useAiFormFill({
+        fields,
+        values,
+        mode: "apply",
+        onChange: (name, value) =>
+          setValues((current) => ({ ...current, [name]: value })),
+        onAiFill: async () => ({
+          fields: { vendor: { value: "Apex" } },
+          notices: [
+            { id: "warn-1", kind: "warning", message: "Verify address." },
+          ],
+        }),
+      });
+      return (
+        <UIProvider reducedMotion>
+          <AiFillBar
+            fill={fill}
+            composerExtras={<Text testID="mic-slot">Mic ready</Text>}
+          />
+          <Text testID="vendor-val">{String(values["vendor"] ?? "")}</Text>
+        </UIProvider>
+      );
+    };
+    render(<Demo />);
+    expect(byTestId("mic-slot")?.textContent).toBe("Mic ready");
+    type(byTestId("ai-fill-prompt"), "Update vendor");
+    await act(async () => press(byTestId("ai-fill-submit")));
+    expect(byTestId("vendor-val")?.textContent).toBe("Apex");
+    expect(byTestId("ai-fill-notices")?.textContent).toContain(
+      "Verify address.",
+    );
+    expect(byTestId("ai-fill-undo-bar")?.textContent).toContain(
+      "Applied 1 change",
+    );
+    press(byTestId("dismiss-notice-warn-1"));
+    expect(byTestId("ai-fill-notices")).toBeNull();
+    press(byTestId("ai-undo-apply"));
+    expect(byTestId("vendor-val")?.textContent).toBe("Summit");
+    expect(byTestId("ai-fill-undo-bar")).toBeNull();
   });
 });
 

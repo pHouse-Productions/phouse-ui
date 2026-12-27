@@ -16,13 +16,20 @@ import {
   type FeedbackTone,
 } from "@phouse/ui";
 import FolderOpen from "lucide-react-native/icons/folder-open";
-import { useState } from "react";
-import { View } from "react-native";
+import { useRef, useState } from "react";
+import { View, type ScrollViewInstance } from "react-native";
 import { DetailList } from "../components/DetailList";
 import { Cluster, Page, Section } from "../components/Page";
 
 type Overlay =
-  "dialog" | "confirm" | "refused" | "hitl" | "drawer" | "wideDrawer" | "sheet";
+  | "dialog"
+  | "dialogDock"
+  | "confirm"
+  | "refused"
+  | "hitl"
+  | "drawer"
+  | "wideDrawer"
+  | "sheet";
 
 const toasts: Record<
   FeedbackTone,
@@ -64,6 +71,11 @@ const OverlaysAndFeedback = () => {
   const [dockedOpen, setDockedOpen] = useState(true);
   const [siteName, setSiteName] = useState("Mill Row Clinic");
   const [bannerVisible, setBannerVisible] = useState(true);
+  const [dockNotice, setDockNotice] = useState(true);
+  const [dockComposerOpen, setDockComposerOpen] = useState(false);
+  const [dockNote, setDockNote] = useState("");
+  const [dockScrollEnabled, setDockScrollEnabled] = useState(true);
+  const dockScrollRef = useRef<ScrollViewInstance>(null);
   const close = () => setOpen(null);
   return (
     <Page
@@ -81,6 +93,17 @@ const OverlaysAndFeedback = () => {
             testID="open-dialog"
           >
             Rename site
+          </Button>
+          <Button
+            variant="outline"
+            onPress={() => {
+              setDockNotice(true);
+              setDockComposerOpen(false);
+              setOpen("dialogDock");
+            }}
+            testID="open-dialog-dock"
+          >
+            Dialog with dock & notices
           </Button>
           <Button
             variant="outline"
@@ -262,6 +285,75 @@ const OverlaysAndFeedback = () => {
         <Input label="Site name" value={siteName} onChangeText={setSiteName} />
       </Dialog>
 
+      <Dialog
+        visible={open === "dialogDock"}
+        onClose={close}
+        title="Scope review"
+        description="Dismissible notice tray, swappable footerDock, scroll lock, and dirty guard."
+        dirty={dockNote.trim().length > 0}
+        scrollRef={dockScrollRef}
+        scrollEnabled={dockScrollEnabled}
+        noticeTray={
+          dockNotice ? (
+            <View style={styles.dockNoticeRow}>
+              <Text variant="caption" style={styles.dockNoticeText}>
+                2 checklist items still need field photos.
+              </Text>
+              <Button
+                size="sm"
+                variant="ghost"
+                onPress={() => setDockNotice(false)}
+              >
+                Dismiss
+              </Button>
+            </View>
+          ) : undefined
+        }
+        footerDock={
+          dockComposerOpen ? (
+            <View style={styles.dockComposer}>
+              <Input
+                aria-label="Review note"
+                placeholder="Add a note for the crew…"
+                value={dockNote}
+                onChangeText={setDockNote}
+                style={styles.dockInput}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => setDockComposerOpen(false)}
+              >
+                Done
+              </Button>
+            </View>
+          ) : undefined
+        }
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onPress={() => setDockScrollEnabled((enabled) => !enabled)}
+            >
+              {dockScrollEnabled ? "Lock scroll" : "Unlock scroll"}
+            </Button>
+            <Button variant="outline" onPress={() => setDockComposerOpen(true)}>
+              Add note
+            </Button>
+            <Button onPress={close}>Close</Button>
+          </>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
+          <DetailList details={liftDetails} />
+          {dockNote.trim().length > 0 && (
+            <Text variant="caption" tone="muted">
+              {`Draft note: ${dockNote}`}
+            </Text>
+          )}
+        </View>
+      </Dialog>
+
       <ConfirmDialog
         visible={open === "confirm"}
         onClose={close}
@@ -273,6 +365,75 @@ const OverlaysAndFeedback = () => {
         description="You can still edit it until the approver opens it."
         confirmLabel="Send"
       />
+
+      <Dialog
+        visible={open === "dialogDock"}
+        onClose={close}
+        title="Scope review"
+        description="Dismissible notice tray, swappable footerDock, scroll lock, and dirty guard."
+        dirty={dockNote.trim().length > 0}
+        scrollRef={dockScrollRef}
+        scrollEnabled={dockScrollEnabled}
+        noticeTray={
+          dockNotice ? (
+            <View style={styles.dockNoticeRow}>
+              <Text variant="caption" style={styles.dockNoticeText}>
+                2 checklist items still need field photos.
+              </Text>
+              <Button
+                size="sm"
+                variant="ghost"
+                onPress={() => setDockNotice(false)}
+              >
+                Dismiss
+              </Button>
+            </View>
+          ) : undefined
+        }
+        footerDock={
+          dockComposerOpen ? (
+            <View style={styles.dockComposer}>
+              <Input
+                aria-label="Review note"
+                placeholder="Add a note for the crew…"
+                value={dockNote}
+                onChangeText={setDockNote}
+                style={styles.dockInput}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => setDockComposerOpen(false)}
+              >
+                Done
+              </Button>
+            </View>
+          ) : undefined
+        }
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onPress={() => setDockScrollEnabled((enabled) => !enabled)}
+            >
+              {dockScrollEnabled ? "Lock scroll" : "Unlock scroll"}
+            </Button>
+            <Button variant="outline" onPress={() => setDockComposerOpen(true)}>
+              Add note
+            </Button>
+            <Button onPress={close}>Close</Button>
+          </>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
+          <DetailList details={liftDetails} />
+          {dockNote.trim().length > 0 && (
+            <Text variant="caption" tone="muted">
+              {`Draft note: ${dockNote}`}
+            </Text>
+          )}
+        </View>
+      </Dialog>
 
       <ConfirmDialog
         visible={open === "refused"}
@@ -367,6 +528,19 @@ const useStyles = createThemedStyles(({ borders, colors, radii, spacing }) => ({
     position: "relative",
   },
   dockedMain: { flex: 1, gap: spacing.xs, padding: spacing.lg },
+  dockNoticeRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "space-between",
+  },
+  dockNoticeText: { flex: 1 },
+  dockComposer: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  dockInput: { flex: 1 },
 }));
 
 export default OverlaysAndFeedback;
