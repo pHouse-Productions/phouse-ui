@@ -21,11 +21,17 @@ import { getDensityScale } from "../tokens/density";
 import { breakpoints, textSize } from "../tokens/scales";
 import type { StatusTone } from "../tokens/theme";
 import { ActionMenu } from "./ActionMenu";
+import { orderActions, splitActions, type MenuAction } from "./actionModel";
 import { Badge, type BadgeProps } from "./Badge";
 import { Banner } from "./Banner";
 import { Button, type ButtonProps } from "./Button";
 import { useContentExpand } from "./drawerExpand";
 import { EmptyState } from "./EmptyState";
+import {
+  AiActionButton,
+  HeaderTitle,
+  type AiHeaderAction,
+} from "./headerParts";
 import type { IconComponent } from "./icon";
 import { IconButton } from "./IconButton";
 import { ActionRow } from "./overlayParts";
@@ -36,7 +42,7 @@ import {
 } from "./ResponsiveGrid";
 import { Skeleton } from "./Skeleton";
 import { Tabs } from "./Tabs";
-import { Heading, Text } from "./Text";
+import { Text } from "./Text";
 
 export type DetailBadge = {
   label: string;
@@ -51,6 +57,10 @@ export type DetailAction = {
   href?: string;
   icon?: IconComponent;
   variant?: ButtonProps["variant"];
+  /** Higher comes first when narrow headers pick one inline action. Defaults to 0. */
+  priority?: number;
+  /** Deletes or cannot be undone. Goes last in "More", in the danger color. */
+  destructive?: boolean;
   loading?: boolean;
   disabled?: boolean;
   testID?: string;
@@ -77,11 +87,18 @@ export type RecordDetailViewProps<Tab extends string = string> =
       status?: DetailBadge;
       badge?: DetailBadge;
       badges?: readonly DetailBadge[];
+      /** Opens your assistant. Stays on the header row and never moves into "More". */
+      aiAction?: AiHeaderAction;
       /** The one main action. */
       primaryAction?: DetailAction;
       secondaryActions?: readonly DetailAction[];
       /** Rare or risky actions, behind a "More actions" button. */
       overflowActions?: readonly DetailAction[];
+      /**
+       * Optional non-action custom content rendered below the top header row.
+       * Do not pass action buttons here; use `aiAction`, `primaryAction`,
+       * `secondaryActions`, or `overflowActions` instead.
+       */
       headerExtra?: ReactNode;
       onBack?: () => void;
       onClose?: () => void;
@@ -116,6 +133,7 @@ export const RecordDetailView = <Tab extends string = string>({
   status,
   badge,
   badges = [],
+  aiAction,
   primaryAction,
   secondaryActions = [],
   overflowActions = [],
@@ -180,18 +198,32 @@ export const RecordDetailView = <Tab extends string = string>({
     ...badges,
   ];
   const roomy = width >= breakpoints.wide;
-  const actions = !isBlocked &&
-    (primaryAction || secondaryActions.length > 0 || headerExtra) && (
-      <View style={slot("actions", styles.actions)}>
-        {headerExtra}
-        {secondaryActions.map((action) => (
-          <HeaderAction key={action.label} action={action} variant="outline" />
-        ))}
-        {primaryAction && (
-          <HeaderAction action={primaryAction} variant="primary" />
-        )}
-      </View>
-    );
+  const { inline, menu } = resolveDetailActions({
+    primaryAction,
+    secondaryActions,
+    overflowActions,
+    roomy,
+  });
+  const hasHeaderExtra =
+    headerExtra !== undefined &&
+    headerExtra !== null &&
+    headerExtra !== false &&
+    headerExtra !== "";
+  const badgeStrip = !isBlocked && allBadges.length > 0 && (
+    <View style={styles.badges}>
+      {allBadges.map((b, i) => (
+        <Badge
+          key={`${i}-${b.label}`}
+          tone={b.tone}
+          dot={b.dot}
+          variant={b.variant}
+          icon={b.icon}
+        >
+          {b.label}
+        </Badge>
+      ))}
+    </View>
+  );
   const hasIntro = Boolean(error) || metadata.length > 0 || Boolean(children);
 
   return (
@@ -199,87 +231,146 @@ export const RecordDetailView = <Tab extends string = string>({
       scrollable={false}
       style={slot("root", styles.root, style)}
     >
-      <View style={styles.fill} onLayout={onLayout}>
-        <View style={slot("header", styles.header)}>
-          <View style={styles.headerRow}>
-            {onBack && (
-              <IconButton
-                icon={ArrowLeft}
-                size="sm"
-                aria-label="Back"
-                onPress={() => onBack()}
-              />
-            )}
-            <View style={styles.headerText}>
-              <View style={styles.titleRow}>
-                {loading && !title ? (
-                  <Skeleton variant="text" lines={1} width="55%" />
-                ) : (
-                  <Heading
-                    level={2}
-                    style={slot("title", styles.title)}
-                    testID="detail-title"
-                  >
-                    {title}
-                  </Heading>
+      <View style={styles.fill} onLayout={onLayout} testID="record-detail">
+        <View
+          style={slot("header", [
+            styles.header,
+            !roomy && styles.headerCompact,
+          ])}
+          testID="detail-header"
+        >
+          <View
+            style={[styles.headerRow, !roomy && styles.headerRowCompact]}
+            testID="detail-header-row"
+          >
+            <View
+              style={[
+                styles.headerMain,
+                roomy ? styles.headerMainRoomy : styles.headerMainCompact,
+              ]}
+            >
+              <View
+                style={[
+                  styles.titleGroup,
+                  roomy ? styles.titleGroupRoomy : styles.titleGroupCompact,
+                ]}
+              >
+                {onBack && (
+                  <IconButton
+                    icon={ArrowLeft}
+                    size="sm"
+                    aria-label="Back"
+                    onPress={() => onBack()}
+                    style={styles.backButton}
+                    testID="detail-back"
+                  />
                 )}
-                {!isBlocked && allBadges.length > 0 && (
-                  <View style={styles.badges}>
-                    {allBadges.map((b, i) => (
-                      <Badge
-                        key={`${i}-${b.label}`}
-                        tone={b.tone}
-                        dot={b.dot}
-                        variant={b.variant}
-                        icon={b.icon}
+                <View
+                  style={[styles.titleRow, !roomy && styles.titleRowCompact]}
+                >
+                  {loading && !title ? (
+                    <Skeleton variant="text" lines={1} width="55%" />
+                  ) : (
+                    <HeaderTitle
+                      level={2}
+                      lines={roomy ? undefined : 1}
+                      style={slot("title", [
+                        styles.title,
+                        !roomy && styles.titleCompact,
+                      ])}
+                      testID="detail-title"
+                    >
+                      {title}
+                    </HeaderTitle>
+                  )}
+                  {roomy && badgeStrip}
+                </View>
+              </View>
+              {!isBlocked &&
+                (aiAction || inline.length > 0 || menu.length > 0) && (
+                  <View
+                    style={[
+                      styles.actionGroup,
+                      roomy
+                        ? styles.actionGroupRoomy
+                        : styles.actionGroupCompact,
+                    ]}
+                  >
+                    {(aiAction || inline.length > 0) && (
+                      <View
+                        role="group"
+                        aria-label="Actions"
+                        style={slot("actions", [
+                          styles.actions,
+                          !roomy && styles.actionsCompact,
+                        ])}
+                        testID="detail-actions"
                       >
-                        {b.label}
-                      </Badge>
-                    ))}
+                        {aiAction && (
+                          <AiActionButton
+                            action={aiAction}
+                            compact={!roomy}
+                            size="sm"
+                            defaultTestID="detail-ai"
+                            style={slot("aiAction")}
+                          />
+                        )}
+                        {inline.map(({ action, defaultVariant }, i) => (
+                          <DetailActionButton
+                            key={`${i}-${action.label}`}
+                            action={action}
+                            defaultVariant={defaultVariant}
+                            compact={!roomy}
+                          />
+                        ))}
+                      </View>
+                    )}
+                    {menu.length > 0 && (
+                      <ActionMenu
+                        actions={menu}
+                        size="sm"
+                        testID="detail-more"
+                        styles={{
+                          popover: slot("menu"),
+                          item: slot("menuItem"),
+                          itemLabel: slot("menuItemLabel"),
+                        }}
+                      />
+                    )}
                   </View>
                 )}
-              </View>
-              {subtitle && !loading && (
-                <Text tone="muted" style={slot("subtitle", styles.subtitle)}>
-                  {subtitle}
-                </Text>
-              )}
             </View>
-            {roomy && actions}
-            {!isBlocked && overflowActions.length > 0 && (
-              <ActionMenu
-                actions={overflowActions.map(
-                  ({ variant, href, onPress, ...action }) => ({
-                    ...action,
-                    id: action.label,
-                    destructive: variant === "danger",
-                    onPress: () => {
-                      if (onPress) onPress();
-                      else if (href) getBrowserWindow()?.location.assign(href);
-                    },
-                  }),
+            {(expandButton || onClose) && (
+              <View
+                style={[
+                  styles.windowControls,
+                  !roomy && styles.windowControlsCompact,
+                ]}
+              >
+                {expandButton}
+                {onClose && (
+                  <IconButton
+                    icon={X}
+                    size="sm"
+                    aria-label="Close"
+                    onPress={() => onClose()}
+                    testID="detail-close"
+                  />
                 )}
-                size="sm"
-                testID="detail-more"
-                styles={{
-                  popover: slot("menu"),
-                  item: slot("menuItem"),
-                  itemLabel: slot("menuItemLabel"),
-                }}
-              />
-            )}
-            {expandButton}
-            {onClose && (
-              <IconButton
-                icon={X}
-                size="sm"
-                aria-label="Close"
-                onPress={() => onClose()}
-                testID="detail-close"
-              />
+              </View>
             )}
           </View>
-          {!roomy && actions}
+          {!roomy && badgeStrip}
+          {subtitle && !loading && (
+            <Text tone="muted" style={slot("subtitle", styles.subtitle)}>
+              {subtitle}
+            </Text>
+          )}
+          {!isBlocked && hasHeaderExtra && (
+            <View style={styles.headerExtra} testID="detail-header-extra">
+              {headerExtra}
+            </View>
+          )}
         </View>
 
         {isBlocked ? (
@@ -457,20 +548,131 @@ const TabPanel = ({
   );
 };
 
-const HeaderAction = ({
-  action: { label, icon, ...action },
-  variant,
+type IndexedDetailAction = MenuAction & { detail: DetailAction };
+type InlineDetailAction = {
+  action: DetailAction;
+  defaultVariant: ButtonProps["variant"];
+};
+
+const toIndexedAction = (
+  action: DetailAction,
+  source: "primary" | "secondary" | "overflow",
+  index: number,
+): IndexedDetailAction => ({
+  id: `${source}-${index}-${action.label}`,
+  label: action.label,
+  icon: action.icon,
+  priority: action.priority,
+  destructive: Boolean(action.destructive || action.variant === "danger"),
+  disabled: Boolean(action.disabled || action.loading),
+  testID: action.testID,
+  onPress: () => {
+    if (action.onPress) action.onPress();
+    else if (action.href) getBrowserWindow()?.location.assign(action.href);
+  },
+  detail: action,
+});
+
+// Clear priority after sorting so ActionMenu keeps the exact order passed in
+// (demoted actions ahead of overflowActions, destructive items last).
+const toMenuAction = ({
+  detail: _detail,
+  priority: _priority,
+  ...action
+}: IndexedDetailAction): MenuAction => action;
+
+const resolveDetailActions = ({
+  primaryAction,
+  secondaryActions,
+  overflowActions,
+  roomy,
+}: {
+  primaryAction?: DetailAction;
+  secondaryActions: readonly DetailAction[];
+  overflowActions: readonly DetailAction[];
+  roomy: boolean;
+}): { inline: InlineDetailAction[]; menu: MenuAction[] } => {
+  const overflowWrapped = overflowActions.map((action, index) =>
+    toIndexedAction(action, "overflow", index),
+  );
+  if (roomy) {
+    return {
+      inline: [
+        ...secondaryActions.map((action) => ({
+          action,
+          defaultVariant: "outline" as const,
+        })),
+        ...(primaryAction
+          ? [{ action: primaryAction, defaultVariant: "primary" as const }]
+          : []),
+      ],
+      menu: orderActions(overflowWrapped).map(toMenuAction),
+    };
+  }
+  const secondaryWrapped = secondaryActions.map((action, index) =>
+    toIndexedAction(action, "secondary", index),
+  );
+  if (primaryAction?.icon) {
+    return {
+      inline: [{ action: primaryAction, defaultVariant: "primary" }],
+      menu: [
+        ...orderActions(secondaryWrapped),
+        ...orderActions(overflowWrapped),
+      ].map(toMenuAction),
+    };
+  }
+  // On narrow widths, keep only icon actions inline so text buttons never
+  // starve the title; demote iconless actions ahead of overflowActions.
+  const demotedPrimary = primaryAction
+    ? [toIndexedAction(primaryAction, "primary", 0)]
+    : [];
+  const iconSecondary = secondaryWrapped.filter((item) => Boolean(item.icon));
+  const { inline: promoted } = splitActions(iconSecondary, 1);
+  const promotedSet = new Set(promoted);
+  const demotedSecondary = orderActions(
+    secondaryWrapped.filter((item) => !promotedSet.has(item)),
+  );
+  return {
+    inline: promoted.map((item) => ({
+      action: item.detail,
+      defaultVariant: "outline",
+    })),
+    menu: [
+      ...demotedPrimary,
+      ...demotedSecondary,
+      ...orderActions(overflowWrapped),
+    ].map(toMenuAction),
+  };
+};
+
+const DetailActionButton = ({
+  action: { label, icon, variant, destructive, priority: _priority, ...action },
+  defaultVariant,
+  compact,
 }: {
   action: DetailAction;
-  variant: ButtonProps["variant"];
-}) => (
-  <Button size="sm" variant={variant} {...action} leftIcon={icon}>
-    {label}
-  </Button>
-);
+  defaultVariant: ButtonProps["variant"];
+  compact: boolean;
+}) => {
+  const resolvedVariant = variant ?? (destructive ? "danger" : defaultVariant);
+  return compact && icon ? (
+    <IconButton
+      size="sm"
+      variant={resolvedVariant}
+      icon={icon}
+      aria-label={label}
+      title={label}
+      {...action}
+    />
+  ) : (
+    <Button size="sm" variant={resolvedVariant} leftIcon={icon} {...action}>
+      {label}
+    </Button>
+  );
+};
 
 const useStyles = createThemedStyles(
-  ({ borders, colors, density, radii, spacing, typography }) => {
+  ({ borders, colors, density, spacing, typography }) => {
     const { space } = getDensityScale(density);
     const edge = space(spacing.xl);
     return {
@@ -480,25 +682,58 @@ const useStyles = createThemedStyles(
       header: {
         borderBottomColor: colors.border,
         borderBottomWidth: borders.width,
-        gap: spacing.md,
+        gap: spacing.xs,
         paddingBottom: space(spacing.lg),
         paddingHorizontal: edge,
         paddingTop: edge,
       },
+      headerCompact: {
+        gap: spacing.sm,
+        paddingBottom: space(spacing.md),
+        paddingTop: space(spacing.md),
+      },
       headerRow: {
-        alignItems: "flex-start",
+        alignItems: "center",
         flexDirection: "row",
         gap: spacing.sm,
       },
-      headerText: { flex: 1, gap: spacing.xs, minWidth: 0 },
+      headerRowCompact: { gap: spacing.xs },
+      headerMain: {
+        alignItems: "center",
+        flex: 1,
+        flexDirection: "row",
+        minWidth: 0,
+      },
+      headerMainRoomy: {
+        columnGap: spacing.sm,
+        flexWrap: "wrap",
+        rowGap: spacing.sm,
+      },
+      headerMainCompact: { flexWrap: "nowrap", gap: spacing.xs },
+      titleGroup: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexGrow: 1,
+        flexShrink: 1,
+        gap: spacing.sm,
+      },
+      titleGroupRoomy: { flexBasis: 220, minWidth: 220 },
+      titleGroupCompact: { gap: spacing.xs, minWidth: 0 },
+      backButton: { marginLeft: -spacing.sm },
       titleRow: {
         alignItems: "center",
         columnGap: spacing.md,
+        flex: 1,
         flexDirection: "row",
         flexWrap: "wrap",
         rowGap: spacing.xs,
       },
+      titleRowCompact: { flexWrap: "nowrap", minWidth: 0 },
       title: { flexShrink: 1 },
+      titleCompact: {
+        fontSize: Math.min(typography.title.fontSize, 20),
+        lineHeight: Math.min(typography.title.lineHeight, 26),
+      },
       badges: {
         alignItems: "center",
         flexDirection: "row",
@@ -506,11 +741,40 @@ const useStyles = createThemedStyles(
         gap: spacing.xs,
       },
       subtitle: textSize(typography.control),
+      actionGroup: {
+        alignItems: "center",
+        flexDirection: "row",
+        gap: spacing.sm,
+        maxWidth: "100%",
+      },
+      actionGroupRoomy: { flexShrink: 1, flexWrap: "wrap" },
+      actionGroupCompact: {
+        flexShrink: 0,
+        flexWrap: "nowrap",
+        gap: spacing.xs,
+      },
       actions: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexShrink: 1,
+        flexWrap: "wrap",
+        gap: spacing.sm,
+        maxWidth: "100%",
+      },
+      actionsCompact: { flexShrink: 0, flexWrap: "nowrap", gap: spacing.xs },
+      windowControls: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexShrink: 0,
+        gap: spacing.sm,
+      },
+      windowControlsCompact: { gap: spacing.xs },
+      headerExtra: {
         alignItems: "center",
         flexDirection: "row",
         flexWrap: "wrap",
         gap: spacing.sm,
+        paddingTop: spacing.xs,
       },
       intro: {
         gap: space(spacing.lg),

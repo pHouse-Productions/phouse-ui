@@ -5,6 +5,7 @@ import { type SlotProps } from "../theme/slots.js";
 import type { StatusTone } from "../tokens/theme.js";
 import { type BadgeProps } from "./Badge.js";
 import { type ButtonProps } from "./Button.js";
+import { type AiHeaderAction } from "./headerParts.js";
 import type { IconComponent } from "./icon.js";
 import { type GridColumns } from "./ResponsiveGrid.js";
 export type DetailBadge = {
@@ -20,6 +21,10 @@ export type DetailAction = {
     href?: string;
     icon?: IconComponent;
     variant?: ButtonProps["variant"];
+    /** Higher comes first when narrow headers pick one inline action. Defaults to 0. */
+    priority?: number;
+    /** Deletes or cannot be undone. Goes last in "More", in the danger color. */
+    destructive?: boolean;
     loading?: boolean;
     disabled?: boolean;
     testID?: string;
@@ -41,11 +46,18 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
     status?: DetailBadge;
     badge?: DetailBadge;
     badges?: readonly DetailBadge[];
+    /** Opens your assistant. Stays on the header row and never moves into "More". */
+    aiAction?: AiHeaderAction;
     /** The one main action. */
     primaryAction?: DetailAction;
     secondaryActions?: readonly DetailAction[];
     /** Rare or risky actions, behind a "More actions" button. */
     overflowActions?: readonly DetailAction[];
+    /**
+     * Optional non-action custom content rendered below the top header row.
+     * Do not pass action buttons here; use `aiAction`, `primaryAction`,
+     * `secondaryActions`, or `overflowActions` instead.
+     */
     headerExtra?: ReactNode;
     onBack?: () => void;
     onClose?: () => void;
@@ -73,4 +85,4 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
  * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`. There it
  * also has a button that widens the drawer to the whole window.
  */
-export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, status, badge, badges, primaryAction, secondaryActions, overflowActions, headerExtra, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, loading, missing, missingMessage, error, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;
+export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, status, badge, badges, aiAction, primaryAction, secondaryActions, overflowActions, headerExtra, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, loading, missing, missingMessage, error, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;

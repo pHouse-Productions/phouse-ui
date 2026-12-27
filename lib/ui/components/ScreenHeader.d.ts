@@ -1,8 +1,9 @@
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { type SlotProps } from "../theme/slots.js";
 import type { ThemeRegionName } from "../tokens/theme.js";
 import { type HeaderAction } from "./actionModel.js";
 import { type Breadcrumb } from "./Breadcrumbs.js";
+import { type AiHeaderAction } from "./headerParts.js";
 type MaxSlots = {
     phone?: number;
     tablet?: number;
@@ -46,7 +47,7 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
     /** The ones with the highest `priority` are buttons. "More" has the rest. */
     actions?: readonly HeaderAction[];
     /** Opens your assistant. It never moves into "More". */
-    aiAction?: Omit<HeaderAction, "priority" | "destructive">;
+    aiAction?: AiHeaderAction;
     /**
      * How many actions are buttons, besides "More" and the assistant. Defaults to 1
      * on phones, 3 on tablets and 4 on wide screens. The header's own width decides,

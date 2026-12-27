@@ -451,6 +451,7 @@ export type ComponentSlots = {
         title: TextStyle;
         subtitle: TextStyle;
         actions: ViewStyle;
+        aiAction: ViewStyle;
         metadata: ViewStyle;
         metadataLabel: TextStyle;
         metadataValue: TextStyle;
