@@ -1,4 +1,4 @@
-import { type RecordFormField, type RecordFormInput, type RecordFormOutput, type RecordFormSchema } from "../components/recordFormModel.js";
+import { type RecordFormDraft, type RecordFormErrors, type RecordFormField, type RecordFormInput, type RecordFormOutput, type RecordFormSchema } from "../components/recordFormModel.js";
 export type UseRecordFormOptions<Schema extends RecordFormSchema> = {
     schema: Schema;
     fields: readonly RecordFormField<keyof RecordFormInput<Schema> & string>[];
@@ -10,28 +10,30 @@ export type UseRecordFormOptions<Schema extends RecordFormSchema> = {
     /** Goes back to `initialValues` after a successful submit. */
     resetOnSubmit?: boolean;
 };
-/**
- * Draft state and checks for a form with a Zod schema. Numbers stay text while
- * someone types, and `onSubmit` gets parsed values.
- */
-export declare const useRecordForm: <Schema extends RecordFormSchema>({ schema, fields, initialValues, onSubmit, onInvalid, resetOnSubmit, }: UseRecordFormOptions<Schema>) => {
+/** What `useRecordForm` returns, for a `RecordForm` that you control. */
+export type RecordFormState<Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = {
     /** What each control holds. */
-    draft: Readonly<Record<string, string | boolean>>;
-    setValue: (name: keyof RecordFormInput<Schema> & string, value: string | boolean) => void;
+    draft: RecordFormDraft<TValues>;
+    setValue: (name: keyof RecordFormInput<Schema> & string, value: unknown) => void;
     /** Shows the field's error from now on. Call it when the field loses focus. */
     blurField: (name: keyof RecordFormInput<Schema> & string) => void;
     /** Messages by field, for fields someone left or tried to submit. */
-    errors: Readonly<Record<string, string>>;
+    errors: RecordFormErrors;
     /** A problem with the whole form or with saving it. */
     submitError: string | null;
     isValid: boolean;
     /** The draft differs from the initial or last submitted values. */
     isDirty: boolean;
     isSubmitting: boolean;
+    /** Increments on each `reset()` so companions like `useAiFormFill` can reset too. */
+    resetCount: number;
     /** Checks, then submits once. Resolves to true when it was saved. */
-    handleSubmit: ({ onInvalid: onInvalidHere, }?: Pick<UseRecordFormOptions<Schema>, "onInvalid">) => Promise<boolean>;
+    handleSubmit: (options?: Pick<UseRecordFormOptions<Schema>, "onInvalid">) => Promise<boolean>;
     /** Goes back to the current `initialValues`. */
     reset: () => void;
 };
-/** What `useRecordForm` returns, for a `RecordForm` that you control. */
-export type RecordFormState<Schema extends RecordFormSchema> = ReturnType<typeof useRecordForm<Schema>>;
+/**
+ * Draft state and checks for a form with a Zod schema. Numbers stay text while
+ * someone types, custom fields hold arbitrary values, and `onSubmit` gets parsed values.
+ */
+export declare function useRecordForm<Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>>(options: UseRecordFormOptions<Schema>): RecordFormState<Schema, TValues>;

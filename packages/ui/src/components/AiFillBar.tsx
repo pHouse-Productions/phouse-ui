@@ -1,7 +1,10 @@
+import CircleAlert from "lucide-react-native/icons/circle-alert";
 import ClipboardPaste from "lucide-react-native/icons/clipboard-paste";
+import Info from "lucide-react-native/icons/info";
 import Paperclip from "lucide-react-native/icons/paperclip";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import X from "lucide-react-native/icons/x";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { View } from "react-native";
 import type { AiFormFill } from "../hooks/useAiFormFill";
 import { KeyboardToolbar } from "../keyboard/KeyboardToolbar";
@@ -9,7 +12,7 @@ import { isIos } from "../platform/web";
 import { useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
-import type { AiAttachment } from "./aiFillModel";
+import type { AiAttachment, AiFillNoticeKind } from "./aiFillModel";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { Collapsible } from "./Collapsible";
@@ -34,11 +37,32 @@ type FillState = Pick<
   | "pendingCount"
   | "acceptAll"
   | "discardAll"
->;
+> &
+  Partial<
+    Pick<
+      AiFormFill,
+      | "notices"
+      | "dismissNotice"
+      | "canUndoApply"
+      | "lastAppliedCount"
+      | "undoApply"
+      | "clearUndo"
+      | "turnCount"
+      | "isFollowUp"
+    >
+  >;
 
 export type AiFillBarOptions = {
   label?: string;
   placeholder?: string;
+  /** Placeholder shown after the first completed turn. */
+  followUpPlaceholder?: string;
+  /** Submit button label on the first turn. */
+  submitLabel?: string;
+  /** Submit button label on follow-up turns. */
+  followUpSubmitLabel?: string;
+  /** Extra controls in the action row, such as a mic or voice dictation slot. */
+  composerExtras?: ReactNode;
   /** Buttons that put example text in the box. */
   samples?: readonly {
     label: string;
@@ -57,11 +81,21 @@ export type AiFillBarProps = SlotProps<"AiFillBar"> &
     fill: FillState;
   };
 
+const noticeMeta: Record<AiFillNoticeKind, { label: string }> = {
+  warning: { label: "Warning" },
+  unmatched: { label: "Unmatched" },
+  ambiguity: { label: "Ambiguous" },
+};
+
 /** Turns pasted text into suggested field values. */
 export const AiFillBar = ({
   fill,
   label = "Fill from text",
   placeholder = "Paste an email, invoice text, or note to auto-fill…",
+  followUpPlaceholder = "Add a follow-up to refine unfilled or AI-filled fields…",
+  submitLabel = "Fill Fields",
+  followUpSubmitLabel = "Update Fields",
+  composerExtras,
   samples = [],
   onPickAttachment,
   disabled = false,
@@ -73,6 +107,11 @@ export const AiFillBar = ({
   const slot = useSlots("AiFillBar", slotStyles);
   const toolbarId = useId();
   const { pendingCount } = fill;
+  const notices = fill.notices ?? [];
+  const isFollowUp = Boolean(fill.isFollowUp);
+  const showUndoBar =
+    pendingCount === 0 && Boolean(fill.canUndoApply) && Boolean(fill.undoApply);
+  const appliedCount = fill.lastAppliedCount ?? 0;
   const pick = async () => {
     const attachment = await onPickAttachment?.();
     if (attachment) fill.addAttachment(attachment);
@@ -85,7 +124,7 @@ export const AiFillBar = ({
     >
       <TextArea
         label={label}
-        placeholder={placeholder}
+        placeholder={isFollowUp ? followUpPlaceholder : placeholder}
         value={fill.prompt}
         onChangeText={fill.setPrompt}
         disabled={disabled || fill.isFilling}
@@ -154,6 +193,14 @@ export const AiFillBar = ({
             {sample.label}
           </Button>
         ))}
+        {composerExtras && (
+          <View
+            style={slot("composerExtras", styles.composerExtras)}
+            testID="ai-fill-composer-extras"
+          >
+            {composerExtras}
+          </View>
+        )}
         <View style={styles.spacer} />
         <Button
           size="sm"
@@ -164,7 +211,7 @@ export const AiFillBar = ({
           disabled={disabled || (!fill.canFill && !fill.isFilling)}
           testID="ai-fill-submit"
         >
-          Fill Fields
+          {isFollowUp ? followUpSubmitLabel : submitLabel}
         </Button>
       </View>
       <Collapsible
@@ -196,6 +243,79 @@ export const AiFillBar = ({
           </Text>
         )}
       </Collapsible>
+      <Collapsible open={notices.length > 0} gap={spacing.md} unmountOnCollapse>
+        {notices.length > 0 && (
+          <View
+            role="list"
+            aria-label="Fill notices"
+            style={slot("notices", styles.notices)}
+            testID="ai-fill-notices"
+          >
+            {notices.map((notice) => {
+              const Icon =
+                notice.kind === "warning"
+                  ? TriangleAlert
+                  : notice.kind === "ambiguity"
+                    ? CircleAlert
+                    : Info;
+              const iconColor =
+                notice.kind === "warning"
+                  ? colors.warningText
+                  : notice.kind === "ambiguity"
+                    ? colors.accentText
+                    : colors.textMuted;
+              const noticeTone =
+                notice.kind === "warning"
+                  ? styles.noticeWarning
+                  : notice.kind === "ambiguity"
+                    ? styles.noticeAmbiguity
+                    : styles.noticeUnmatched;
+              return (
+                <View
+                  key={notice.id}
+                  role="listitem"
+                  style={slot("notice", [styles.notice, noticeTone])}
+                  testID={`ai-fill-notice-${notice.kind}`}
+                >
+                  <Icon
+                    size={14}
+                    color={iconColor}
+                    strokeWidth={2}
+                    style={styles.noticeIcon}
+                  />
+                  <View style={styles.noticeBody}>
+                    <Text
+                      variant="caption"
+                      tone={
+                        notice.kind === "warning"
+                          ? "warning"
+                          : notice.kind === "ambiguity"
+                            ? "accent"
+                            : "muted"
+                      }
+                      style={styles.noticeTitle}
+                    >
+                      {notice.title ?? noticeMeta[notice.kind].label}
+                    </Text>
+                    <Text variant="caption" style={styles.noticeMessage}>
+                      {notice.message}
+                    </Text>
+                  </View>
+                  {fill.dismissNotice && (
+                    <IconButton
+                      icon={X}
+                      size="sm"
+                      aria-label={`Dismiss ${notice.title ?? noticeMeta[notice.kind].label}`}
+                      onPress={() => fill.dismissNotice?.(notice.id)}
+                      testID={`dismiss-notice-${notice.id}`}
+                    />
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </Collapsible>
       <Collapsible open={pendingCount > 0} gap={spacing.md} unmountOnCollapse>
         {pendingCount > 0 && (
           <View style={slot("summary", styles.summary)}>
@@ -223,6 +343,42 @@ export const AiFillBar = ({
                 testID="ai-accept-all"
               >
                 Accept All
+              </Button>
+            </View>
+          </View>
+        )}
+      </Collapsible>
+      <Collapsible open={showUndoBar} gap={spacing.md} unmountOnCollapse>
+        {showUndoBar && (
+          <View
+            style={slot("undoBar", styles.summary)}
+            testID="ai-fill-undo-bar"
+          >
+            <Text
+              variant="label"
+              role="status"
+              style={slot("summaryText", styles.summaryText)}
+            >
+              {`Applied ${appliedCount} ${appliedCount === 1 ? "change" : "changes"}`}
+            </Text>
+            <View style={styles.summaryActions}>
+              {fill.clearUndo && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={fill.clearUndo}
+                  testID="ai-clear-undo"
+                >
+                  Dismiss
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => fill.undoApply?.()}
+                testID="ai-undo-apply"
+              >
+                Undo
               </Button>
             </View>
           </View>
@@ -265,7 +421,32 @@ const useStyles = createThemedStyles(
         gap: spacing.sm,
         justifyContent: "flex-end",
       },
+      composerExtras: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: spacing.sm,
+      },
       spacer: { flexGrow: 1 },
+      notices: { gap: spacing.xs },
+      notice: {
+        alignItems: "flex-start",
+        borderColor: colors.border,
+        borderRadius: radii.md,
+        borderWidth: borders.width,
+        flexDirection: "row",
+        gap: spacing.sm,
+        paddingLeft: spacing.sm,
+        paddingRight: spacing.xs,
+        paddingVertical: spacing.xs,
+      },
+      noticeWarning: { backgroundColor: colors.warningSoft },
+      noticeAmbiguity: { backgroundColor: colors.accentSoft },
+      noticeUnmatched: { backgroundColor: colors.surface },
+      noticeIcon: { marginTop: 2 },
+      noticeBody: { flex: 1, gap: spacing.xxs, minWidth: 0 },
+      noticeTitle: { fontWeight: "600" },
+      noticeMessage: { flexShrink: 1 },
       summary: {
         alignItems: "center",
         borderTopColor: colors.border,

@@ -1,7 +1,7 @@
 import Check from "lucide-react-native/icons/check";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import SendHorizontal from "lucide-react-native/icons/send-horizontal";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -25,6 +25,7 @@ import { getDensityScale } from "../tokens/density";
 import { getControlHeight } from "../tokens/scales";
 import {
   shouldFollowEnd,
+  type AiAction,
   type AiChatMessage,
   type AiToolCall,
 } from "./aiChatModel";
@@ -38,6 +39,28 @@ import { TextArea } from "./Input";
 import { Presence } from "./Presence";
 import { Heading, Text } from "./Text";
 
+export type AiChatActionRenderProps = {
+  action: AiAction;
+  message: AiChatMessage;
+  onApprove: (
+    action: AiAction,
+    approval: { acknowledged: boolean },
+  ) => Promise<void>;
+  onReject: (action: AiAction) => Promise<void>;
+  onEdit?: () => void;
+  defaultCard: ReactNode;
+};
+
+export type AiChatComposerRenderProps = {
+  draft: string;
+  setDraft: (value: string) => void;
+  send: (text?: string) => void;
+  canSend: boolean;
+  isStreaming: boolean;
+  placeholder: string;
+  extras?: ReactNode;
+};
+
 export type AiChatPanelProps = SlotProps<"AiChatPanel"> &
   UseAiChatOptions & {
     title?: string;
@@ -45,6 +68,18 @@ export type AiChatPanelProps = SlotProps<"AiChatPanel"> &
     /** Questions to start with, shown while the conversation is empty. */
     suggestions?: readonly string[];
     placeholder?: string;
+    /** Custom content renderer for messages (e.g., Markdown and links). Return undefined to use the default text renderer. */
+    renderMessageContent?: (message: AiChatMessage) => ReactNode;
+    /** Extra controls placed in the panel header (embedded or overlay). */
+    headerSlot?: ReactNode;
+    /** Pinned context bar rendered above the scrollable message list. */
+    contextSlot?: ReactNode;
+    /** Extra controls below the composer input (e.g., voice/mic button, recording bar, char count). */
+    composerExtras?: ReactNode;
+    /** Replaces the default composer inside the sticky footer. */
+    renderComposer?: (props: AiChatComposerRenderProps) => ReactNode;
+    /** Customizes or wraps HITL action cards inside assistant messages. */
+    renderActionCard?: (props: AiChatActionRenderProps) => ReactNode;
   } & (
     | {
         /** Fills its parent, which needs a height. */
@@ -70,6 +105,13 @@ export const AiChatPanel = (props: AiChatPanelProps) => {
     description,
     suggestions = [],
     placeholder = "Ask a question or describe a task",
+    renderMessageContent,
+    headerSlot,
+    contextSlot,
+    composerExtras,
+    renderComposer,
+    renderActionCard,
+    onEditAction,
     styles: slotStyles,
     style,
   } = props;
@@ -85,6 +127,12 @@ export const AiChatPanel = (props: AiChatPanelProps) => {
       placeholder={placeholder}
       safeArea={props.presentation !== "overlay" && props.safeArea === true}
       isOverlay={isOverlay}
+      renderMessageContent={renderMessageContent}
+      contextSlot={contextSlot}
+      composerExtras={composerExtras}
+      renderComposer={renderComposer}
+      renderActionCard={renderActionCard}
+      onEditAction={onEditAction}
       slot={slot}
     />
   );
@@ -95,6 +143,16 @@ export const AiChatPanel = (props: AiChatPanelProps) => {
         onClose={props.onClose}
         title={title}
         description={description}
+        headerAccessory={
+          headerSlot && (
+            <View
+              style={slot("headerSlot", styles.headerSlotOverlay)}
+              testID="chat-header-slot"
+            >
+              {headerSlot}
+            </View>
+          )
+        }
         scrollable={false}
         size="full"
         style={slot("root", undefined, style)}
@@ -109,18 +167,30 @@ export const AiChatPanel = (props: AiChatPanelProps) => {
       style={slot("root", styles.panel, style)}
     >
       <View style={slot("header", styles.header)}>
-        <Heading level={2} variant="section" style={slot("title")}>
-          {title}
-        </Heading>
-        {description && (
-          <Text
-            variant="label"
-            tone="muted"
-            style={slot("description", styles.description)}
-          >
-            {description}
-          </Text>
-        )}
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Heading level={2} variant="section" style={slot("title")}>
+              {title}
+            </Heading>
+            {description && (
+              <Text
+                variant="label"
+                tone="muted"
+                style={slot("description", styles.description)}
+              >
+                {description}
+              </Text>
+            )}
+          </View>
+          {headerSlot && (
+            <View
+              style={slot("headerSlot", styles.headerSlot)}
+              testID="chat-header-slot"
+            >
+              {headerSlot}
+            </View>
+          )}
+        </View>
       </View>
       {content}
     </View>
@@ -133,6 +203,12 @@ const ChatContent = ({
   placeholder,
   safeArea,
   isOverlay,
+  renderMessageContent,
+  contextSlot,
+  composerExtras,
+  renderComposer,
+  renderActionCard,
+  onEditAction,
   slot,
 }: {
   chat: AiChat;
@@ -141,6 +217,12 @@ const ChatContent = ({
   safeArea: boolean;
   /** Lines the content up with the drawer's own header. */
   isOverlay: boolean;
+  renderMessageContent?: (message: AiChatMessage) => ReactNode;
+  contextSlot?: ReactNode;
+  composerExtras?: ReactNode;
+  renderComposer?: (props: AiChatComposerRenderProps) => ReactNode;
+  renderActionCard?: (props: AiChatActionRenderProps) => ReactNode;
+  onEditAction?: (action: AiAction) => void;
   slot: SlotResolver<"AiChatPanel">;
 }) => {
   const styles = useStyles();
@@ -164,6 +246,17 @@ const ChatContent = ({
   const isEmpty = chat.messages.length === 0;
   return (
     <View style={styles.fill}>
+      {contextSlot && (
+        <View
+          style={slot("context", [
+            styles.context,
+            isOverlay && styles.contextOverlay,
+          ])}
+          testID="chat-context-slot"
+        >
+          {contextSlot}
+        </View>
+      )}
       <ScrollView
         {...keyboardScrollProps}
         ref={listRef}
@@ -198,7 +291,14 @@ const ChatContent = ({
               animateOnMount={wasShown.current}
               from={{ opacity: 0, translateY: motion.distance.slide }}
             >
-              <ChatMessage message={message} chat={chat} slot={slot} />
+              <ChatMessage
+                message={message}
+                chat={chat}
+                renderMessageContent={renderMessageContent}
+                renderActionCard={renderActionCard}
+                onEditAction={onEditAction}
+                slot={slot}
+              />
             </Presence>
           ))}
         </View>
@@ -251,53 +351,87 @@ const ChatContent = ({
         safeArea={safeArea}
         style={slot("composer", isOverlay && styles.composerOverlay)}
       >
-        <View style={styles.composerRow}>
-          <TextArea
-            aria-label="Message"
-            placeholder={placeholder}
-            value={chat.draft}
-            onChangeText={chat.setDraft}
-            rows={2}
-            style={styles.composerInput}
-            testID="chat-input"
-            onKeyPress={(event) => {
-              // Phones send with the button, so Return can add a line.
-              if (touch || !isSendKey(event)) return;
-              event.preventDefault();
-              if (chat.canSend) send();
-            }}
-          />
-          <IconButton
-            icon={SendHorizontal}
-            variant="primary"
-            aria-label="Send message"
-            onPress={() => send()}
-            disabled={!chat.canSend}
-            testID="chat-send"
-          />
-        </View>
+        {renderComposer ? (
+          renderComposer({
+            draft: chat.draft,
+            setDraft: chat.setDraft,
+            send,
+            canSend: chat.canSend,
+            isStreaming: chat.isStreaming,
+            placeholder,
+            extras: composerExtras,
+          })
+        ) : (
+          <View style={styles.composerStack}>
+            <View style={styles.composerRow}>
+              <TextArea
+                aria-label="Message"
+                placeholder={placeholder}
+                value={chat.draft}
+                onChangeText={chat.setDraft}
+                rows={2}
+                style={styles.composerInput}
+                testID="chat-input"
+                onKeyPress={(event) => {
+                  // Phones send with the button, so Return can add a line.
+                  if (touch || !isSendKey(event)) return;
+                  event.preventDefault();
+                  if (chat.canSend) send();
+                }}
+              />
+              <IconButton
+                icon={SendHorizontal}
+                variant="primary"
+                aria-label="Send message"
+                onPress={() => send()}
+                disabled={!chat.canSend}
+                testID="chat-send"
+              />
+            </View>
+            {composerExtras && (
+              <View
+                style={slot("composerExtras", styles.composerExtras)}
+                testID="chat-composer-extras"
+              >
+                {composerExtras}
+              </View>
+            )}
+          </View>
+        )}
       </KeyboardStickyFooter>
     </View>
   );
 };
 
 const ChatMessage = ({
-  message: { role, text, toolCalls = [], actions = [] },
+  message,
   chat,
+  renderMessageContent,
+  renderActionCard,
+  onEditAction,
   slot,
 }: {
   message: AiChatMessage;
   chat: AiChat;
+  renderMessageContent?: (message: AiChatMessage) => ReactNode;
+  renderActionCard?: (props: AiChatActionRenderProps) => ReactNode;
+  onEditAction?: (action: AiAction) => void;
   slot: SlotResolver<"AiChatPanel">;
 }) => {
   const styles = useStyles();
+  const { role, text, toolCalls = [], actions = [] } = message;
+  const customContent = renderMessageContent?.(message);
   if (role === "user")
     return (
       <View
         aria-label={`You said: ${text ?? ""}`}
         style={slot("userMessage", styles.userMessage)}
       >
-        <Text style={slot("userText", styles.messageText)}>{text}</Text>
+        {customContent !== undefined ? (
+          customContent
+        ) : (
+          <Text style={slot("userText", styles.messageText)}>{text}</Text>
+        )}
       </View>
     );
   return (
@@ -309,26 +443,53 @@ const ChatMessage = ({
           ))}
         </View>
       )}
-      {text && (
-        <Text selectable style={slot("assistantText", styles.messageText)}>
-          {text}
-        </Text>
-      )}
-      {actions.map((action) => (
-        <HitlActionCard
-          key={action.id}
-          action={action}
-          collapseDetails
-          onApprove={async ({ id }, approval) => {
-            // The card keeps its tick for a retry when this throws.
-            if (!(await chat.approveAction(id, approval)))
-              throw new Error("The action did not run.");
-          }}
-          onReject={async ({ id }) => {
-            await chat.rejectAction(id);
-          }}
-        />
-      ))}
+      {customContent !== undefined
+        ? customContent
+        : text && (
+            <Text selectable style={slot("assistantText", styles.messageText)}>
+              {text}
+            </Text>
+          )}
+      {actions.map((action) => {
+        const handleApprove = async (
+          target: AiAction,
+          approval: { acknowledged: boolean },
+        ) => {
+          // The card keeps its tick for a retry when this throws.
+          if (!(await chat.approveAction(target.id, approval)))
+            throw new Error("The action did not run.");
+        };
+        const handleReject = async (target: AiAction) => {
+          await chat.rejectAction(target.id);
+        };
+        const handleEdit = onEditAction
+          ? () => onEditAction(action)
+          : undefined;
+        const defaultCard = (
+          <HitlActionCard
+            key={action.id}
+            action={action}
+            collapseDetails
+            onApprove={handleApprove}
+            onReject={handleReject}
+            onEdit={handleEdit}
+          />
+        );
+        return renderActionCard ? (
+          <Fragment key={action.id}>
+            {renderActionCard({
+              action,
+              message,
+              onApprove: handleApprove,
+              onReject: handleReject,
+              onEdit: handleEdit,
+              defaultCard,
+            })}
+          </Fragment>
+        ) : (
+          defaultCard
+        );
+      })}
     </View>
   );
 };
@@ -429,10 +590,37 @@ const useStyles = createThemedStyles(
       header: {
         borderBottomColor: colors.border,
         borderBottomWidth: borders.width,
-        gap: spacing.xxs,
         paddingHorizontal: edge,
         paddingVertical: space(spacing.md),
       },
+      headerRow: {
+        alignItems: "flex-start",
+        flexDirection: "row",
+        gap: spacing.sm,
+        justifyContent: "space-between",
+      },
+      headerText: { flex: 1, gap: spacing.xxs, minWidth: 0 },
+      headerSlot: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexShrink: 0,
+        gap: spacing.xs,
+      },
+      headerSlotOverlay: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: spacing.xs,
+        marginTop: spacing.xs,
+      },
+      context: {
+        backgroundColor: colors.surfaceSubtle,
+        borderBottomColor: colors.border,
+        borderBottomWidth: borders.width,
+        paddingHorizontal: edge,
+        paddingVertical: space(spacing.sm),
+      },
+      contextOverlay: { paddingHorizontal: space(spacing.xl) },
       description: { fontWeight: "400" },
       messages: { flexGrow: 1, gap: edge, padding: edge },
       messagesOverlay: { paddingHorizontal: space(spacing.xl), paddingTop: 0 },
@@ -482,10 +670,18 @@ const useStyles = createThemedStyles(
         paddingVertical: spacing.sm,
       },
       suggestionHovered: { backgroundColor: colors.surfaceHover },
+      composerStack: { gap: spacing.sm },
       composerRow: {
         alignItems: "flex-end",
         flexDirection: "row",
         gap: spacing.sm,
+      },
+      composerExtras: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: spacing.sm,
+        justifyContent: "space-between",
       },
       composerInput: { flex: 1 },
     };

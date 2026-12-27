@@ -22,11 +22,13 @@ export type UseAiChatOptions = {
     /** Runs an approved action. A rejected promise marks it as failed. */
     onApproveAction?: (action: AiAction) => void | Promise<void>;
     onRejectAction?: (action: AiAction) => void | Promise<void>;
+    /** Called when a person chooses "Edit in form" on an action card. */
+    onEditAction?: (action: AiAction) => void;
     /** Set it when the reply streams after `onSend` resolves. */
     isStreaming?: boolean;
 };
 /** A conversation with an assistant that asks before it acts. */
-export declare const useAiChat: ({ messages: controlled, defaultMessages, onMessagesChange, onSend, onApproveAction, onRejectAction, isStreaming: streamsOutside, }: UseAiChatOptions) => {
+export declare const useAiChat: ({ messages: controlled, defaultMessages, onMessagesChange, onSend, onApproveAction, onRejectAction, onEditAction, isStreaming: streamsOutside, }: UseAiChatOptions) => {
     /** The conversation, with each action's current status filled in. */
     messages: AiChatMessage[];
     draft: string;
@@ -47,5 +49,6 @@ export declare const useAiChat: ({ messages: controlled, defaultMessages, onMess
         acknowledged?: boolean;
     }) => Promise<boolean>;
     rejectAction: (id: string) => Promise<boolean>;
+    editAction: (id: string) => void;
 };
 export type AiChat = ReturnType<typeof useAiChat>;
