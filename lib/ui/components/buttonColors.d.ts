@@ -1,5 +1,7 @@
 import type { ThemeColors } from "../tokens/theme.js";
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+/** `danger` turns a quiet button red, such as an outlined "Delete". */
+export type ButtonTone = "default" | "danger";
 type ButtonState = {
     hovered: boolean;
     pressed: boolean;
@@ -10,5 +12,5 @@ type ButtonColors = {
     border: string;
     content: string;
 };
-export declare const getButtonColors: (colors: ThemeColors, variant: ButtonVariant, { hovered, pressed, disabled }: ButtonState) => ButtonColors;
+export declare const getButtonColors: (colors: ThemeColors, look: ButtonVariant, { hovered, pressed, disabled }: ButtonState, tone?: ButtonTone) => ButtonColors;
 export {};

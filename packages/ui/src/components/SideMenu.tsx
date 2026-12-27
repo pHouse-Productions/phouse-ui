@@ -1,3 +1,4 @@
+import Search from "lucide-react-native/icons/search";
 import { createContext, useContext, useId, type ReactNode } from "react";
 import {
   Animated,
@@ -7,6 +8,7 @@ import {
   type GestureResponderEvent,
 } from "react-native";
 import { useOpenSections } from "../hooks/useOpenSections";
+import { useControllableState } from "../platform/useControllableState";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { usePresence } from "../platform/usePresence";
 import { useResponsive } from "../platform/useResponsive";
@@ -24,10 +26,13 @@ import { Badge } from "./Badge";
 import { Chevron } from "./Chevron";
 import { Collapsible } from "./Collapsible";
 import { HeightTransition } from "./HeightTransition";
+import { Input } from "./Input";
 import {
+  getSectionBadge,
   getSectionKey,
   getSideMenuItemLabel,
   opensElsewhere,
+  searchSections,
   selectSideMenuItem,
   type SideMenuItem,
   type SideMenuSection,
@@ -76,6 +81,15 @@ export type SideMenuProps = SlotProps<"SideMenu"> & {
    */
   topSlot?: ReactNode;
   /**
+   * Adds a search that narrows the items, under `topSlot`. Closed groups show what it
+   * finds. The icon rail hides it and shows every item.
+   */
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  /** Controls the search text. Leave it out to let the menu own it. */
+  searchValue?: string;
+  onSearchChange?: (search: string) => void;
+  /**
    * Controls which `collapsible` sections are open, by section `id` or else `title`. A
    * section you leave out follows its `defaultOpen`.
    */
@@ -85,6 +99,11 @@ export type SideMenuProps = SlotProps<"SideMenu"> & {
    * active item moves into a closed one.
    */
   onOpenSectionsChange?: (next: Record<string, boolean>) => void;
+  /**
+   * Items that stay at the bottom, such as Settings and Help. They look and work like
+   * the others, but the search leaves them alone.
+   */
+  footerItems?: readonly SideMenuItem[];
   /** Account, workspace or theme summary, pinned to the bottom. */
   footer?: ReactNode;
   /** Shows icons only. */
@@ -110,8 +129,13 @@ const Menu = ({
   onSelectItem,
   brand,
   topSlot,
+  searchable = false,
+  searchPlaceholder = "Search menu",
+  searchValue,
+  onSearchChange,
   openSections,
   onOpenSectionsChange,
+  footerItems = [],
   footer,
   collapsed = false,
   headerAction,
@@ -132,6 +156,28 @@ const Menu = ({
     openSections,
     onOpenSectionsChange,
   });
+  const [search, setSearch] = useControllableState(
+    searchValue,
+    "",
+    onSearchChange,
+  );
+  // Nobody can see or clear the search in the rail.
+  const query = searchable && !collapsed ? search.trim() : "";
+  const isSearching = query !== "";
+  const shownSections = searchSections(sections, query);
+  const rowHeight = roomy || touch ? row.touch : row.pointer;
+  const drawItem = (item: SideMenuItem) => (
+    <MenuItem
+      key={item.id}
+      item={item}
+      active={item.id === activeId}
+      collapsed={isRail}
+      labels={labels}
+      height={rowHeight}
+      slot={slot}
+      onSelect={() => selectSideMenuItem(item, onSelectItem)}
+    />
+  );
   return (
     <SideMenuContext.Provider value={{ collapsed: isRail, labels }}>
       <View
@@ -161,38 +207,67 @@ const Menu = ({
             <View style={slot("top", styles.top)}>{topSlot}</View>
           </Collapsible>
         )}
+        {searchable && (
+          <Collapsible open={!collapsed}>
+            <View style={slot("search", styles.top)}>
+              <Input
+                size="toolbar"
+                aria-label={searchPlaceholder}
+                placeholder={searchPlaceholder}
+                value={search}
+                onChangeText={setSearch}
+                leftIcon={Search}
+                clearable
+                autoCorrect={false}
+                autoCapitalize="none"
+                testID="side-menu-search"
+              />
+            </View>
+          </Collapsible>
+        )}
         <ScrollView
           role="navigation"
           aria-label={ariaLabel}
           style={styles.scroll}
           contentContainerStyle={styles.sections}
         >
-          {sections.map((section, index) => (
+          {shownSections.map((section, index) => (
             <MenuSection
               key={getSectionKey(section) ?? index}
               section={section}
               isFirst={index === 0}
-              isOpen={openState.isOpen(section)}
+              isOpen={isSearching || openState.isOpen(section)}
+              canToggle={!isSearching}
               onToggle={() => openState.toggle(section)}
               collapsed={collapsed}
-              rowHeight={roomy || touch ? row.touch : row.pointer}
+              rowHeight={rowHeight}
               slot={slot}
             >
-              {section.items.map((item) => (
-                <MenuItem
-                  key={item.id}
-                  item={item}
-                  active={item.id === activeId}
-                  collapsed={isRail}
-                  labels={labels}
-                  height={roomy || touch ? row.touch : row.pointer}
-                  slot={slot}
-                  onSelect={() => selectSideMenuItem(item, onSelectItem)}
-                />
-              ))}
+              {section.items.map(drawItem)}
             </MenuSection>
           ))}
+          {isSearching && shownSections.length === 0 && (
+            <Text
+              variant="label"
+              tone="muted"
+              role="status"
+              style={styles.noMatches}
+              testID="side-menu-no-matches"
+            >
+              Nothing in the menu matches.
+            </Text>
+          )}
         </ScrollView>
+        {footerItems.length > 0 && (
+          <View
+            role="navigation"
+            aria-label={`${ariaLabel}, more`}
+            style={slot("footerItems", styles.footerItems)}
+            testID="side-menu-footer-items"
+          >
+            {footerItems.map(drawItem)}
+          </View>
+        )}
         {footer && (
           <View
             style={slot("footer", [
@@ -209,9 +284,10 @@ const Menu = ({
 };
 
 const MenuSection = ({
-  section: { title, collapsible = false },
+  section,
   isFirst,
   isOpen: isOpenNow,
+  canToggle,
   onToggle,
   collapsed,
   rowHeight,
@@ -221,6 +297,8 @@ const MenuSection = ({
   section: SideMenuSection;
   isFirst: boolean;
   isOpen: boolean;
+  /** False while a search holds every group open. */
+  canToggle: boolean;
   onToggle: () => void;
   collapsed: boolean;
   rowHeight: number;
@@ -230,7 +308,9 @@ const MenuSection = ({
   const styles = useStyles();
   const { spacing } = useTheme();
   const contentId = useId();
-  const canClose = collapsible && title !== undefined;
+  const { title, collapsible = false } = section;
+  const badge = getSectionBadge(section);
+  const canClose = collapsible && canToggle && title !== undefined;
   const isOpen = !canClose || isOpenNow;
   return (
     <View
@@ -248,13 +328,14 @@ const MenuSection = ({
           {canClose ? (
             <SectionButton
               title={title}
+              badge={badge}
               isOpen={isOpen}
               contentId={contentId}
               height={rowHeight}
               slot={slot}
               onPress={onToggle}
             />
-          ) : (
+          ) : badge === undefined && !collapsible ? (
             <Text
               variant="caption"
               tone="subtle"
@@ -263,6 +344,16 @@ const MenuSection = ({
             >
               {title}
             </Text>
+          ) : (
+            // As tall as the button, so a search does not move the groups.
+            <View
+              style={[
+                styles.sectionButton,
+                collapsible && { minHeight: rowHeight },
+              ]}
+            >
+              <SectionTitle title={title} badge={badge} slot={slot} />
+            </View>
           )}
         </Collapsible>
       )}
@@ -278,8 +369,43 @@ const MenuSection = ({
   );
 };
 
+const SectionTitle = ({
+  title,
+  badge,
+  slot,
+}: {
+  title: string;
+  badge: string | undefined;
+  slot: SlotResolver<"SideMenu">;
+}) => {
+  const styles = useStyles();
+  return (
+    <>
+      <View style={styles.itemLabel}>
+        <Text
+          variant="caption"
+          tone="subtle"
+          numberOfLines={1}
+          style={slot("sectionTitle", [
+            styles.sectionTitle,
+            styles.sectionButtonTitle,
+          ])}
+        >
+          {title}
+        </Text>
+      </View>
+      {badge !== undefined && (
+        <Badge size="sm" dot={false}>
+          {badge}
+        </Badge>
+      )}
+    </>
+  );
+};
+
 const SectionButton = ({
   title,
+  badge,
   isOpen,
   contentId,
   height,
@@ -287,6 +413,7 @@ const SectionButton = ({
   onPress,
 }: {
   title: string;
+  badge: string | undefined;
   isOpen: boolean;
   contentId: string;
   height: number;
@@ -301,7 +428,7 @@ const SectionButton = ({
     <Pressable
       {...interactionProps}
       role="button"
-      aria-label={title}
+      aria-label={badge === undefined ? title : `${title}, ${badge}`}
       aria-expanded={isOpen}
       {...webProps({ "aria-controls": contentId })}
       onPress={onPress}
@@ -314,19 +441,7 @@ const SectionButton = ({
         focusRing,
       ]}
     >
-      <View style={styles.itemLabel}>
-        <Text
-          variant="caption"
-          tone="subtle"
-          numberOfLines={1}
-          style={slot("sectionTitle", [
-            styles.sectionTitle,
-            styles.sectionButtonTitle,
-          ])}
-        >
-          {title}
-        </Text>
-      </View>
+      <SectionTitle title={title} badge={badge} slot={slot} />
       <Chevron
         open={isOpen}
         size={16}
@@ -577,6 +692,14 @@ const useStyles = createThemedStyles(
         right: 6,
         top: 6,
         width: 6,
+      },
+      noMatches: { fontWeight: "400", paddingHorizontal: spacing.md },
+      footerItems: {
+        borderTopColor: colors.border,
+        borderTopWidth: borders.width,
+        gap: spacing.xxs,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
       },
       footer: {
         borderTopColor: colors.border,

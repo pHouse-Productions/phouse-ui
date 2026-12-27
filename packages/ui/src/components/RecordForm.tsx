@@ -190,7 +190,7 @@ export const RecordForm = <Schema extends RecordFormSchema>({
         {onCancel && (
           <Button
             variant="outline"
-            onPress={onCancel}
+            onPress={() => onCancel()}
             disabled={form.isSubmitting}
           >
             {cancelLabel}

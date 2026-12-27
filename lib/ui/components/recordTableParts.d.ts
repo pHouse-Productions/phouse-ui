@@ -1,10 +1,16 @@
 import type { RowSelection } from "../hooks/useRowSelection.js";
 import { type SlotResolver } from "../theme/slots.js";
 import { type MenuAction } from "./actionModel.js";
+import { type RecordNoun } from "./recordNoun.js";
 /** Something to do with every ticked row. */
 export type RecordBulkAction = Omit<MenuAction, "onPress" | "description" | "shortcut"> & {
     /** Gets the ids of the ticked rows. */
     onPress: (ids: string[]) => void;
+    /**
+     * `accent` fills the button in the accent color, for the one people mostly came for.
+     * `danger` is red and goes last, like `destructive`.
+     */
+    tone?: "default" | "accent" | "danger";
     loading?: boolean;
 };
 /** A checkbox without words, for a table row. It looks like `Checkbox`. */
@@ -25,8 +31,9 @@ export declare const BulkBar: ({ visible, ...props }: Parameters<typeof BulkActi
     visible: boolean;
 }) => import("react").JSX.Element;
 /** How many rows are ticked, and what to do with them. */
-declare const BulkActions: ({ selection, actions, slot, }: {
+declare const BulkActions: ({ selection, actions, noun, slot, }: {
     selection: RowSelection;
+    noun?: RecordNoun;
     actions: readonly RecordBulkAction[];
     slot: SlotResolver<"RecordTable">;
 }) => import("react").JSX.Element;

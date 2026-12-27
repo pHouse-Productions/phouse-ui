@@ -7,6 +7,7 @@ import {
   AppShell,
   AppShellMenuButton,
   AuthScreen,
+  Button,
   Dialog,
   FilterBar,
   KeyboardSafeView,
@@ -202,6 +203,22 @@ describe("without the names Hermes lacks", () => {
     press(getTestId("record-sort"));
     await wait();
     expect(queryTestId("filter-row-sort")).not.toBeNull();
+  });
+});
+
+describe("a button inside a row on a phone", () => {
+  // A disabled Pressable is no responder there, so the row behind it would open.
+  it("takes the touch while it is off, and does nothing with it", () => {
+    const onPress = vi.fn();
+    mount(
+      <Button disabled stopPropagation onPress={onPress} testID="row-button">
+        Archive
+      </Button>,
+    );
+    const button = getTestId("row-button");
+    expect(button.hasAttribute("disabled")).toBe(false);
+    press(button);
+    expect(onPress).not.toHaveBeenCalled();
   });
 });
 

@@ -5,7 +5,6 @@ import {
   createThemedStyles,
   findSideMenuItem,
   Heading,
-  Input,
   PortalProvider,
   ScreenHeader,
   SideMenuBrand,
@@ -14,6 +13,7 @@ import {
   useResponsive,
   useSideMenu,
   type AppShellProps,
+  type SideMenuItem,
   type SideMenuSection,
 } from "@phouse/ui";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
@@ -21,7 +21,8 @@ import ClipboardList from "lucide-react-native/icons/clipboard-list";
 import HardHat from "lucide-react-native/icons/hard-hat";
 import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
 import ReceiptText from "lucide-react-native/icons/receipt-text";
-import Search from "lucide-react-native/icons/search";
+import LifeBuoy from "lucide-react-native/icons/life-buoy";
+import Settings from "lucide-react-native/icons/settings";
 import Truck from "lucide-react-native/icons/truck";
 import Users from "lucide-react-native/icons/users";
 import { useState, type ReactNode } from "react";
@@ -50,6 +51,11 @@ const sections: readonly SideMenuSection[] = [
       { id: "safety", label: "Safety audits", icon: HardHat, disabled: true },
     ],
   },
+];
+
+const footerItems: readonly SideMenuItem[] = [
+  { id: "settings", label: "Settings", icon: Settings },
+  { id: "help", label: "Help", icon: LifeBuoy },
 ];
 
 const NavigationAndSideMenu = () => {
@@ -108,7 +114,7 @@ const NavigationAndSideMenu = () => {
       <Section
         stacked
         title="One bar for the screen"
-        description="The shell leaves out its top bar, and the menu button sits in the screen's own header. The menu has a search and sections that close."
+        description="The shell leaves out its top bar, and the menu button sits in the screen's own header. The menu searches itself. A closed group still shows its count, and Settings and Help stay at the bottom."
       >
         <Preview label="Screen header preview" testID="header-shell-preview">
           <SearchableApp />
@@ -194,55 +200,31 @@ const SampleApp = (
   );
 };
 
-const closableSections = sections.map((section) => ({
+const countedSections = sections.map((section) => ({
   ...section,
   collapsible: true,
+  defaultOpen: section.title !== "Office",
+  count: section.title === "Office" ? 4 : undefined,
+  badge: section.title === "Site work" ? "2 late" : undefined,
 }));
 
 /** The shell of an app whose screens bring their own header. */
 const SearchableApp = () => {
   const styles = useStyles();
+  const { isWide } = useResponsive();
   const [activeId, setActiveId] = useState("requests");
-  const [query, setQuery] = useState("");
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    Office: false,
-  });
-  const wanted = query.trim().toLowerCase();
-  const found = closableSections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter(({ label }) =>
-        label.toLowerCase().includes(wanted),
-      ),
-    }))
-    .filter(({ items }) => items.length > 0);
   return (
     <AppShell
-      mode="drawer"
+      mode={isWide ? "sidebar" : "drawer"}
       hideTopBar
       aria-label="Searchable navigation"
       brand={
         <SideMenuBrand mark={<Monogram>H</Monogram>} name="Harbor Point" />
       }
-      topSlot={
-        <Input
-          aria-label="Find a page"
-          placeholder="Find a page"
-          size="toolbar"
-          leftIcon={Search}
-          clearable
-          value={query}
-          onChangeText={setQuery}
-        />
-      }
-      sections={found}
-      // A search shows what it finds, also in a closed section.
-      openSections={
-        wanted === ""
-          ? openSections
-          : Object.fromEntries(found.map(({ title = "" }) => [title, true]))
-      }
-      onOpenSectionsChange={wanted === "" ? setOpenSections : undefined}
+      sections={countedSections}
+      searchable
+      searchPlaceholder="Find a page"
+      footerItems={footerItems}
       activeId={activeId}
       onSelectItem={({ id }) => setActiveId(id)}
       chromeDataSet={{ print: "hide" }}
@@ -255,9 +237,15 @@ const SearchableApp = () => {
             { label: "Harbor Point", onPress: () => setActiveId("today") },
             { label: "Tower B", onPress: () => setActiveId("today") },
           ]}
-          title={findSideMenuItem(sections, activeId)?.label ?? ""}
+          title={
+            [...sections.flatMap(({ items }) => items), ...footerItems].find(
+              ({ id }) => id === activeId,
+            )?.label ?? ""
+          }
         />
-        <Text tone="muted">Open the menu with the button in this header.</Text>
+        <Text tone="muted">
+          On a phone, the button in this header opens the menu.
+        </Text>
       </View>
     </AppShell>
   );

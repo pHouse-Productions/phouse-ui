@@ -21,6 +21,7 @@ import { useRowSelection } from "../hooks/useRowSelection";
 import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
+import { breakpoints } from "../tokens/scales";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { Collapsible } from "./Collapsible";
@@ -30,6 +31,7 @@ import { Input } from "./Input";
 import { usePublishControls, type ListControls } from "./listControls";
 import { RecordCard, SummaryCard } from "./recordCard";
 import { alignmentOf, type RecordColumn } from "./recordColumn";
+import { resolveNoun, type RecordNoun } from "./recordNoun";
 import type { RecordFilter } from "./recordQuery";
 import {
   getSelectWidth,
@@ -42,7 +44,7 @@ import {
 } from "./recordRow";
 import { SortButton } from "./recordSort";
 import { BulkBar, SelectBox, type RecordBulkAction } from "./recordTableParts";
-import { ResponsiveGrid } from "./ResponsiveGrid";
+import { ResponsiveGrid, useOwnWidth } from "./ResponsiveGrid";
 import { useScrollFade } from "./ScrollRow";
 import { getTableLayout } from "./tableLayout";
 import { RefreshButton, TableTools } from "./tableTools";
@@ -59,6 +61,7 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> &
     | "sort"
     | "initialSort"
     | "onSortChange"
+    | "allowSortReset"
     | "filterValues"
     | "onFiltersChange"
     | "isFiltered"
@@ -106,6 +109,21 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> &
      * the count and "Load more", so add what you still need from them.
      */
     footer?: ReactNode;
+    /**
+     * Leaves out the last bar and the count, and any `footer`. "Load more" goes with
+     * them, so use it for a short list that is all here.
+     */
+    hideFooter?: boolean;
+    /**
+     * What decides between rows and cards. `viewport` (default) is the window's width.
+     * `container` is the table's own, for a table in a side pane. Both change at 768px.
+     */
+    responsiveBy?: "viewport" | "container";
+    /**
+     * What the rows are, such as `"job"` or `{ singular: "entry", plural: "entries" }`.
+     * The count and the messages use it. Defaults to "record".
+     */
+    recordNoun?: RecordNoun;
     /** Marks the row whose record is open beside the list or over it. */
     activeRowId?: string | null;
     /** Buttons for one row, such as an `ActionMenu`. They never open the row. */
@@ -169,7 +187,10 @@ export const RecordTable = <Row,>({
   loadMoreError,
   onRetryLoadMore,
   footerLabel,
-  footer,
+  footer: ownFooter,
+  hideFooter = false,
+  responsiveBy = "viewport",
+  recordNoun,
   activeRowId = null,
   rowActions,
   rowActionsWidth = 44,
@@ -196,7 +217,13 @@ export const RecordTable = <Row,>({
   const styles = useStyles();
   const slot = useSlots("RecordTable", slotStyles);
   const { spacing } = useTheme();
-  const { isWide, touch } = useResponsive();
+  const { isWide: isWindowWide, touch } = useResponsive();
+  const own = useOwnWidth();
+  const byContainer = responsiveBy === "container";
+  const isWide = byContainer ? own.width >= breakpoints.wide : isWindowWide;
+  const onLayout = byContainer ? own.onLayout : undefined;
+  const noun = resolveNoun(recordNoun);
+  const footer = hideFooter ? null : ownFooter;
   const canPull = useContext(PullToRefreshContext);
   const isServer = mode === "server";
   const view = display?.view ?? (isWide ? "table" : "cards");
@@ -234,12 +261,14 @@ export const RecordTable = <Row,>({
             })),
             value: sort,
             onChange: table.setSort,
+            canReset: query.allowSortReset === true,
           },
     display: display ? { ...display, shownView: view } : null,
     refresh:
       onRefresh && !canPull
         ? { onRefresh, refreshing: refreshing && !loadingMore }
         : null,
+    noun: recordNoun ?? null,
   };
   usePublishControls(filterState?.controls, controls);
 
@@ -259,7 +288,7 @@ export const RecordTable = <Row,>({
 
   if (!isServer && rows.length === 0 && !loading && message === null)
     return (
-      <View style={slot("root", styles.root, style)}>
+      <View style={slot("root", styles.root, style)} onLayout={onLayout}>
         <View style={slot("surface", styles.surface)}>
           {emptyState ?? <EmptyState title="Nothing here yet" />}
           {hasFooter && drawFooter(true)}
@@ -297,19 +326,20 @@ export const RecordTable = <Row,>({
   );
 
   const emptyContent = () => {
-    if (loading || refreshing) return <Loading slot={slot} />;
+    if (loading || refreshing)
+      return <Loading slot={slot} noun={noun.plural} />;
     if (message !== null)
       return (
         <EmptyState
           icon={CircleAlert}
-          title="The records did not load"
+          title={`The ${noun.plural} did not load`}
           description={message}
           action={
             onRetry && (
               <Button
                 variant="outline"
                 size="sm"
-                onPress={onRetry}
+                onPress={() => onRetry()}
                 testID="record-retry"
               >
                 Try again
@@ -323,7 +353,7 @@ export const RecordTable = <Row,>({
     return (
       <EmptyState
         icon={SearchX}
-        title="No matching records"
+        title={`No matching ${noun.plural}`}
         description="Try a different search, or clear the filters."
         action={
           <Button variant="outline" size="sm" onPress={table.resetFilters}>
@@ -351,11 +381,17 @@ export const RecordTable = <Row,>({
     >
       {footerLabel ??
         (isServer
-          ? describeLoaded(visibleRows.length, query.totalCount, table.hasMore)
+          ? describeLoaded(
+              visibleRows.length,
+              query.totalCount,
+              table.hasMore,
+              noun,
+            )
           : describeMatches(
               visibleRows.length,
               filteredCount,
               table.totalCount,
+              noun,
             ))}
     </Text>
   );
@@ -369,14 +405,18 @@ export const RecordTable = <Row,>({
       Updating
     </Text>
   );
-  const countsOnTop = !isPaged && !hasFooter;
+  const countsOnTop = !isPaged && !hasFooter && !hideFooter;
+  // The usual last bar has "Clear". Without that bar it moves to the toolbar.
+  const clearsOnTop = (hasFooter || hideFooter) && view === "table";
   // A `FilterBar` has its own way to clear, so a second one would only confuse.
   const clear = !filterState && table.isFiltered && filteredCount > 0 && (
     <Button variant="ghost" size="sm" onPress={table.resetFilters}>
       Clear
     </Button>
   );
-  const cardsRefresh = !isWide && filterState && controls.refresh;
+  // In a wide window the `FilterBar` has the refresh button.
+  const cardsRefresh =
+    !isWide && !isWindowWide && filterState && controls.refresh;
   // Without anything to say, the line would only leave a gap above the cards.
   const hasCardsHeader =
     countsOnTop ||
@@ -398,7 +438,7 @@ export const RecordTable = <Row,>({
       <Button
         variant="outline"
         size="sm"
-        onPress={onRetryLoadMore ?? table.loadMore}
+        onPress={() => (onRetryLoadMore ?? table.loadMore)()}
         loading={loadingMore}
         disabled={refreshing}
         style={slot("loadMore")}
@@ -465,7 +505,7 @@ export const RecordTable = <Row,>({
   ));
 
   return (
-    <View style={slot("root", styles.root, style)}>
+    <View style={slot("root", styles.root, style)} onLayout={onLayout}>
       {(search || filters.length > 0 || tools) && (
         <View
           style={slot(
@@ -477,7 +517,7 @@ export const RecordTable = <Row,>({
             <>
               {search}
               {pills}
-              {hasFooter && view === "table" && clear}
+              {clearsOnTop && clear}
               {tools && <View style={styles.tools}>{tools}</View>}
             </>
           ) : (
@@ -489,7 +529,7 @@ export const RecordTable = <Row,>({
                 </View>
               )}
               {pills}
-              {hasFooter && view === "table" && clear}
+              {clearsOnTop && clear}
             </>
           )}
         </View>
@@ -509,7 +549,7 @@ export const RecordTable = <Row,>({
                 <Button
                   variant="outline"
                   size="sm"
-                  onPress={onRetry}
+                  onPress={() => onRetry()}
                   loading={refreshing || loadingMore}
                   testID="record-retry"
                 >
@@ -519,7 +559,7 @@ export const RecordTable = <Row,>({
             }
             style={slot("errorBanner")}
           >
-            {`${message} You still see the records from before.`}
+            {`${message} You still see the ${noun.plural} from before.`}
           </Banner>
         )}
       </Collapsible>
@@ -577,6 +617,11 @@ export const RecordTable = <Row,>({
                     {...propsOf(row, index)}
                     rowActionsWidth={rowActionsWidth}
                     layoutOf={layoutOf}
+                    endsFrame={
+                      hideFooter &&
+                      !summaryRow &&
+                      index === visibleRows.length - 1
+                    }
                   />
                 ))}
                 {summaryRow && visibleRows.length > 0 && (
@@ -587,6 +632,7 @@ export const RecordTable = <Row,>({
                     hasSelect={selectable}
                     rowActionsWidth={rowActions ? rowActionsWidth : null}
                     layoutOf={layoutOf}
+                    endsFrame={hideFooter}
                   />
                 )}
               </>
@@ -595,7 +641,7 @@ export const RecordTable = <Row,>({
           {visibleRows.length === 0 && emptyContent()}
           {hasFooter ? (
             drawFooter(true)
-          ) : (
+          ) : hideFooter ? null : (
             <TableFooter slot={slot}>
               {count}
               {updating}
@@ -665,7 +711,7 @@ export const RecordTable = <Row,>({
               {drawFooter(false)}
             </View>
           )}
-          {!hasFooter && !countsOnTop && (
+          {!hasFooter && !hideFooter && !countsOnTop && (
             <View style={slot("footer", styles.cardsFooter)}>
               {count}
               <View style={styles.footerEnd}>{loadMore}</View>
@@ -679,6 +725,7 @@ export const RecordTable = <Row,>({
           visible={selection.selectedIds.length > 0}
           selection={selection}
           actions={bulkActions}
+          noun={noun}
           slot={slot}
         />
       )}
@@ -785,16 +832,22 @@ const describeProblem = (error: string | Error): string => {
 };
 
 const format = (count: number) => count.toLocaleString("en-US");
-const countRecords = (count: number) =>
-  `${format(count)} ${count === 1 ? "record" : "records"}`;
+type Noun = ReturnType<typeof resolveNoun>;
+const countRecords = (count: number, { singular, plural }: Noun) =>
+  `${format(count)} ${count === 1 ? singular : plural}`;
 
 /** For rows in memory: how many match, and how many of those show. */
-const describeMatches = (shown: number, matching: number, total: number) => {
+const describeMatches = (
+  shown: number,
+  matching: number,
+  total: number,
+  noun: Noun,
+) => {
   if (shown < matching)
-    return `Showing ${format(shown)} of ${format(matching)} ${matching < total ? "matching " : ""}records`;
+    return `Showing ${format(shown)} of ${format(matching)} ${matching < total ? "matching " : ""}${noun.plural}`;
   return matching === total
-    ? countRecords(total)
-    : `${format(matching)} of ${format(total)} records`;
+    ? countRecords(total, noun)
+    : `${format(matching)} of ${format(total)} ${noun.plural}`;
 };
 
 /** For rows from a server, which may not say how many there are. */
@@ -802,13 +855,21 @@ const describeLoaded = (
   loaded: number,
   total: number | undefined,
   hasMore: boolean,
+  noun: Noun,
 ) => {
   if (total !== undefined && loaded < total)
-    return `Showing ${format(loaded)} of ${format(total)} records`;
-  return hasMore ? `${countRecords(loaded)} loaded` : countRecords(loaded);
+    return `Showing ${format(loaded)} of ${format(total)} ${noun.plural}`;
+  const count = countRecords(loaded, noun);
+  return hasMore ? `${count} loaded` : count;
 };
 
-const Loading = ({ slot }: { slot: SlotResolver<"RecordTable"> }) => {
+const Loading = ({
+  slot,
+  noun,
+}: {
+  slot: SlotResolver<"RecordTable">;
+  noun: string;
+}) => {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
@@ -819,7 +880,7 @@ const Loading = ({ slot }: { slot: SlotResolver<"RecordTable"> }) => {
     >
       <ActivityIndicator size={18} color={colors.textSubtle} />
       <Text variant="label" tone="muted">
-        Loading records
+        {`Loading ${noun}`}
       </Text>
     </View>
   );

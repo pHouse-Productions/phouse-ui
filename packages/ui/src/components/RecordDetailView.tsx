@@ -164,7 +164,7 @@ export const RecordDetailView = <Tab extends string = string>({
                 icon={ArrowLeft}
                 size="sm"
                 aria-label="Back"
-                onPress={onBack}
+                onPress={() => onBack()}
               />
             )}
             <View style={styles.headerText}>
@@ -207,7 +207,7 @@ export const RecordDetailView = <Tab extends string = string>({
                 icon={X}
                 size="sm"
                 aria-label="Close"
-                onPress={onClose}
+                onPress={() => onClose()}
                 testID="detail-close"
               />
             )}

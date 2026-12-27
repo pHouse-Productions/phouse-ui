@@ -9,6 +9,7 @@ import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
 import Palette from "lucide-react-native/icons/palette";
 import PanelLeft from "lucide-react-native/icons/panel-left";
 import PanelRight from "lucide-react-native/icons/panel-right";
+import ListFilter from "lucide-react-native/icons/list-filter";
 import Scale from "lucide-react-native/icons/scale";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import Table2 from "lucide-react-native/icons/table-2";
@@ -28,6 +29,7 @@ export const navigation: readonly SideMenuSection[] = [
     items: [
       route("/", "Real Screen Preview", LayoutDashboard),
       route("/data", "Data & Tables", Table2),
+      route("/materials", "Compact Tables", ListFilter),
     ],
   },
   {

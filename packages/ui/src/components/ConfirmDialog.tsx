@@ -1,4 +1,10 @@
-import { useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { View } from "react-native";
 import { useHitlConfirm } from "../hooks/useHitlConfirm";
 import { useSlots, type SlotProps } from "../theme/slots";
@@ -12,7 +18,11 @@ import { DialogPanel } from "./DialogPanel";
 type ConfirmDialogBaseProps = SlotProps<"ConfirmDialog"> & {
   visible: boolean;
   onClose: () => void;
-  /** The dialog stays open and busy until a returned promise settles. */
+  /**
+   * The dialog stays open and busy until a returned promise settles, and closes when it
+   * went through. With `loading` or `error`, a handler that returns nothing leaves the
+   * dialog open, and you close it.
+   */
   onConfirm: () => void | Promise<void>;
   title: string;
   description?: string;
@@ -20,6 +30,18 @@ type ConfirmDialogBaseProps = SlotProps<"ConfirmDialog"> & {
   children?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Your own request is running, such as a mutation's `isPending`. */
+  loading?: boolean;
+  /**
+   * Why it did not go through, in words for people. With `null` nothing went wrong. It
+   * replaces the dialog's own message, so clear it when they try again.
+   */
+  error?: string | null;
+  /**
+   * Turns what `onConfirm` threw into words for people. Without it, or without an
+   * answer, the message asks to check the connection.
+   */
+  formatError?: (error: unknown) => string;
   /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
   dismissKeyboardOnOpen?: boolean;
 };
@@ -46,6 +68,9 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
     acknowledgement,
     confirmLabel = "Confirm",
     cancelLabel = "Cancel",
+    loading,
+    error,
+    formatError,
     dismissKeyboardOnOpen,
     styles: slotStyles,
     style,
@@ -54,8 +79,14 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
   const styles = useStyles();
   const slot = useSlots("ConfirmDialog", slotStyles);
   const needsAcknowledgement = variant === "destructive-hitl";
+  const isControlled = loading !== undefined || error !== undefined;
+  const returnedPromise = useRef(false);
   const hitl = useHitlConfirm({
-    onConfirm,
+    onConfirm: () => {
+      const result = onConfirm();
+      returnedPromise.current = result instanceof Promise;
+      return result;
+    },
     requiresAcknowledgement: needsAcknowledgement,
   });
   const [wasVisible, setWasVisible] = useState(visible);
@@ -65,11 +96,32 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
     if (visible) hitl.reset();
   }
 
+  // An `error` that arrives with the promise needs a render to get here.
+  const [isSettled, setSettled] = useState(false);
+  const closeAfterSuccess = useEffectEvent(() => {
+    setSettled(false);
+    if (!error) onClose();
+  });
+  useEffect(() => {
+    if (isSettled) closeAfterSuccess();
+  }, [isSettled]);
+
   const confirm = async () => {
-    if (await hitl.confirm()) onClose();
+    if (!(await hitl.confirm())) return;
+    if (!isControlled) return onClose();
+    if (returnedPromise.current) return setSettled(true);
+    // The request only started, so the tick they gave still counts.
+    if (needsAcknowledgement) hitl.setAcknowledged(true);
   };
 
-  const hasBody = Boolean(children) || needsAcknowledgement || hitl.hasFailed;
+  const isBusy = hitl.isPending || loading === true;
+  const problem =
+    error !== undefined
+      ? error || null
+      : hitl.hasFailed
+        ? formatError?.(hitl.error) || "Check your connection and try again."
+        : null;
+  const hasBody = Boolean(children) || needsAcknowledgement || problem !== null;
   return (
     <DialogPanel
       visible={visible}
@@ -77,7 +129,7 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
       title={title}
       description={description}
       size="sm"
-      busy={hitl.isPending}
+      busy={isBusy}
       dismissKeyboardOnOpen={dismissKeyboardOnOpen}
       role="alertdialog"
       styles={{
@@ -93,8 +145,8 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
         <>
           <Button
             variant="outline"
-            onPress={onClose}
-            disabled={hitl.isPending}
+            onPress={() => onClose()}
+            disabled={isBusy}
             style={slot("cancelButton")}
           >
             {cancelLabel}
@@ -102,8 +154,8 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
           <Button
             variant={variant === "default" ? "primary" : "danger"}
             onPress={() => void confirm()}
-            disabled={!hitl.canConfirm && !hitl.isPending}
-            loading={hitl.isPending}
+            disabled={!hitl.canConfirm && !isBusy}
+            loading={isBusy}
             style={slot("confirmButton")}
             testID="confirm-action"
           >
@@ -121,14 +173,18 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
               label={acknowledgement ?? ""}
               checked={hitl.acknowledged}
               onCheckedChange={hitl.setAcknowledged}
-              disabled={hitl.isPending}
+              disabled={isBusy}
               style={slot("acknowledgement")}
             />
           )}
-          <Collapsible open={hitl.hasFailed} gap={spacing.lg} unmountOnCollapse>
-            {hitl.hasFailed && (
+          <Collapsible
+            open={problem !== null}
+            gap={spacing.lg}
+            unmountOnCollapse
+          >
+            {problem !== null && (
               <Banner tone="danger" title="That did not go through">
-                Check your connection and try again.
+                {problem}
               </Banner>
             )}
           </Collapsible>

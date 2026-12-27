@@ -20,7 +20,7 @@ import { View } from "react-native";
 import { DetailList } from "../components/DetailList";
 import { Cluster, Page, Section } from "../components/Page";
 
-type Overlay = "dialog" | "confirm" | "hitl" | "drawer" | "sheet";
+type Overlay = "dialog" | "confirm" | "refused" | "hitl" | "drawer" | "sheet";
 
 const toasts: Record<
   FeedbackTone,
@@ -84,6 +84,14 @@ const OverlaysAndFeedback = () => {
             testID="open-confirm"
           >
             Send for approval
+          </Button>
+          <Button
+            variant="outline"
+            tone="danger"
+            onPress={() => setOpen("refused")}
+            testID="open-refused"
+          >
+            Delete site
           </Button>
         </Cluster>
       </Section>
@@ -229,6 +237,20 @@ const OverlaysAndFeedback = () => {
         title="Send this quote for approval?"
         description="You can still edit it until the approver opens it."
         confirmLabel="Send"
+      />
+
+      <ConfirmDialog
+        visible={open === "refused"}
+        onClose={close}
+        onConfirm={async () => {
+          await wait(700);
+          throw new Error("Mill Row Clinic still has 3 open work orders.");
+        }}
+        formatError={(error) => (error instanceof Error ? error.message : "")}
+        variant="destructive"
+        title="Delete Mill Row Clinic?"
+        description="The server refuses this one, and the dialog says why."
+        confirmLabel="Delete site"
       />
 
       <DoubleConfirmDialog

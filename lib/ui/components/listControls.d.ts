@@ -1,4 +1,5 @@
 import type { TableDisplay, TableView } from "../hooks/useTableDisplay.js";
+import type { RecordNoun } from "./recordNoun.js";
 import type { SortState } from "./recordQuery.js";
 /** What a table lets people change besides its search and filters. */
 export type ListControls = {
@@ -8,7 +9,9 @@ export type ListControls = {
             label: string;
         }[];
         value: SortState | null;
-        onChange: (sort: SortState) => void;
+        onChange: (sort: SortState | null) => void;
+        /** People can go back to the list's own order. */
+        canReset: boolean;
     } | null;
     display: (TableDisplay & {
         shownView: TableView;
@@ -17,6 +20,8 @@ export type ListControls = {
         onRefresh: () => void;
         refreshing: boolean;
     } | null;
+    /** What the table calls its rows. Null while there is no table. */
+    noun: RecordNoun | null;
 };
 /**
  * Joins a `FilterBar` and the `RecordTable` below it. The table owns its sort,

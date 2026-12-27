@@ -81,7 +81,7 @@ export const QueryState = <Data,>({
               forbidden ? undefined : (
                 <Button
                   variant="outline"
-                  onPress={retry}
+                  onPress={() => retry()}
                   loading={isFetching}
                   testID="query-retry"
                 >
@@ -115,7 +115,7 @@ export const QueryState = <Data,>({
                   <Button
                     size="sm"
                     variant="outline"
-                    onPress={retry}
+                    onPress={() => retry()}
                     loading={isFetching}
                     testID="query-retry"
                   >

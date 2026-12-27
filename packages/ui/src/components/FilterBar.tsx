@@ -20,16 +20,22 @@ import {
   useFacetSelection,
   useFilterBarContext,
 } from "./filterBarContext";
-import { FilterChip } from "./filterChipParts";
+import { FilterChip, ToggleChip } from "./filterChipParts";
 import type {
   AsyncOptionFacet,
   DateRangeFacet,
   FilterFacet,
   OptionFacet,
+  ToggleFacet,
 } from "./filterModel";
 import { FilterPills } from "./FilterPills";
 import { FilterSearch } from "./FilterSearch";
-import { fitToolbar, getFacetIcon } from "./filterToolbar";
+import {
+  fitToolbar,
+  getFacetIcon,
+  isPinned,
+  type ChipLayout,
+} from "./filterToolbar";
 import { FilterTray } from "./FilterTray";
 import { useListControls } from "./listControls";
 import { Presence } from "./Presence";
@@ -60,6 +66,17 @@ export type FilterBarProps<Row> = SlotProps<"FilterBar"> & {
    * are behind one button.
    */
   activeFilters?: "chips" | "clear";
+  /**
+   * What chips do when they do not fit on one line. `auto` (default) keeps their words
+   * and wraps, and shows only icons in a bar narrower than 640px. `wrap` always keeps the
+   * words. `compact` always shows icons, with the words in a tooltip.
+   */
+  chipLayout?: ChipLayout;
+  /**
+   * Words on the phone's filter button, such as "Filters". Without it the button shows
+   * only an icon.
+   */
+  trayLabel?: string;
   /** Matching records, shown on the phone tray's button. */
   resultCount?: number;
 } & (
@@ -83,6 +100,8 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
     searchDebounceMs = 0,
     presentation = "popover",
     activeFilters = "clear",
+    chipLayout,
+    trayLabel,
     resultCount,
     styles: slotStyles,
     style,
@@ -99,6 +118,11 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
   const isPills = presentation === "pills";
   const hasTray = isCompact && !isPills;
   const hasChips = filters.chips.length > 0;
+  const pinnedFacets = hasTray ? filters.facets.filter(isPinned) : [];
+  // A pinned chip shows its own value, so the line below does not repeat it.
+  const listedChips = filters.chips.filter(
+    ({ facetKey }) => !pinnedFacets.some(({ key }) => key === facetKey),
+  );
   const chipFacets = hasTray
     ? []
     : filters.facets.filter((facet) => !isPills || !isPlain(facet));
@@ -109,10 +133,11 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
     labels: chipFacets.map(({ label }) => label),
     hasDisplay: controls.display !== null,
     hasRefresh: controls.refresh !== null,
+    chipLayout,
   });
   const showsChipLine = activeFilters === "chips" || hasTray;
   const hasTrayContent =
-    filters.facets.length > 0 ||
+    filters.facets.length > pinnedFacets.length ||
     controls.sort !== null ||
     controls.display !== null;
   const clearAll = (
@@ -140,6 +165,7 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
           optionLabel: slot("optionLabel"),
         },
         resultCount,
+        trayLabel,
       }}
     >
       <View
@@ -172,17 +198,9 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
             </View>
           )}
           {hasTray && hasTrayContent && <FilterTray />}
-          {chipFacets.map((facet) =>
-            facet.type === "dateRange" ? (
-              <DateRangeChip
-                key={facet.key}
-                facet={facet}
-                compact={compactChips}
-              />
-            ) : (
-              <FacetChip key={facet.key} facet={facet} compact={compactChips} />
-            ),
-          )}
+          {chipFacets.map((facet) => (
+            <AnyChip key={facet.key} facet={facet} compact={compactChips} />
+          ))}
           {!showsChipLine && (
             <Presence visible={hasChips} animateOnMount={false}>
               {clearAll}
@@ -198,6 +216,22 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
             </View>
           )}
         </View>
+        {pinnedFacets.length > 0 && (
+          <View
+            role="group"
+            aria-label="Pinned filters"
+            style={styles.pinned}
+            testID="filter-pinned"
+          >
+            {pinnedFacets.map((facet) => (
+              <AnyChip
+                key={facet.key}
+                facet={facet}
+                compact={chipLayout === "compact"}
+              />
+            ))}
+          </View>
+        )}
         {pillFacets.map((facet) => (
           <FacetPills key={facet.key} facet={facet} />
         ))}
@@ -209,7 +243,7 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
                 aria-label="Active filters"
                 style={slot("chips", [styles.chips, chipRowInset])}
               >
-                {filters.chips.map((chip) => (
+                {listedChips.map((chip) => (
                   <RemovableChip
                     key={chip.id}
                     label={chip.label}
@@ -231,7 +265,46 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
 };
 
 const isPlain = <Row,>(facet: FilterFacet<Row>): facet is OptionFacet<Row> =>
-  facet.type !== "dateRange" && facet.type !== "async";
+  facet.kind !== "toggle" &&
+  facet.type !== "dateRange" &&
+  facet.type !== "async";
+
+const AnyChip = <Row,>({
+  facet,
+  compact,
+}: {
+  facet: FilterFacet<Row>;
+  compact: boolean;
+}) =>
+  facet.kind === "toggle" ? (
+    <ToggleFacetChip facet={facet} compact={compact} />
+  ) : facet.type === "dateRange" ? (
+    <DateRangeChip facet={facet} compact={compact} />
+  ) : (
+    <FacetChip facet={facet} compact={compact} />
+  );
+
+const ToggleFacetChip = <Row,>({
+  facet: { key, label, icon },
+  compact,
+}: {
+  facet: ToggleFacet<Row>;
+  compact: boolean;
+}) => {
+  const { filters, chipStyles } = useFilterBarContext();
+  const isOn = filters.isToggled(key);
+  return (
+    <ToggleChip
+      label={label}
+      icon={icon}
+      compact={compact}
+      isOn={isOn}
+      onToggle={() => filters.setToggle(key, !isOn)}
+      slot={useSlots("SearchableFilter", chipStyles)}
+      testID={`filter-${key}`}
+    />
+  );
+};
 
 const FacetChip = <Row,>({
   facet,
@@ -241,7 +314,15 @@ const FacetChip = <Row,>({
   compact: boolean;
 }) => {
   const { chipStyles } = useFilterBarContext();
-  const { key, value: _readRow, type: _type, multiple: _many, ...rest } = facet;
+  const {
+    key,
+    value: _readRow,
+    kind: _kind,
+    type: _type,
+    multiple: _many,
+    pinned: _pinned,
+    ...rest
+  } = facet;
   return (
     <SearchableFilter
       {...rest}
@@ -346,6 +427,7 @@ const useStyles = createThemedStyles(({ spacing }) => ({
   root: { alignSelf: "stretch", gap: spacing.sm },
   toolbar: { alignItems: "center", flexDirection: "row", gap: spacing.sm },
   toolbarWrap: { flexWrap: "wrap" },
+  pinned: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   searchNarrow: { flex: 1, minWidth: 0 },
   searchWide: { flexBasis: 200, flexGrow: 1, maxWidth: 360, minWidth: 200 },
   tools: { marginLeft: "auto" },

@@ -63,7 +63,7 @@ export type DataScreenProps<Row> = {
     /** More props for the table, such as `selectable` and `bulkActions`. */
     tableProps?: Partial<Omit<RecordTableProps<Row>, keyof ServerTableProps<Row> | "columns" | "activeRowId" | "filterState" | "display">>;
     /** More props for the filters, such as `styles`. */
-    filterBarProps?: Pick<FilterBarProps<Row>, "searchable" | "searchDebounceMs" | "presentation" | "activeFilters" | "styles" | "style">;
+    filterBarProps?: Pick<FilterBarProps<Row>, "searchable" | "searchDebounceMs" | "presentation" | "activeFilters" | "chipLayout" | "trayLabel" | "styles" | "style">;
     styles?: SlotStyles<DataScreenSlots>;
     style?: StyleProp<ViewStyle>;
 };

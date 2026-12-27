@@ -16,6 +16,7 @@ import List from "lucide-react-native/icons/list";
 import Map from "lucide-react-native/icons/map";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
+import Pin from "lucide-react-native/icons/pin";
 import Settings from "lucide-react-native/icons/settings";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
@@ -45,6 +46,7 @@ const ButtonsAndBadges = () => {
   const [range, setRange] = useState<"week" | "month" | "quarter">("month");
   const [tab, setTab] = useState<"overview" | "costs" | "files">("overview");
   const [exporting, setExporting] = useState(false);
+  const [pinned, setPinned] = useState(true);
   const runExport = () => {
     setExporting(true);
     setTimeout(() => setExporting(false), 1600);
@@ -89,7 +91,7 @@ const ButtonsAndBadges = () => {
 
       <Section
         title="Icons and width"
-        description="Icons support a label. Full width suits phone forms and narrow panels."
+        description="Icons support a label. A red outline suits a delete that is not the main action. Full width suits phone forms and narrow panels."
       >
         <View style={styles.stack}>
           <Cluster>
@@ -104,6 +106,24 @@ const ButtonsAndBadges = () => {
               onPress={runExport}
             >
               Export report
+            </Button>
+          </Cluster>
+          <Cluster>
+            <Button variant="outline" tone="danger" leftIcon={Trash2}>
+              Delete draft
+            </Button>
+            <Button variant="ghost" tone="danger">
+              Remove
+            </Button>
+            <Button
+              variant="outline"
+              leftIcon={Pin}
+              pressed={pinned}
+              title={pinned ? "Unpin this site" : "Pin this site"}
+              onPress={() => setPinned(!pinned)}
+              testID="pin-site"
+            >
+              Pinned
             </Button>
           </Cluster>
           <View style={styles.narrow}>
@@ -162,7 +182,7 @@ const ButtonsAndBadges = () => {
 
       <Section
         title="Badges"
-        description="Add the dot in lists and tables, where a reader scans for status."
+        description="Add the dot in lists and tables, where a reader scans for status. The last row has no fill, for a status on every line."
       >
         <View style={styles.stack}>
           <Cluster>
@@ -179,6 +199,18 @@ const ButtonsAndBadges = () => {
               </Badge>
             ))}
           </Cluster>
+          <View testID="dot-badges">
+            <Cluster>
+              {tones.map(({ tone, label }) => (
+                <Badge key={tone} tone={tone} variant="dot">
+                  {label}
+                </Badge>
+              ))}
+              <Badge variant="dot" tone="accent" icon={Pin}>
+                Pinned
+              </Badge>
+            </Cluster>
+          </View>
         </View>
       </Section>
 

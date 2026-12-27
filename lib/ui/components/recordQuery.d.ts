@@ -41,3 +41,5 @@ export declare const queryRows: <Row>(rows: readonly Row[], options: {
 }) => Row[];
 /** A new column starts ascending; the same column flips direction. */
 export declare const toggleSort: (current: SortState | null, key: string) => SortState;
+/** Ascending, then descending, then no sort at all. */
+export declare const cycleSort: (current: SortState | null, key: string) => SortState | null;

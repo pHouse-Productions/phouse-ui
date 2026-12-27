@@ -3,14 +3,21 @@ import type { ThemeColors } from "../tokens/theme";
 export type ButtonVariant =
   "primary" | "secondary" | "outline" | "ghost" | "danger";
 
+/** `danger` turns a quiet button red, such as an outlined "Delete". */
+export type ButtonTone = "default" | "danger";
+
 type ButtonState = { hovered: boolean; pressed: boolean; disabled: boolean };
 type ButtonColors = { background: string; border: string; content: string };
 
 export const getButtonColors = (
   colors: ThemeColors,
-  variant: ButtonVariant,
+  look: ButtonVariant,
   { hovered, pressed, disabled }: ButtonState,
+  tone: ButtonTone = "default",
 ): ButtonColors => {
+  const isDanger = tone === "danger";
+  // The filled one already has a red version.
+  const variant = isDanger && look === "primary" ? "danger" : look;
   if (disabled) {
     const filled = variant !== "ghost" && variant !== "outline";
     return {
@@ -46,9 +53,19 @@ export const getButtonColors = (
           colors.surfacePressed,
         ),
         border: colors.border,
-        content: colors.text,
+        content: isDanger ? colors.dangerText : colors.text,
       };
     case "outline":
+      if (isDanger)
+        return {
+          background: pick(
+            colors.surface,
+            colors.dangerSoft,
+            colors.dangerSoft,
+          ),
+          border: colors.danger,
+          content: colors.dangerText,
+        };
       return {
         background: pick(
           colors.surface,
@@ -59,6 +76,12 @@ export const getButtonColors = (
         content: colors.text,
       };
     case "ghost":
+      if (isDanger)
+        return {
+          background: pick("transparent", colors.dangerSoft, colors.dangerSoft),
+          border: "transparent",
+          content: colors.dangerText,
+        };
       return {
         background: pick(
           "transparent",

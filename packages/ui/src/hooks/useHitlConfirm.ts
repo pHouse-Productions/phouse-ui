@@ -18,7 +18,7 @@ export const useHitlConfirm = ({
 }: UseHitlConfirmOptions) => {
   const [acknowledged, setAcknowledged] = useState(false);
   const [isPending, setPending] = useState(false);
-  const [hasFailed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const running = useRef(false);
   const isUnlocked = acknowledged || !requiresAcknowledgement;
 
@@ -31,14 +31,14 @@ export const useHitlConfirm = ({
       if (!isUnlocked || running.current) return false;
       running.current = true;
       setPending(true);
-      setFailed(false);
+      setFailure(null);
       try {
         await onConfirm();
         // The next action needs its own acknowledgement.
         setAcknowledged(false);
         return true;
-      } catch {
-        setFailed(true);
+      } catch (error) {
+        setFailure({ error });
         return false;
       } finally {
         running.current = false;
@@ -48,9 +48,11 @@ export const useHitlConfirm = ({
     /** Forgets the acknowledgement and the last failure. */
     reset: () => {
       setAcknowledged(false);
-      setFailed(false);
+      setFailure(null);
     },
     isPending,
-    hasFailed,
+    hasFailed: failure !== null,
+    /** What the last failed `onConfirm` threw. */
+    error: failure?.error,
   };
 };

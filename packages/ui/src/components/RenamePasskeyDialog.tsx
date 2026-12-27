@@ -49,7 +49,7 @@ export const RenamePasskeyDialog = ({
         <>
           <Button
             variant="outline"
-            onPress={onClose}
+            onPress={() => onClose()}
             disabled={saving.isPending}
           >
             Cancel

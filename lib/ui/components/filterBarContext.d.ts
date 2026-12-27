@@ -10,6 +10,8 @@ export type FilterBarContextValue = {
     /** The bar's own slots, in the words of the chip and its list. */
     chipStyles: ComponentStyles<"SearchableFilter">;
     resultCount: number | undefined;
+    /** Words on the phone's filter button. */
+    trayLabel: string | undefined;
 };
 export declare const FilterBarContext: import("react").Context<FilterBarContextValue | null>;
 export declare const useFilterBarContext: () => FilterBarContextValue;

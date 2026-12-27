@@ -3,10 +3,11 @@ import type { TableDisplay } from "../hooks/useTableDisplay.js";
 import { type UseRecordTableOptions } from "../hooks/useRecordTable.js";
 import { type SlotProps } from "../theme/slots.js";
 import { type RecordColumn } from "./recordColumn.js";
+import { type RecordNoun } from "./recordNoun.js";
 import type { RecordFilter } from "./recordQuery.js";
 import { type RecordBulkAction } from "./recordTableParts.js";
 export type { RecordColumn } from "./recordColumn.js";
-export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTableOptions<Row>, "mode" | "search" | "onSearchChange" | "sort" | "initialSort" | "onSortChange" | "filterValues" | "onFiltersChange" | "isFiltered" | "onResetFilters" | "totalCount" | "hasMore" | "loadingMore" | "onLoadMore"> & {
+export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTableOptions<Row>, "mode" | "search" | "onSearchChange" | "sort" | "initialSort" | "onSortChange" | "allowSortReset" | "filterValues" | "onFiltersChange" | "isFiltered" | "onResetFilters" | "totalCount" | "hasMore" | "loadingMore" | "onLoadMore"> & {
     "aria-label": string;
     rows: readonly Row[];
     columns: readonly RecordColumn<Row>[];
@@ -45,6 +46,21 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTab
      * the count and "Load more", so add what you still need from them.
      */
     footer?: ReactNode;
+    /**
+     * Leaves out the last bar and the count, and any `footer`. "Load more" goes with
+     * them, so use it for a short list that is all here.
+     */
+    hideFooter?: boolean;
+    /**
+     * What decides between rows and cards. `viewport` (default) is the window's width.
+     * `container` is the table's own, for a table in a side pane. Both change at 768px.
+     */
+    responsiveBy?: "viewport" | "container";
+    /**
+     * What the rows are, such as `"job"` or `{ singular: "entry", plural: "entries" }`.
+     * The count and the messages use it. Defaults to "record".
+     */
+    recordNoun?: RecordNoun;
     /** Marks the row whose record is open beside the list or over it. */
     activeRowId?: string | null;
     /** Buttons for one row, such as an `ActionMenu`. They never open the row. */
@@ -93,4 +109,4 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTab
  * pages `rows` itself. With `mode="server"` it shows `rows` as they are, and your
  * server does that work.
  */
-export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, getRowHref, getRowDepth, summaryRow, loadMoreError, onRetryLoadMore, footerLabel, footer, activeRowId, rowActions, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;
+export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, getRowHref, getRowDepth, summaryRow, loadMoreError, onRetryLoadMore, footerLabel, footer: ownFooter, hideFooter, responsiveBy, recordNoun, activeRowId, rowActions, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;

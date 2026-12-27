@@ -82,7 +82,7 @@ export const Banner = ({
             icon={X}
             size="sm"
             aria-label={`Dismiss ${title}`}
-            onPress={onDismiss}
+            onPress={() => onDismiss()}
           />
         </View>
       )}

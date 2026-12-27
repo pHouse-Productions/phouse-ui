@@ -19,4 +19,6 @@ export declare const useHitlConfirm: ({ onConfirm, requiresAcknowledgement, }: U
     reset: () => void;
     isPending: boolean;
     hasFailed: boolean;
+    /** What the last failed `onConfirm` threw. */
+    error: unknown;
 };

@@ -52,7 +52,7 @@ export const SearchStatus = ({
         {problem ?? "Searching"}
       </Text>
       {problem && !createError && (
-        <Button size="sm" variant="ghost" onPress={retry}>
+        <Button size="sm" variant="ghost" onPress={() => retry()}>
           Try again
         </Button>
       )}

@@ -34,7 +34,7 @@ Tested with Next.js 16.4, React 19.3, React Native Web 0.22 and Zod 4.6, without
 Both Turbopack and webpack work.
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.2
+npm install github:pHouse-Productions/phouse-ui#v0.1.3
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
 ```
@@ -123,7 +123,7 @@ const request = vi.fn<Fetch>();
 ### Expo
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.2
+npm install github:pHouse-Productions/phouse-ui#v0.1.3
 npx expo install react-native-safe-area-context react-native-svg
 npm install lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
@@ -219,7 +219,8 @@ The package also has parts for business apps:
 - **Lists:** `RecordTable` works in memory or with `mode="server"`, with row selection
   and bulk actions. Columns never overlap, and phones get cards with the same colors and
   units. Rows can be links, sit in groups and end in totals. One bar at the end has the
-  count and "Load more". `useTableDisplay` lets people hide columns and switch between a table and cards.
+  count and "Load more". A table in a side pane can follow its own width, and short columns
+  keep the small width you give them. `useTableDisplay` lets people hide columns and switch between a table and cards.
   Pull to refresh works on phones, and a button does the same elsewhere.
 - **Pickers:** `DateField`, `TimeField`, `DateRangeFilter` and `Combobox`. No native
   modules.
@@ -227,11 +228,13 @@ The package also has parts for business apps:
   `theme.motion`, and `useReducedMotion` for people who turned movement off. They use React
   Native's own `Animated`, so they run in Expo Go.
 - **App frame:** `AppShell` and `SideMenu`. `AppShellMenuButton` and `useAppShell` let a
-  screen's own header open the menu.
+  screen's own header open the menu. The menu can search itself, count in closed groups and
+  keep items at the bottom.
 - **Actions:** `ScreenHeader`, with breadcrumbs, and `ActionMenu`.
 - **Panels:** `Dialog`, also at full size, `Drawer`, `BottomSheet` and `Popover`.
 - **Filters:** `FilterBar` and `SearchableFilter` give each filter a chip with a list to
-  search and tick, from memory or your server. Phones get one button and a bottom sheet,
+  search and tick, from memory or your server. A filter can also be a plain on or off. Many
+  chips wrap and keep their words. Phones get one button and a bottom sheet,
   which also holds the sort.
 - **Workflows:** `RecordDetailView`, `ActivityTimeline` and `ResponsiveGrid`.
 - **AI:** `RecordForm` fills itself from pasted text, and `AiChatPanel` asks a person

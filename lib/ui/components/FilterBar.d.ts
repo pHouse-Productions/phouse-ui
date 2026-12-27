@@ -1,5 +1,6 @@
 import { type FilterBarState, type UseFilterBarOptions } from "../hooks/useFilterBar.js";
 import { type SlotProps } from "../theme/slots.js";
+import { type ChipLayout } from "./filterToolbar.js";
 export type FilterBarProps<Row> = SlotProps<"FilterBar"> & {
     searchable?: boolean;
     searchPlaceholder?: string;
@@ -21,6 +22,17 @@ export type FilterBarProps<Row> = SlotProps<"FilterBar"> & {
      * are behind one button.
      */
     activeFilters?: "chips" | "clear";
+    /**
+     * What chips do when they do not fit on one line. `auto` (default) keeps their words
+     * and wraps, and shows only icons in a bar narrower than 640px. `wrap` always keeps the
+     * words. `compact` always shows icons, with the words in a tooltip.
+     */
+    chipLayout?: ChipLayout;
+    /**
+     * Words on the phone's filter button, such as "Filters". Without it the button shows
+     * only an icon.
+     */
+    trayLabel?: string;
     /** Matching records, shown on the phone tray's button. */
     resultCount?: number;
 } & ((UseFilterBarOptions<Row> & {

@@ -23,6 +23,15 @@ export type SideMenuProps = SlotProps<"SideMenu"> & {
      */
     topSlot?: ReactNode;
     /**
+     * Adds a search that narrows the items, under `topSlot`. Closed groups show what it
+     * finds. The icon rail hides it and shows every item.
+     */
+    searchable?: boolean;
+    searchPlaceholder?: string;
+    /** Controls the search text. Leave it out to let the menu own it. */
+    searchValue?: string;
+    onSearchChange?: (search: string) => void;
+    /**
      * Controls which `collapsible` sections are open, by section `id` or else `title`. A
      * section you leave out follows its `defaultOpen`.
      */
@@ -32,6 +41,11 @@ export type SideMenuProps = SlotProps<"SideMenu"> & {
      * active item moves into a closed one.
      */
     onOpenSectionsChange?: (next: Record<string, boolean>) => void;
+    /**
+     * Items that stay at the bottom, such as Settings and Help. They look and work like
+     * the others, but the search leaves them alone.
+     */
+    footerItems?: readonly SideMenuItem[];
     /** Account, workspace or theme summary, pinned to the bottom. */
     footer?: ReactNode;
     /** Shows icons only. */

@@ -40,16 +40,23 @@ import {
   useFilterBarContext,
 } from "./filterBarContext";
 import { describeChoices, summarizeChoices } from "./filterChipParts";
-import type { AsyncOptionFacet, FilterFacet, OptionFacet } from "./filterModel";
+import type {
+  AsyncOptionFacet,
+  FilterFacet,
+  OptionFacet,
+  ToggleFacet,
+} from "./filterModel";
 import { FilterOptionList, needsSearch } from "./FilterOptionList";
-import { getFacetIcon } from "./filterToolbar";
+import { getFacetIcon, isPinned } from "./filterToolbar";
 import { HeightTransition } from "./HeightTransition";
 import type { IconComponent } from "./icon";
 import { IconButton } from "./IconButton";
 import { useListControls } from "./listControls";
+import { nameRecords } from "./recordNoun";
 import { Presence } from "./Presence";
 import { useFilterOptions } from "./SearchableFilter";
 import { SlotIcon } from "./SlotIcon";
+import { Switch } from "./Switch";
 import {
   ColumnList,
   DirectionSwitch,
@@ -69,8 +76,8 @@ const columnsStep = "$columns";
  */
 export const FilterTray = () => {
   const bar = useFilterBarContext();
-  const { filters, resultCount } = bar;
-  const { sort, display } = useListControls(filters.controls);
+  const { filters, resultCount, trayLabel } = bar;
+  const { sort, display, noun } = useListControls(filters.controls);
   const styles = useStyles();
   const { colors, motion } = useTheme();
   const sheetSlot = useSlots("BottomSheet", undefined);
@@ -80,7 +87,8 @@ export const FilterTray = () => {
   const [step, setStep] = useState<string | null>(null);
   // The first screen comes with the sheet. Later ones slide in.
   const [hasMoved, setMoved] = useState(false);
-  const facet = filters.facets.find(({ key }) => key === step);
+  const facets = filters.facets.filter((item) => !isPinned(item));
+  const facet = facets.filter(hasChoices).find(({ key }) => key === step);
   const isFirst =
     !facet &&
     !(step === sortStep && sort) &&
@@ -125,7 +133,6 @@ export const FilterTray = () => {
   });
   useEffect(() => moveFocus(), [step]);
 
-  const records = resultCount === 1 ? "record" : "records";
   const rowRef = (key: string) => (node: ViewInstance | null) => {
     if (node) rows.current.set(key, node);
     else rows.current.delete(key);
@@ -150,14 +157,18 @@ export const FilterTray = () => {
             <DirectionSwitch sort={sort} short />
           </View>
         )}
-        {filters.facets.map((item) => (
-          <FacetRow
-            key={item.key}
-            facet={item}
-            ref={rowRef(item.key)}
-            onPress={() => go(item.key)}
-          />
-        ))}
+        {facets.map((item) =>
+          hasChoices(item) ? (
+            <FacetRow
+              key={item.key}
+              facet={item}
+              ref={rowRef(item.key)}
+              onPress={() => go(item.key)}
+            />
+          ) : (
+            <ToggleRow key={item.key} facet={item} />
+          ),
+        )}
         {display && (
           <>
             <TrayRow
@@ -209,7 +220,12 @@ export const FilterTray = () => {
   return (
     <>
       <TrayButton
-        label={sort ? "Filters and sort" : "Filters"}
+        label={trayLabel ?? (sort ? "Filters and sort" : "Filters")}
+        activeCount={
+          filters.chips.filter(({ facetKey }) =>
+            facets.some(({ key }) => key === facetKey),
+          ).length
+        }
         isOpen={isOpen}
         onPress={start}
       />
@@ -236,7 +252,7 @@ export const FilterTray = () => {
               <Button onPress={close} testID="filter-tray-done">
                 {resultCount === undefined
                   ? "Done"
-                  : `Show ${resultCount} ${records}`}
+                  : `Show ${resultCount} ${nameRecords(resultCount, noun)}`}
               </Button>
             </View>
           </View>
@@ -298,6 +314,12 @@ export const FilterTray = () => {
   );
 };
 
+/** Opens a list or a calendar. A toggle has nothing to open. */
+const hasChoices = <Row,>(
+  facet: FilterFacet<Row>,
+): facet is Exclude<FilterFacet<Row>, ToggleFacet<Row>> =>
+  facet.kind !== "toggle";
+
 const describeColumns = (columns: readonly { visible: boolean }[]) => {
   const shown = columns.filter(({ visible }) => visible).length;
   return shown === columns.length ? "All" : `${shown} of ${columns.length}`;
@@ -313,17 +335,16 @@ const hasOwnClear = <Row,>(facet: OptionFacet<Row>) =>
 
 const TrayButton = ({
   label,
+  activeCount,
   isOpen,
   onPress,
 }: {
   label: string;
+  activeCount: number;
   isOpen: boolean;
   onPress: () => void;
 }) => {
-  const {
-    filters: { activeCount },
-    slot,
-  } = useFilterBarContext();
+  const { slot, trayLabel } = useFilterBarContext();
   const { colors, density } = useTheme();
   const styles = useStyles();
   const { touch } = useResponsive();
@@ -344,6 +365,7 @@ const TrayButton = ({
         ["trigger", active && "triggerActive"],
         [
           styles.button,
+          trayLabel !== undefined && styles.buttonWithLabel,
           transition,
           { height, minWidth: height },
           hovered && styles.buttonHovered,
@@ -357,6 +379,18 @@ const TrayButton = ({
         color={active ? colors.accentText : colors.text}
         strokeWidth={2}
       />
+      {trayLabel && (
+        <Text
+          variant="label"
+          numberOfLines={1}
+          style={slot("triggerLabel", [
+            styles.buttonLabel,
+            { color: active ? colors.accentText : colors.text },
+          ])}
+        >
+          {trayLabel}
+        </Text>
+      )}
       {active && (
         <View style={slot("badge", styles.badge)}>
           <Text
@@ -380,7 +414,7 @@ const FacetRow = <Row,>({
   ref,
   onPress,
 }: {
-  facet: FilterFacet<Row>;
+  facet: Exclude<FilterFacet<Row>, ToggleFacet<Row>>;
   ref: (node: ViewInstance | null) => void;
   onPress: () => void;
 }) => {
@@ -409,6 +443,39 @@ const FacetRow = <Row,>({
       onPress={onPress}
       testID={`filter-row-${key}`}
     />
+  );
+};
+
+/** A filter that is on or off, changed in place. */
+const ToggleRow = <Row,>({ facet }: { facet: ToggleFacet<Row> }) => {
+  const { filters, slot } = useFilterBarContext();
+  const { colors, density } = useTheme();
+  const styles = useStyles();
+  const { key, label } = facet;
+  const isOn = filters.isToggled(key);
+  return (
+    <View
+      style={slot("facet", [
+        styles.row,
+        { minHeight: getDensityScale(density).row.touch + 8 },
+      ])}
+    >
+      <SlotIcon
+        icon={getFacetIcon(facet)}
+        size={18}
+        color={isOn ? colors.accentText : colors.textMuted}
+        style={{}}
+      />
+      <View style={styles.toggle}>
+        <Switch
+          label={label}
+          value={isOn}
+          onValueChange={(next) => filters.setToggle(key, next)}
+          styles={{ label: slot("facetTitle", styles.rowLabel) }}
+          testID={`filter-row-${key}`}
+        />
+      </View>
+    </View>
   );
 };
 
@@ -498,7 +565,14 @@ const FacetOptions = <Row,>({
   onDone: () => void;
 }) => {
   const { chipStyles } = useFilterBarContext();
-  const { value: _readRow, type: _type, multiple: _many, ...rest } = facet;
+  const {
+    value: _readRow,
+    kind: _kind,
+    type: _type,
+    multiple: _many,
+    pinned: _pinned,
+    ...rest
+  } = facet;
   const { listProps } = useFilterOptions({
     ...rest,
     ...(facet.type === "async" && { searchable: true }),
@@ -543,6 +617,8 @@ const useStyles = createThemedStyles(
         justifyContent: "center",
         paddingHorizontal: spacing.sm,
       },
+      buttonWithLabel: { maxWidth: "50%", paddingHorizontal: spacing.md },
+      buttonLabel: { flexShrink: 1, fontWeight: "500" },
       buttonHovered: { borderColor: colors.controlBorder },
       buttonActive: {
         backgroundColor: colors.accentSoft,
@@ -582,6 +658,7 @@ const useStyles = createThemedStyles(
         gap: spacing.md,
         paddingHorizontal: side,
       },
+      toggle: { flex: 1, minWidth: 0 },
       split: {
         alignItems: "center",
         borderTopColor: colors.border,

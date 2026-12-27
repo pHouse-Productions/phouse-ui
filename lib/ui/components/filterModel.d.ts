@@ -9,9 +9,15 @@ type FacetBase = {
     label: string;
     /** Shown before the label, and alone when the toolbar is narrow. */
     icon?: IconComponent;
+    /**
+     * Keeps this filter beside the phone's filter button instead of behind it. For the one
+     * that people change all the time.
+     */
+    pinned?: boolean;
 };
 /** A list of choices, such as status or site. */
 export type OptionFacet<Row = unknown> = FacetBase & {
+    kind?: undefined;
     type?: "options";
     options: readonly FilterOption[];
     /** Several choices at once. A row then needs to match any of them. */
@@ -49,6 +55,7 @@ export type AsyncOptionSource = {
 };
 /** Choices that your server searches, such as clients or people. */
 export type AsyncOptionFacet<Row = unknown> = FacetBase & AsyncOptionSource & {
+    kind?: undefined;
     type: "async";
     /** Several choices at once. A row then needs to match any of them. */
     multiple?: boolean;
@@ -57,6 +64,7 @@ export type AsyncOptionFacet<Row = unknown> = FacetBase & AsyncOptionSource & {
 };
 /** A range of days, such as when a job is due. */
 export type DateRangeFacet<Row = unknown> = FacetBase & {
+    kind?: undefined;
     type: "dateRange";
     /** The row's day as `YYYY-MM-DD`. A row without one never matches a range. */
     value: (row: Row) => string | null;
@@ -67,20 +75,30 @@ export type DateRangeFacet<Row = unknown> = FacetBase & {
     min?: string;
     max?: string;
 };
+/** On or off, such as "Overdue only". One press turns it on. */
+export type ToggleFacet<Row = unknown> = FacetBase & {
+    kind: "toggle";
+    type?: undefined;
+    /** Whether a row shows while the filter is on. A server table never calls it. */
+    value: (row: Row) => boolean;
+};
 /** One thing people can filter by. */
-export type FilterFacet<Row = unknown> = OptionFacet<Row> | AsyncOptionFacet<Row> | DateRangeFacet<Row>;
+export type FilterFacet<Row = unknown> = OptionFacet<Row> | AsyncOptionFacet<Row> | DateRangeFacet<Row> | ToggleFacet<Row>;
+/** The one value of a toggle that is on. A toggle that is off has none. */
+export declare const toggleOnValue = "true";
 /** Options by value, per facet key, for names that a list no longer shows. */
 export type KnownOptions = Readonly<Record<string, readonly FilterOption[] | undefined>>;
 /**
  * Chosen values per facet key. A missing or empty list means "any". A date range
- * is one value, such as "2026-03-01..2026-03-31". Read it with `getFacetRange`.
+ * is one value, such as "2026-03-01..2026-03-31". Read it with `getFacetRange`. A toggle
+ * that is on has the value "true".
  */
 export type FacetSelection = Readonly<Record<string, readonly string[]>>;
 export type FilterChip = {
     id: string;
     facetKey: string;
     value: string;
-    /** Such as "Status: On hold". */
+    /** Such as "Status: On hold", or only "Overdue" for a toggle. */
     label: string;
 };
 export declare const setFacetValues: (selection: FacetSelection, key: string, values: readonly string[]) => FacetSelection;

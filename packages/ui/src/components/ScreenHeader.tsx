@@ -1,5 +1,6 @@
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import Sparkles from "lucide-react-native/icons/sparkles";
+import X from "lucide-react-native/icons/x";
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { View, type TextInstance } from "react-native";
 import { useBreakpoint } from "../platform/useResponsive";
@@ -24,6 +25,8 @@ const defaultMaxSlots = { phone: 1, tablet: 3, desktop: 4 };
 
 export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
   title: string;
+  /** Lines before the title is cut off. Defaults to 1. Phones often need 2. */
+  titleNumberOfLines?: number;
   /** How many records there are, in a small badge beside the title. */
   count?: number;
   subtitle?: string;
@@ -32,6 +35,8 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
    * shows it all and `hidden` leaves it out.
    */
   phoneSubtitle?: "line" | "full" | "hidden";
+  /** Screen readers say the subtitle when it changes, such as a live total. */
+  announceSubtitle?: boolean;
   /**
    * Before the title and the back button, such as an `AppShellMenuButton`. It may draw
    * nothing.
@@ -41,8 +46,15 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
   breadcrumbs?: readonly Breadcrumb[];
   /** Shows a back button. Pass a label to say where it goes. */
   back?: (() => void) | { label?: string; onPress: () => void };
+  /** `close` draws an × named "Close", for a pane or sheet. Defaults to `back`. */
+  backIcon?: "back" | "close";
   /** Status beside the title. */
   badges?: ReactNode;
+  /**
+   * Where `badges` and `count` go. `inline` (default) is beside the title. `below` is a
+   * line under it, and `auto` goes there when the header is narrow.
+   */
+  badgesPosition?: "inline" | "below" | "auto";
   /** The ones with the highest `priority` are buttons. "More" has the rest. */
   actions?: readonly HeaderAction[];
   /** Opens your assistant. It never moves into "More". */
@@ -76,13 +88,17 @@ export const ScreenHeader = (props: ScreenHeaderProps) =>
 
 const Header = ({
   title,
+  titleNumberOfLines = 1,
   count,
   subtitle,
   phoneSubtitle = "line",
+  announceSubtitle = false,
   leading,
   breadcrumbs = [],
   back,
+  backIcon = "back",
   badges,
+  badgesPosition = "inline",
   actions = [],
   aiAction,
   maxSlots,
@@ -104,6 +120,31 @@ const Header = ({
   const { inline, overflow } = splitActions(actions, slots);
   const backAction = typeof back === "function" ? { onPress: back } : back;
   const hasActions = actions.length > 0 || aiAction !== undefined;
+  const isBelow =
+    badgesPosition === "below" || (badgesPosition === "auto" && isCompact);
+  const status = (badges || count !== undefined) && (
+    <View
+      style={slot("badges", [styles.badges, isBelow && styles.badgesBelow])}
+      testID="header-badges"
+    >
+      {count !== undefined && (
+        <Badge dot={false}>{count.toLocaleString("en")}</Badge>
+      )}
+      {badges}
+    </View>
+  );
+  const words = subtitle && !(isCompact && phoneSubtitle === "hidden") && (
+    <Text
+      tone="muted"
+      numberOfLines={isCompact && phoneSubtitle === "line" ? 1 : undefined}
+      style={slot("subtitle", [
+        styles.subtitle,
+        isCompact && styles.subtitleCompact,
+      ])}
+    >
+      {subtitle}
+    </Text>
+  );
 
   return (
     <View
@@ -121,27 +162,23 @@ const Header = ({
           {leading}
           {backAction && (
             <IconButton
-              icon={ArrowLeft}
-              aria-label={backAction.label ?? "Back"}
-              onPress={backAction.onPress}
+              icon={backIcon === "close" ? X : ArrowLeft}
+              aria-label={
+                backAction.label ?? (backIcon === "close" ? "Close" : "Back")
+              }
+              onPress={() => backAction.onPress()}
               style={slot("backButton", styles.backButton)}
               testID="header-back"
             />
           )}
           <Title
             level={level}
+            lines={titleNumberOfLines}
             style={slot("title", isCompact && styles.titleCompact)}
           >
             {title}
           </Title>
-          {(badges || count !== undefined) && (
-            <View style={slot("badges", styles.badges)}>
-              {count !== undefined && (
-                <Badge dot={false}>{count.toLocaleString("en")}</Badge>
-              )}
-              {badges}
-            </View>
-          )}
+          {!isBelow && status}
         </View>
         {hasActions && (
           <View
@@ -179,29 +216,28 @@ const Header = ({
           </View>
         )}
       </View>
-      {subtitle && !(isCompact && phoneSubtitle === "hidden") && (
-        <Text
-          tone="muted"
-          numberOfLines={isCompact && phoneSubtitle === "line" ? 1 : undefined}
-          style={slot("subtitle", [
-            styles.subtitle,
-            isCompact && styles.subtitleCompact,
-          ])}
-        >
-          {subtitle}
-        </Text>
+      {isBelow && status}
+      {announceSubtitle ? (
+        // It has to be there before the words change, or nobody hears them.
+        <View aria-live="polite" testID="header-live">
+          {words}
+        </View>
+      ) : (
+        words
       )}
     </View>
   );
 };
 
-/** One line. A browser shows the full title on hover when it is cut off. */
+/** One line by default. A browser shows the full title on hover when it is cut off. */
 const Title = ({
   level,
+  lines,
   style,
   children,
 }: {
   level: 1 | 2;
+  lines: number;
   style: Parameters<typeof Heading>[0]["style"];
   children: string;
 }) => {
@@ -210,16 +246,20 @@ const Title = ({
   const updateTooltip = useEffectEvent(() => {
     const element = toElement(ref.current);
     if (!element) return;
-    if (element.scrollWidth > element.clientWidth) element.title = children;
+    const isCut =
+      element.scrollWidth > element.clientWidth ||
+      // Large type can stick out of its own line a little.
+      (lines > 1 && element.scrollHeight > element.clientHeight + 4);
+    if (isCut) element.title = children;
     else element.removeAttribute("title");
   });
-  useEffect(() => updateTooltip(), [children]);
+  useEffect(() => updateTooltip(), [children, lines]);
   return (
     <Heading
       ref={ref}
       level={level}
       variant="title"
-      numberOfLines={1}
+      numberOfLines={lines}
       aria-label={children}
       onLayout={() => updateTooltip()}
       style={[styles.title, style]}
@@ -243,7 +283,7 @@ const InlineAction = ({
   const { label, icon, onPress, loading, disabled } = action;
   const shared = {
     variant,
-    onPress,
+    onPress: () => onPress(),
     loading,
     disabled,
     testID: action.testID ?? `header-action-${action.id}`,
@@ -268,7 +308,7 @@ const AiButton = ({
 }) => {
   const shared = {
     variant,
-    onPress: action.onPress,
+    onPress: () => action.onPress(),
     loading: action.loading,
     disabled: action.disabled,
     testID: action.testID ?? "header-ai",
@@ -327,6 +367,7 @@ const useStyles = createThemedStyles(
         flexWrap: "wrap",
         gap: spacing.sm,
       },
+      badgesBelow: { paddingVertical: spacing.xxs },
       actions: {
         alignItems: "center",
         flexDirection: "row",

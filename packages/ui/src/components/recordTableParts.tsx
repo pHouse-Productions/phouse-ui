@@ -16,6 +16,7 @@ import { Button } from "./Button";
 import { CheckMark } from "./CheckMark";
 import { IconButton } from "./IconButton";
 import { Presence } from "./Presence";
+import { resolveNoun, type RecordNoun } from "./recordNoun";
 import { Text } from "./Text";
 
 /** Something to do with every ticked row. */
@@ -25,8 +26,19 @@ export type RecordBulkAction = Omit<
 > & {
   /** Gets the ids of the ticked rows. */
   onPress: (ids: string[]) => void;
+  /**
+   * `accent` fills the button in the accent color, for the one people mostly came for.
+   * `danger` is red and goes last, like `destructive`.
+   */
+  tone?: "default" | "accent" | "danger";
   loading?: boolean;
 };
+
+const bulkVariants = {
+  default: "outline",
+  accent: "primary",
+  danger: "danger",
+} as const;
 
 /** A checkbox without words, for a table row. It looks like `Checkbox`. */
 export const SelectBox = ({
@@ -139,9 +151,11 @@ export const BulkBar = ({
 const BulkActions = ({
   selection,
   actions,
+  noun,
   slot,
 }: {
   selection: RowSelection;
+  noun?: RecordNoun;
   actions: readonly RecordBulkAction[];
   slot: SlotResolver<"RecordTable">;
 }) => {
@@ -151,7 +165,7 @@ const BulkActions = ({
   return (
     <View
       role="toolbar"
-      aria-label="Actions for the selected records"
+      aria-label={`Actions for the selected ${resolveNoun(noun).plural}`}
       style={slot("bulkBar", styles.bulkBar)}
       testID="bulk-bar"
     >
@@ -177,13 +191,14 @@ const BulkActions = ({
         {orderActions(
           actions.map((action) => ({
             ...action,
+            destructive: action.destructive || action.tone === "danger",
             onPress: () => action.onPress([...selectedIds]),
           })),
-        ).map(({ id, label, icon, destructive, ...action }) => (
+        ).map(({ id, label, icon, destructive, tone, ...action }) => (
           <Button
             key={id}
             size="sm"
-            variant={destructive ? "danger" : "outline"}
+            variant={bulkVariants[tone ?? (destructive ? "danger" : "default")]}
             leftIcon={icon}
             onPress={action.onPress}
             disabled={action.disabled}
@@ -251,6 +266,13 @@ const useStyles = createThemedStyles(
       gap: spacing.xs,
     },
     bulkCount: { fontWeight: "600" },
-    bulkActions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+    // Three wide buttons need a second line on a phone.
+    bulkActions: {
+      flexDirection: "row",
+      flexShrink: 1,
+      flexWrap: "wrap",
+      gap: spacing.sm,
+      maxWidth: "100%",
+    },
   }),
 );

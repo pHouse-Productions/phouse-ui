@@ -23,6 +23,11 @@ export type UseRecordTableOptions<Row> = {
     sort?: SortState | null;
     initialSort?: SortState;
     onSortChange?: (sort: SortState | null) => void;
+    /**
+     * A third press on a column ends its sort. `sort` is then null, and the rows go back to
+     * the order of `rows`, or your server's own.
+     */
+    allowSortReset?: boolean;
     /** Controls the chosen option of each filter. */
     filterValues?: FilterSelection;
     initialSelection?: FilterSelection;
@@ -50,13 +55,16 @@ export type UseRecordTableOptions<Row> = {
     onLoadMore?: () => void;
 };
 /** Search, filter, sort and paging for a list of records. */
-export declare const useRecordTable: <Row>({ rows: allRows, columns, mode, filters, predicate, search: controlledSearch, initialSearch, onSearchChange, sort: controlledSort, initialSort, onSortChange, filterValues, initialSelection, onFiltersChange, isFiltered, onResetFilters, filterState, pageSize, totalCount, hasMore, loadingMore, onLoadMore, }: UseRecordTableOptions<Row>) => {
+export declare const useRecordTable: <Row>({ rows: allRows, columns, mode, filters, predicate, search: controlledSearch, initialSearch, onSearchChange, sort: controlledSort, initialSort, onSortChange, allowSortReset, filterValues, initialSelection, onFiltersChange, isFiltered, onResetFilters, filterState, pageSize, totalCount, hasMore, loadingMore, onLoadMore, }: UseRecordTableOptions<Row>) => {
     mode: RecordTableMode;
     search: string;
     setSearch: (value: string) => void;
     sort: SortState | null;
     setSort: (change: import("react").SetStateAction<SortState | null>) => void;
-    /** Starts a column ascending, then flips its direction. */
+    /**
+     * Starts a column ascending, then flips its direction. With `allowSortReset`, the
+     * third time ends the sort.
+     */
     toggleSort: (key: string) => void;
     /** The chosen option per filter key. */
     selection: Readonly<Record<string, string | null>>;

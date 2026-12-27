@@ -205,8 +205,11 @@ export const TableRow = <Row,>({
   rowActions,
   rowActionsWidth,
   layoutOf,
+  endsFrame = false,
 }: RowProps<Row> & {
   rowActionsWidth: number;
+  /** Nothing comes after it, so its fill follows the frame's round corners. */
+  endsFrame?: boolean;
   layoutOf: (column: RecordColumn<Row>) => ViewStyle;
 }) => {
   const styles = useStyles();
@@ -229,6 +232,7 @@ export const TableRow = <Row,>({
       styles.row,
       touch && opener !== undefined && styles.rowTouch,
       index === 0 && styles.rowFirst,
+      endsFrame && styles.rowLast,
       isHovered && styles.rowHovered,
       selected && styles.rowSelected,
       active && styles.rowActive,
@@ -381,6 +385,7 @@ export const SummaryRow = <Row,>({
   hasSelect,
   rowActionsWidth,
   layoutOf,
+  endsFrame = false,
 }: {
   columns: readonly RecordColumn<Row>[];
   values: Readonly<Record<string, ReactNode>>;
@@ -388,6 +393,8 @@ export const SummaryRow = <Row,>({
   hasSelect: boolean;
   /** Null when rows have no actions. */
   rowActionsWidth: number | null;
+  /** Nothing comes after it, so its fill follows the frame's round corners. */
+  endsFrame?: boolean;
   layoutOf: (column: RecordColumn<Row>) => ViewStyle;
 }) => {
   const styles = useStyles();
@@ -396,7 +403,10 @@ export const SummaryRow = <Row,>({
   return (
     <View
       role="row"
-      style={slot(["row", "summaryRow"], [styles.row, styles.summaryRow])}
+      style={slot(
+        ["row", "summaryRow"],
+        [styles.row, styles.summaryRow, endsFrame && styles.rowLast],
+      )}
       testID="record-totals"
     >
       {hasSelect && (
@@ -445,6 +455,7 @@ export const useRowMetrics = (slot: SlotResolver<"RecordTable">) => {
 const useStyles = createThemedStyles(
   ({ borders, colors, density, radii, spacing, typography }) => {
     const { space, tableRow } = getDensityScale(density);
+    const corner = Math.max(0, radii.lg - borders.width);
     return {
       headerCell: { justifyContent: "center" },
       headerText: { fontWeight: "500", letterSpacing: 0 },
@@ -471,6 +482,10 @@ const useStyles = createThemedStyles(
       },
       rowTouch: { minHeight: Math.max(44, tableRow) },
       rowFirst: { borderTopWidth: 0 },
+      rowLast: {
+        borderBottomLeftRadius: corner,
+        borderBottomRightRadius: corner,
+      },
       rowHovered: { backgroundColor: colors.surfaceSubtle },
       rowSelected: { backgroundColor: colors.surfaceSubtle },
       rowActive: {

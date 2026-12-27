@@ -31,6 +31,10 @@ export declare const useFilterBar: <Row = unknown>({ facets, search: controlledS
     /** A facet's chosen values with their names. */
     getSelectedOptions: (key: string) => FilterOption[];
     toggleFacetValue: (key: string, value: string) => void;
+    /** Whether a `toggle` facet is on. */
+    isToggled: (key: string) => boolean;
+    /** Turns a `toggle` facet on or off. */
+    setToggle: (key: string, isOn: boolean) => void;
     /** The days of a `dateRange` facet. Both ends are null for any date. */
     getDateRange: (key: string) => DateRangeValue;
     setDateRange: (key: string, range: DateRangeValue) => void;

@@ -60,6 +60,24 @@ describe("getTableLayout", () => {
   });
 });
 
+describe("a small minWidth", () => {
+  it.each([
+    ["Code", 64, {}],
+    ["Unit", 72, { kind: "status" }],
+    ["Hours", 84, { type: "number" }],
+  ] as const)("is all that %s needs, at %i", (header, minWidth, rest) => {
+    const small = { key: header, header, minWidth, value: () => "", ...rest };
+    expect(getColumnFloor(small, {})).toBe(minWidth);
+    const { columns } = getTableLayout({
+      columns: [{ key: "A", header: "A", value: () => "" }, small],
+      rows: [],
+      gap: 16,
+      padding: 32,
+    });
+    expect(columns.get(header)?.floor).toBe(minWidth);
+  });
+});
+
 describe("fitToolbar", () => {
   const fit = (width: number) =>
     fitToolbar({
@@ -74,6 +92,8 @@ describe("fitToolbar", () => {
     expect(fit(1100)).toEqual({ narrowTools: false, compactChips: false });
     expect(fit(860)).toEqual({ narrowTools: true, compactChips: false });
     expect(fit(560)).toEqual({ narrowTools: true, compactChips: true });
+    // With room for a second line, chips keep their words.
+    expect(fit(640)).toEqual({ narrowTools: true, compactChips: false });
   });
 });
 

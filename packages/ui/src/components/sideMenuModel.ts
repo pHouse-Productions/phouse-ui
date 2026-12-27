@@ -1,3 +1,4 @@
+import { matchesSearch } from "./filterModel";
 import type { IconComponent } from "./icon";
 
 export type SideMenuItem = {
@@ -19,6 +20,10 @@ export type SideMenuSection = {
   /** Names the section in `openSections`. Defaults to `title`. */
   id?: string;
   title?: string;
+  /** How many things wait in this group. It stays in view while the group is closed. */
+  count?: number;
+  /** A short status word instead, such as "New". It wins over `count`. */
+  badge?: string | number;
   items: readonly SideMenuItem[];
   /**
    * Makes the title a button that opens and closes the items. The icon rail has
@@ -72,6 +77,36 @@ export const selectSideMenuItem = (
 /** What a screen reader hears, with the badge the rail cannot show in full. */
 export const getSideMenuItemLabel = ({ label, badge }: SideMenuItem): string =>
   badge === undefined ? label : `${label}, ${badge}`;
+
+/** What the title of a group shows at its end. */
+export const getSectionBadge = ({
+  badge,
+  count,
+}: Pick<SideMenuSection, "badge" | "count">): string | undefined =>
+  badge !== undefined ? String(badge) : count?.toLocaleString("en-US");
+
+/**
+ * The sections with an item that has every word of the search. A group whose title has
+ * them keeps all its items.
+ */
+export const searchSections = (
+  sections: readonly SideMenuSection[],
+  query: string,
+): readonly SideMenuSection[] => {
+  if (query.trim() === "") return sections;
+  return sections
+    .map((section) =>
+      matchesSearch(section.title ?? "", query)
+        ? section
+        : {
+            ...section,
+            items: section.items.filter(({ label }) =>
+              matchesSearch(`${section.title ?? ""} ${label}`, query),
+            ),
+          },
+    )
+    .filter(({ items }) => items.length > 0);
+};
 
 type ClickModifiers = {
   metaKey?: boolean;

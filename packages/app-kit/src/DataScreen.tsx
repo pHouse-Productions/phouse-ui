@@ -106,6 +106,8 @@ export type DataScreenProps<Row> = {
     | "searchDebounceMs"
     | "presentation"
     | "activeFilters"
+    | "chipLayout"
+    | "trayLabel"
     | "styles"
     | "style"
   >;

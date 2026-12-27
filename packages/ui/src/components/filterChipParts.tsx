@@ -1,3 +1,5 @@
+import Check from "lucide-react-native/icons/check";
+import ListFilter from "lucide-react-native/icons/list-filter";
 import X from "lucide-react-native/icons/x";
 import { useRef, type ReactNode } from "react";
 import {
@@ -8,10 +10,11 @@ import {
   type ViewInstance,
   type ViewStyle,
 } from "react-native";
-import { noOutline } from "../platform/web";
+import { isWeb, noOutline, webProps } from "../platform/web";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useCssTransition } from "../platform/useMotion";
 import { useResponsive } from "../platform/useResponsive";
+import { useWebTitle } from "../platform/useWebTitle";
 import { splitIconStyle, type SlotResolver } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
@@ -99,7 +102,7 @@ export const FilterChip = ({
   hasDone = true,
   compact = false,
 }: FilterChipProps) => {
-  const { colors, density } = useTheme();
+  const { colors } = useTheme();
   const styles = useStyles();
   const { isWide, touch } = useResponsive();
   const anchor = useRef<ViewInstance>(null);
@@ -108,12 +111,9 @@ export const FilterChip = ({
   const focusRing = useFocusRing(focusVisible);
   const transition = useCssTransition("background-color, border-color");
   const active = summary !== null;
-  const height = getChipHeight(touch, density);
-  // A finger presses past the edges of the slim chip.
-  const reach = touch
-    ? { marginVertical: (height - getDensityScale(density).row.touch) / 2 - 1 }
-    : undefined;
+  const { height, reach } = useChipSize();
   const iconOnly = compact && icon !== undefined;
+  useWebTitle(trigger, iconOnly ? `${label}: ${description}` : undefined);
   const ink = disabled
     ? colors.textSubtle
     : active
@@ -253,6 +253,111 @@ export const FilterChip = ({
         </BottomSheet>
       )}
     </>
+  );
+};
+
+/** A slim chip, and how far a finger can press past its edges. */
+const useChipSize = () => {
+  const { density } = useTheme();
+  const { touch } = useResponsive();
+  const height = getChipHeight(touch, density);
+  return {
+    height,
+    reach: touch
+      ? {
+          marginVertical: (height - getDensityScale(density).row.touch) / 2 - 1,
+        }
+      : undefined,
+  };
+};
+
+/** A toolbar chip that is on or off. It opens nothing. */
+export const ToggleChip = ({
+  label,
+  icon,
+  isOn,
+  onToggle,
+  compact = false,
+  slot,
+  testID,
+}: {
+  label: string;
+  icon?: IconComponent;
+  isOn: boolean;
+  onToggle: () => void;
+  /** Only the icon, for a narrow toolbar. */
+  compact?: boolean;
+  slot: ChipSlotResolver;
+  testID?: string;
+}) => {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const trigger = useRef<ViewInstance>(null);
+  const { hovered, focusVisible, interactionProps } = useInteraction();
+  const focusRing = useFocusRing(focusVisible);
+  const transition = useCssTransition("background-color, border-color");
+  const { height, reach } = useChipSize();
+  useWebTitle(
+    trigger,
+    compact ? `${label}: ${isOn ? "on" : "off"}` : undefined,
+  );
+  const ink = isOn ? colors.accentText : colors.text;
+  // A tick says it is on without relying on the color.
+  const ownIcon = compact ? (icon ?? ListFilter) : icon;
+  const icons = [ownIcon, isOn && Check].filter((shown) => shown !== undefined);
+  return (
+    <View
+      style={slot(
+        ["root", isOn && "rootActive"],
+        [
+          styles.chip,
+          transition,
+          { minHeight: height },
+          hovered && styles.chipHovered,
+          isOn && styles.chipActive,
+          focusRing,
+        ],
+      )}
+    >
+      <Pressable
+        {...interactionProps}
+        {...webProps({ "aria-pressed": isOn })}
+        ref={trigger}
+        role="button"
+        aria-label={label}
+        // Phones have no "pressed" state, so they say "selected".
+        aria-selected={isWeb ? undefined : isOn}
+        onPress={onToggle}
+        testID={testID}
+        style={[styles.trigger, compact && styles.triggerCompact, reach]}
+      >
+        {icons.map(
+          (shown, index) =>
+            shown && (
+              <SlotIcon
+                key={index}
+                icon={shown}
+                size={compact ? 16 : 14}
+                color={isOn || compact ? ink : colors.textSubtle}
+                style={slot("icon", styles.icon)}
+              />
+            ),
+        )}
+        {!compact && (
+          <Text
+            variant="label"
+            numberOfLines={1}
+            style={slot("label", [
+              styles.label,
+              { color: ink },
+              isOn && styles.value,
+            ])}
+          >
+            {label}
+          </Text>
+        )}
+      </Pressable>
+    </View>
   );
 };
 

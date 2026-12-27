@@ -5,6 +5,7 @@ import {
 } from "../platform/useControllableState";
 import type { FilterBarState } from "./useFilterBar";
 import {
+  cycleSort,
   filterRows,
   queryRows,
   searchRows,
@@ -39,6 +40,11 @@ export type UseRecordTableOptions<Row> = {
   sort?: SortState | null;
   initialSort?: SortState;
   onSortChange?: (sort: SortState | null) => void;
+  /**
+   * A third press on a column ends its sort. `sort` is then null, and the rows go back to
+   * the order of `rows`, or your server's own.
+   */
+  allowSortReset?: boolean;
   /** Controls the chosen option of each filter. */
   filterValues?: FilterSelection;
   initialSelection?: FilterSelection;
@@ -83,6 +89,7 @@ export const useRecordTable = <Row>({
   sort: controlledSort,
   initialSort,
   onSortChange,
+  allowSortReset = false,
   filterValues,
   initialSelection = {},
   onFiltersChange,
@@ -150,8 +157,14 @@ export const useRecordTable = <Row>({
     setSearch,
     sort,
     setSort,
-    /** Starts a column ascending, then flips its direction. */
-    toggleSort: (key: string) => setSort((current) => nextSort(current, key)),
+    /**
+     * Starts a column ascending, then flips its direction. With `allowSortReset`, the
+     * third time ends the sort.
+     */
+    toggleSort: (key: string) =>
+      setSort((current) =>
+        allowSortReset ? cycleSort(current, key) : nextSort(current, key),
+      ),
     /** The chosen option per filter key. */
     selection,
     /** `null` shows every option again. */

@@ -8,6 +8,7 @@ import {
   setFacetRange,
   setFacetValues,
   toggleFacet,
+  toggleOnValue,
   type FacetSelection,
   type FilterChip,
   type FilterFacet,
@@ -109,6 +110,10 @@ export const useFilterBar = <Row = unknown>({
     toggleFacetValue: (key: string, value: string) => {
       const facet = facets.find((item) => item.key === key);
       if (!facet || facet.type === "dateRange") return;
+      if (facet.kind === "toggle") {
+        setSelection(toggleFacet(selection, { key }, toggleOnValue));
+        return;
+      }
       if (facet.type === "async")
         remember(
           key,
@@ -116,6 +121,12 @@ export const useFilterBar = <Row = unknown>({
         );
       setSelection(toggleFacet(selection, facet, value));
     },
+    /** Whether a `toggle` facet is on. */
+    isToggled: (key: string): boolean =>
+      selection[key]?.includes(toggleOnValue) ?? false,
+    /** Turns a `toggle` facet on or off. */
+    setToggle: (key: string, isOn: boolean) =>
+      setSelection(setFacetValues(selection, key, isOn ? [toggleOnValue] : [])),
     /** The days of a `dateRange` facet. Both ends are null for any date. */
     getDateRange: (key: string): DateRangeValue =>
       getFacetRange(selection, key),

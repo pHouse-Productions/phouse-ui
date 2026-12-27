@@ -10,6 +10,8 @@ type MaxSlots = {
 };
 export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
     title: string;
+    /** Lines before the title is cut off. Defaults to 1. Phones often need 2. */
+    titleNumberOfLines?: number;
     /** How many records there are, in a small badge beside the title. */
     count?: number;
     subtitle?: string;
@@ -18,6 +20,8 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
      * shows it all and `hidden` leaves it out.
      */
     phoneSubtitle?: "line" | "full" | "hidden";
+    /** Screen readers say the subtitle when it changes, such as a live total. */
+    announceSubtitle?: boolean;
     /**
      * Before the title and the back button, such as an `AppShellMenuButton`. It may draw
      * nothing.
@@ -30,8 +34,15 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
         label?: string;
         onPress: () => void;
     };
+    /** `close` draws an × named "Close", for a pane or sheet. Defaults to `back`. */
+    backIcon?: "back" | "close";
     /** Status beside the title. */
     badges?: ReactNode;
+    /**
+     * Where `badges` and `count` go. `inline` (default) is beside the title. `below` is a
+     * line under it, and `auto` goes there when the header is narrow.
+     */
+    badgesPosition?: "inline" | "below" | "auto";
     /** The ones with the highest `priority` are buttons. "More" has the rest. */
     actions?: readonly HeaderAction[];
     /** Opens your assistant. It never moves into "More". */

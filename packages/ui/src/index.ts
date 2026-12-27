@@ -213,7 +213,7 @@ export {
   type TextTone,
 } from "./components/Text";
 export type { IconComponent } from "./components/icon";
-export type { ButtonVariant } from "./components/buttonColors";
+export type { ButtonTone, ButtonVariant } from "./components/buttonColors";
 export { Button, type ButtonProps } from "./components/Button";
 export { IconButton, type IconButtonProps } from "./components/IconButton";
 export {
@@ -345,6 +345,7 @@ export {
   type RecordColumn,
   type RecordTableProps,
 } from "./components/RecordTable";
+export type { RecordNoun } from "./components/recordNoun";
 export type { RecordColumnKind } from "./components/recordColumn";
 export type { RecordBulkAction } from "./components/recordTableParts";
 export {
@@ -399,6 +400,7 @@ export {
   type AsyncOptionFacet,
   type AsyncOptionSource,
   type DateRangeFacet,
+  type ToggleFacet,
   type FilterOption,
   type KnownOptions,
   type OptionFacet,

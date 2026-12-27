@@ -57,6 +57,8 @@ type ButtonSlots = {
     outline: ViewStyle;
     ghost: ViewStyle;
     danger: ViewStyle;
+    /** On top of the variant, with `tone="danger"`. */
+    dangerTone: ViewStyle;
     hovered: ViewStyle;
     pressed: ViewStyle;
     disabled: ViewStyle;
@@ -177,7 +179,12 @@ export type ComponentSlots = {
         success: ViewStyle;
         warning: ViewStyle;
         danger: ViewStyle;
+        /** With `variant="dot"`, instead of `root` and the slots per tone. */
+        plain: ViewStyle;
+        /** The words of `variant="dot"`, instead of `label`. */
+        plainLabel: TextStyle;
         dot: ViewStyle;
+        icon: IconStyle;
         label: TextStyle;
     };
     Banner: {
@@ -308,6 +315,8 @@ export type ComponentSlots = {
         /** How many filters are on, on the phone's button. */
         badge: ViewStyle;
         badgeText: TextStyle;
+        /** The words of `trayLabel`, on the phone's button. */
+        triggerLabel: TextStyle;
         /** One filter's row in the phone tray, or its row of pills. */
         facet: ViewStyle;
         facetTitle: TextStyle;
@@ -580,6 +589,8 @@ export type ComponentSlots = {
         top: ViewStyle;
         section: ViewStyle;
         sectionTitle: TextStyle;
+        /** Around the built-in search. */
+        search: ViewStyle;
         /** The arrow of a section that opens and closes. */
         sectionChevron: IconStyle;
         item: ViewStyle;
@@ -590,6 +601,8 @@ export type ComponentSlots = {
         /** The icon follows the label's color unless this sets one. */
         itemIcon: IconStyle;
         itemIconActive: IconStyle;
+        /** Around `footerItems`, above `footer`. */
+        footerItems: ViewStyle;
         footer: ViewStyle;
     };
     Skeleton: {

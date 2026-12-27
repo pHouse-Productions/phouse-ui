@@ -132,7 +132,7 @@ export const McpConnectionsPanel = ({
                 <Button
                   size="sm"
                   variant="outline"
-                  onPress={onRetry}
+                  onPress={() => onRetry()}
                   testID="mcp-retry"
                 >
                   Try again

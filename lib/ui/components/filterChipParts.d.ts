@@ -52,6 +52,17 @@ type FilterChipProps = {
  * another one.
  */
 export declare const FilterChip: ({ label, icon, summary, description, isOpen, triggerProps, onClear, disabled, slot, style, testID, children, onClose, popoverSlot, panelSize, scrollable, hasDone, compact, }: FilterChipProps) => import("react").JSX.Element;
+/** A toolbar chip that is on or off. It opens nothing. */
+export declare const ToggleChip: ({ label, icon, isOn, onToggle, compact, slot, testID, }: {
+    label: string;
+    icon?: IconComponent;
+    isOn: boolean;
+    onToggle: () => void;
+    /** Only the icon, for a narrow toolbar. */
+    compact?: boolean;
+    slot: ChipSlotResolver;
+    testID?: string;
+}) => import("react").JSX.Element;
 /** An × as tall as the control it sits in. */
 export declare const ClearButton: ({ label, width, size, styleOf, style, onPress, testID, }: {
     label: string;

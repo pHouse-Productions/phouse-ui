@@ -44,7 +44,7 @@ export { useRowSelection, type RowSelection, type UseRowSelectionOptions, } from
 export { useSelect, type UseSelectOptions } from "./hooks/useSelect.js";
 export { Heading, Text, type HeadingProps, type TextProps, type TextTone, } from "./components/Text.js";
 export type { IconComponent } from "./components/icon.js";
-export type { ButtonVariant } from "./components/buttonColors.js";
+export type { ButtonTone, ButtonVariant } from "./components/buttonColors.js";
 export { Button, type ButtonProps } from "./components/Button.js";
 export { IconButton, type IconButtonProps } from "./components/IconButton.js";
 export { Card, CardContent, CardFooter, CardHeader, type CardHeaderProps, type CardPadding, type CardProps, } from "./components/Card.js";
@@ -91,6 +91,7 @@ export type { ToastInput } from "./components/toastReducer.js";
 export { Banner, type BannerProps, type FeedbackTone, } from "./components/Banner.js";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState.js";
 export { RecordTable, type RecordColumn, type RecordTableProps, } from "./components/RecordTable.js";
+export type { RecordNoun } from "./components/recordNoun.js";
 export type { RecordColumnKind } from "./components/recordColumn.js";
 export type { RecordBulkAction } from "./components/recordTableParts.js";
 export { filterRows, queryRows, searchRows, sortRows, toggleSort, type FilterSelection, type QueryColumn, type RecordFilter, type RecordValue, type SortDirection, type SortState, } from "./components/recordQuery.js";
@@ -99,7 +100,7 @@ export { createDraft, validateDraft, type RecordFormDraft, type RecordFormErrors
 export { ResponsiveGrid, resolveColumns, useOwnWidth, type GridColumns, type ResponsiveGridProps, } from "./components/ResponsiveGrid.js";
 export { FilterBar, type FilterBarProps } from "./components/FilterBar.js";
 export { SearchableFilter, type SearchableFilterProps, type SearchableFilterSelection, } from "./components/SearchableFilter.js";
-export { getFacetRange, getFilterChips, matchesFacets, matchesSearch, setFacetRange, setFacetValues, toggleFacet, type FacetSelection, type FilterChip, type FilterFacet, type AsyncOptionFacet, type AsyncOptionSource, type DateRangeFacet, type FilterOption, type KnownOptions, type OptionFacet, } from "./components/filterModel.js";
+export { getFacetRange, getFilterChips, matchesFacets, matchesSearch, setFacetRange, setFacetValues, toggleFacet, type FacetSelection, type FilterChip, type FilterFacet, type AsyncOptionFacet, type AsyncOptionSource, type DateRangeFacet, type ToggleFacet, type FilterOption, type KnownOptions, type OptionFacet, } from "./components/filterModel.js";
 export { RecordDetailView, type DetailAction, type DetailMetadata, type DetailTab, type RecordDetailViewProps, } from "./components/RecordDetailView.js";
 export { ActivityTimeline, type ActivityItem, type ActivityTimelineProps, } from "./components/ActivityTimeline.js";
 export { AiFillBar, type AiFillBarOptions, type AiFillBarProps, } from "./components/AiFillBar.js";

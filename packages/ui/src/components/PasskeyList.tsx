@@ -152,7 +152,7 @@ export const PasskeyList = ({
             title={error}
             action={
               onRetry && (
-                <Button size="sm" variant="outline" onPress={onRetry}>
+                <Button size="sm" variant="outline" onPress={() => onRetry()}>
                   Try again
                 </Button>
               )

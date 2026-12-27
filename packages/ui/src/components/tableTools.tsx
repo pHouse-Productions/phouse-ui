@@ -134,6 +134,18 @@ export const SortList = ({
         </View>
       )}
       <View role="radiogroup" aria-label="Sort by">
+        {sort.canReset && (
+          <ChoiceRow
+            role="radio"
+            label="Default order"
+            checked={value === null}
+            onPress={() => {
+              onChange(null);
+              onChosen?.();
+            }}
+            testID="sort-default"
+          />
+        )}
         {options.map(({ key, label }) => (
           <ChoiceRow
             key={key}
@@ -216,7 +228,7 @@ export const RefreshButton = ({
     variant={quiet ? "ghost" : "outline"}
     size="toolbar"
     loading={refresh.refreshing}
-    onPress={refresh.onRefresh}
+    onPress={() => refresh.onRefresh()}
     testID="table-refresh"
   />
 );

@@ -135,3 +135,12 @@ export const toggleSort = (
   current?.key === key && current.direction === "asc"
     ? { key, direction: "desc" }
     : { key, direction: "asc" };
+
+/** Ascending, then descending, then no sort at all. */
+export const cycleSort = (
+  current: SortState | null,
+  key: string,
+): SortState | null =>
+  current?.key === key && current.direction === "desc"
+    ? null
+    : toggleSort(current, key);

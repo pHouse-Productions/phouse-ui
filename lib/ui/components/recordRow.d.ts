@@ -48,8 +48,10 @@ export declare const getOpener: <Row>({ row, href, onPress, }: Pick<RowProps<Row
 } | undefined;
 /** Marks the open row for screen readers. */
 export declare const currentRow: (active: boolean) => object;
-export declare const TableRow: <Row>({ row, columns, index, label, active, selected, slot, onPress, href, depth, onToggle, rowActions, rowActionsWidth, layoutOf, }: RowProps<Row> & {
+export declare const TableRow: <Row>({ row, columns, index, label, active, selected, slot, onPress, href, depth, onToggle, rowActions, rowActionsWidth, layoutOf, endsFrame, }: RowProps<Row> & {
     rowActionsWidth: number;
+    /** Nothing comes after it, so its fill follows the frame's round corners. */
+    endsFrame?: boolean;
     layoutOf: (column: RecordColumn<Row>) => ViewStyle;
 }) => import("react").JSX.Element;
 /** One total. Bare words and numbers line up with the digits above them. */
@@ -58,13 +60,15 @@ export declare const TotalText: ({ children, slot, }: {
     slot: SlotResolver<"RecordTable">;
 }) => bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
 /** The totals, under the columns they add up. */
-export declare const SummaryRow: <Row>({ columns, values, slot, hasSelect, rowActionsWidth, layoutOf, }: {
+export declare const SummaryRow: <Row>({ columns, values, slot, hasSelect, rowActionsWidth, layoutOf, endsFrame, }: {
     columns: readonly RecordColumn<Row>[];
     values: Readonly<Record<string, ReactNode>>;
     slot: SlotResolver<"RecordTable">;
     hasSelect: boolean;
     /** Null when rows have no actions. */
     rowActionsWidth: number | null;
+    /** Nothing comes after it, so its fill follows the frame's round corners. */
+    endsFrame?: boolean;
     layoutOf: (column: RecordColumn<Row>) => ViewStyle;
 }) => import("react").JSX.Element;
 /** Room that a row and its cells take besides their content, in any theme. */

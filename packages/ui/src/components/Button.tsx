@@ -7,13 +7,18 @@ import {
 } from "react-native";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { usePressScale } from "../platform/useMotion";
+import { usePressTarget, type PressHandler } from "../platform/usePressTarget";
 import { useResponsive } from "../platform/useResponsive";
 import { isWeb, webProps } from "../platform/web";
 import { splitIconStyle, useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
 import { getControlHeight, type ControlSize } from "../tokens/scales";
-import { getButtonColors, type ButtonVariant } from "./buttonColors";
+import {
+  getButtonColors,
+  type ButtonTone,
+  type ButtonVariant,
+} from "./buttonColors";
 import { AnimatedPressable } from "./AnimatedPressable";
 import type { IconComponent } from "./icon";
 import { SlotIcon } from "./SlotIcon";
@@ -21,8 +26,21 @@ import { Text } from "./Text";
 
 export type ButtonProps = SlotProps<"Button"> & {
   children: string;
-  onPress?: () => void;
+  /** Gets the event of the press. */
+  onPress?: PressHandler;
+  /**
+   * Keeps every press here, even while the button is disabled or loading. Set it on a
+   * button inside a row or card that opens on press.
+   */
+  stopPropagation?: boolean;
+  /** The browser's tooltip on hover. Phones have none. */
+  title?: string;
   variant?: ButtonVariant;
+  /**
+   * `danger` makes an `outline`, `ghost` or `secondary` button red without filling it.
+   * With `primary` it looks like the `danger` variant.
+   */
+  tone?: ButtonTone;
   size?: ControlSize;
   leftIcon?: IconComponent;
   rightIcon?: IconComponent;
@@ -36,7 +54,9 @@ export type ButtonProps = SlotProps<"Button"> & {
   "aria-controls"?: string;
   /** What the button opens. Web only. */
   "aria-haspopup"?: "menu" | "dialog" | "listbox";
-  /** For a button that stays on or off. */
+  /** For a button that stays on or off. It looks held down while on. */
+  pressed?: boolean;
+  /** The same for screen readers only, when you draw the state yourself. */
   "aria-pressed"?: boolean;
   testID?: string;
   ref?: Ref<ViewInstance>;
@@ -48,7 +68,10 @@ export const FillButtonsContext = createContext(false);
 export const Button = ({
   children,
   onPress,
+  stopPropagation = false,
+  title,
   variant = "primary",
+  tone = "default",
   size = "md",
   leftIcon,
   rightIcon,
@@ -59,7 +82,8 @@ export const Button = ({
   "aria-expanded": ariaExpanded,
   "aria-controls": ariaControls,
   "aria-haspopup": ariaHasPopup,
-  "aria-pressed": ariaPressed,
+  pressed: isOn,
+  "aria-pressed": ariaPressed = isOn,
   styles: slotStyles,
   style,
   testID,
@@ -70,13 +94,23 @@ export const Button = ({
   const slot = useSlots("Button", slotStyles);
   const fill = useContext(FillButtonsContext) || fullWidth;
   const { touch } = useResponsive();
-  const { hovered, pressed, focusVisible, interactionProps } = useInteraction();
-  const focusRing = useFocusRing(focusVisible);
-  const palette = getButtonColors(colors, variant, {
-    hovered,
-    pressed,
-    disabled,
+  const interaction = useInteraction();
+  const { hovered, focusVisible, interactionProps } = interaction;
+  const { targetProps, holdsTouch, handlePress } = usePressTarget({
+    ref,
+    title,
+    stopPropagation,
+    inactive: disabled || loading,
   });
+  const isHeld = interaction.pressed && !holdsTouch;
+  const pressed = isHeld || isOn === true;
+  const focusRing = useFocusRing(focusVisible);
+  const palette = getButtonColors(
+    colors,
+    variant,
+    { hovered, pressed, disabled },
+    tone,
+  );
   const horizontalPadding = getDensityScale(density).space(
     { sm: spacing.md, toolbar: spacing.md, md: spacing.lg, lg: 20 }[size],
   );
@@ -88,6 +122,7 @@ export const Button = ({
     [
       "root",
       variant,
+      tone === "danger" && "dangerTone",
       hovered && "hovered",
       pressed && "pressed",
       disabled && "disabled",
@@ -106,7 +141,7 @@ export const Button = ({
     style,
   );
   const pressScale = usePressScale(
-    pressed,
+    isHeld,
     StyleSheet.flatten(frame)?.transform,
   );
   return (
@@ -118,15 +153,14 @@ export const Button = ({
           "aria-haspopup": ariaHasPopup,
           "aria-pressed": ariaPressed,
         })}
-        ref={ref}
+        {...targetProps}
         role="button"
         aria-label={ariaLabel ?? children}
         aria-busy={loading}
         aria-expanded={ariaExpanded}
         // Phones have no "pressed" state, so they say "selected".
         aria-selected={isWeb ? undefined : ariaPressed}
-        disabled={disabled || loading}
-        onPress={onPress}
+        onPress={handlePress(onPress)}
         testID={testID}
         style={[frame, pressScale]}
       >

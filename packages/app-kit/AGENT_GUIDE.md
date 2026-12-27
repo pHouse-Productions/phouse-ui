@@ -21,7 +21,7 @@ Neither package has a router, sign-in or HTTP client. Pass your own functions in
 ## Setup
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.2
+npm install github:pHouse-Productions/phouse-ui#v0.1.3
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
 ```
@@ -278,7 +278,7 @@ const JobsScreen = () => {
   `initialActiveRowId`, `detailWidth` (420), `children` (between filters and table),
   `filterBarProps`, `styles` (`root`, `content`, `detail`) and `style`.
 - `filterBarProps` takes `searchable`, `searchDebounceMs`, `presentation`, `activeFilters`,
-  `styles` and `style` of the `FilterBar`. `activeFilters` is `"clear"` by default, so an
+  `chipLayout`, `trayLabel`, `styles` and `style` of the `FilterBar`. `activeFilters` is `"clear"` by default, so an
   active filter shows once, on its chip. Phones get one button for all filters.
 
 ## QueryState
