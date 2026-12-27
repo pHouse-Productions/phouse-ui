@@ -1204,12 +1204,14 @@ header and scrolling, as above.
 
 **Header actions.** Below 768px, `RecordDetailView` keeps the header to one vertically
 centered row: back button (if present), single-line truncated title (full title preserved
-for screen readers), `aiAction` icon, at most one promoted action (`primaryAction`, else
-the highest-`priority` item in `secondaryActions`, icon-only when it has an `icon`), the
-"More" button, and the drawer close button. Remaining actions move to the front of "More"
-in priority order, preserving `href`, `onPress`, `destructive`, `disabled` and `icon`.
-From 768px, `aiAction`, `secondaryActions` and `primaryAction` show their full labels on
-the title row.
+for screen readers), `aiAction` icon, at most one promoted action with an `icon`
+(`primaryAction`, else the highest-`priority` non-destructive item in `secondaryActions`,
+rendered icon-only), the "More" button, and the drawer close button. Actions without an
+`icon` (including an iconless `primaryAction`) and any remaining actions move to the front
+of "More" (`primaryAction` before `secondaryActions` before `overflowActions`),
+preserving `href`, `onPress`, `destructive`, `disabled` and `icon`. From 768px,
+`aiAction`, `secondaryActions` and `primaryAction` show their full labels on the title
+row and wrap cleanly below the title when space is tight.
 
 `headerExtra` is solely for non-action custom content rendered below the top row (it adds
 no spacing when omitted). Do not put action buttons in `headerExtra`; pass them through

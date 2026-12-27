@@ -5,7 +5,15 @@ import Printer from "lucide-react-native/icons/printer";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Drawer, RecordDetailView, Text, UIProvider } from "../index";
+import {
+  Button,
+  Drawer,
+  IconButton,
+  RecordDetailView,
+  ScreenHeader,
+  Text,
+  UIProvider,
+} from "../index";
 import {
   getRole,
   getTestId,
@@ -122,8 +130,9 @@ describe("RecordDetailView compact mobile header", () => {
     expect(items).toEqual(["Edit", "Print", "Archive"]);
   });
 
-  it("skips destructive secondary actions without priority and renders text buttons without icons", async () => {
+  it("skips destructive secondary actions without priority and demotes iconless actions to More", async () => {
     setWindowWidth(375);
+    const onApprove = vi.fn();
     render(
       app(
         <RecordDetailView
@@ -135,20 +144,68 @@ describe("RecordDetailView compact mobile header", () => {
               icon: Trash2,
               onPress: noop,
             },
-            { label: "Approve", onPress: noop },
+            { label: "Approve", onPress: onApprove },
           ]}
+          overflowActions={[{ label: "Export", onPress: noop }]}
         />,
       ),
     );
 
-    expect(rowButtons()).toEqual(["Approve", "More actions"]);
-    expect(getRole("button", "Approve").textContent).toBe("Approve");
+    expect(rowButtons()).toEqual(["More actions"]);
     press(getTestId("detail-more"));
     await wait();
     const items = [
       ...getRole("menu", "More actions").querySelectorAll('[role="menuitem"]'),
     ].map((el) => el.getAttribute("aria-label"));
-    expect(items).toEqual(["Delete permit"]);
+    expect(items).toEqual(["Approve", "Export", "Delete permit"]);
+    press(getRole("menuitem", "Approve"));
+    expect(onApprove).toHaveBeenCalledTimes(1);
+  });
+
+  it("demotes iconless primaryAction ahead of secondaryActions and promotes highest-priority icon action on narrow widths", async () => {
+    setWindowWidth(390);
+    const onComplete = vi.fn();
+    const onPrint = vi.fn();
+    render(
+      app(
+        <RecordDetailView
+          title={longTitle}
+          onBack={noop}
+          onClose={noop}
+          aiAction={{ id: "ask", label: "Ask AI", onPress: noop }}
+          primaryAction={{ label: "Mark as complete", onPress: onComplete }}
+          secondaryActions={[
+            {
+              label: "Print / PDF Safety Packet",
+              onPress: onPrint,
+              priority: 5,
+            },
+            { label: "Edit", icon: Pencil, priority: 10, onPress: noop },
+          ]}
+          overflowActions={[{ label: "Archive", onPress: noop }]}
+        />,
+      ),
+    );
+
+    expect(rowButtons()).toEqual([
+      "Back",
+      "Ask AI",
+      "Edit",
+      "More actions",
+      "Close",
+    ]);
+    press(getTestId("detail-more"));
+    await wait();
+    const items = [
+      ...getRole("menu", "More actions").querySelectorAll('[role="menuitem"]'),
+    ].map((el) => el.getAttribute("aria-label"));
+    expect(items).toEqual([
+      "Mark as complete",
+      "Print / PDF Safety Packet",
+      "Archive",
+    ]);
+    press(getRole("menuitem", "Mark as complete"));
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
   it("prepends demoted actions to More and preserves href, onPress, disabled, destructive, and icon", async () => {
@@ -343,27 +400,106 @@ describe("RecordDetailView compact mobile header", () => {
     expect(getTestId("detail-header-row").contains(extra)).toBe(false);
   });
 
-  it("preserves v0.1.4 callers without aiAction or priority", async () => {
-    setWindowWidth(390);
-    render(
+  it("applies minWidth: 0 on HeaderTitle only when lines is defined and keeps headerExtra as a wrapping row", () => {
+    setWindowWidth(1440);
+    const { rerender } = render(
       app(
         <RecordDetailView
-          title="Pump swap"
-          subtitle="Site 4"
-          status={{ label: "Open", tone: "accent" }}
-          primaryAction={{ label: "Open page", href: "/jobs/7" }}
-          overflowActions={[
-            { label: "Delete", variant: "danger", onPress: noop },
-          ]}
+          title={longTitle}
+          headerExtra={
+            <>
+              <IconButton
+                icon={Printer}
+                size="sm"
+                variant="ghost"
+                aria-label="Print"
+              />
+              <Button size="sm" variant="secondary">
+                Ask AI
+              </Button>
+            </>
+          }
         />,
       ),
     );
 
-    expect(rowButtons()).toEqual(["Open page", "More actions"]);
-    expect(getRole("link", "Open page").getAttribute("href")).toBe("/jobs/7");
-    press(getTestId("detail-more"));
-    await wait();
-    const dangerItem = getRole("menuitem", "Delete");
-    expect(dangerItem).toBeTruthy();
+    expect(getComputedStyle(getTestId("detail-title")).minWidth).not.toBe(
+      "0px",
+    );
+    const extraStyle = getComputedStyle(getTestId("detail-header-extra"));
+    expect(extraStyle.flexDirection).toBe("row");
+    expect(extraStyle.flexWrap).toBe("wrap");
+    expect(extraStyle.alignItems).toBe("center");
+    expect(extraStyle.columnGap || extraStyle.gap).toBe("8px");
+
+    setWindowWidth(375);
+    rerender(app(<RecordDetailView title={longTitle} />));
+    const narrowTitleStyle = getComputedStyle(getTestId("detail-title"));
+    expect(narrowTitleStyle.minWidth).toBe("0px");
+    expect(narrowTitleStyle.whiteSpace).toBe("nowrap");
+    expect(narrowTitleStyle.textOverflow).toBe("ellipsis");
+
+    rerender(app(<ScreenHeader title={longTitle} />));
+    const screenHeaderTitleStyle = getComputedStyle(getTestId("header-title"));
+    expect(screenHeaderTitleStyle.minWidth).toBe("0px");
+    expect(screenHeaderTitleStyle.whiteSpace).toBe("nowrap");
+  });
+
+  it("preserves v0.1.4 callers without aiAction or priority", async () => {
+    const assign = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      value: { ...originalLocation, assign },
+      configurable: true,
+    });
+    try {
+      setWindowWidth(390);
+      const { rerender } = render(
+        app(
+          <RecordDetailView
+            title="Pump swap"
+            subtitle="Site 4"
+            status={{ label: "Open", tone: "accent" }}
+            primaryAction={{ label: "Open page", href: "/jobs/7" }}
+            overflowActions={[
+              { label: "Delete", variant: "danger", onPress: noop },
+            ]}
+          />,
+        ),
+      );
+
+      expect(rowButtons()).toEqual(["More actions"]);
+      press(getTestId("detail-more"));
+      await wait();
+      const items = [
+        ...getRole("menu", "More actions").querySelectorAll(
+          '[role="menuitem"]',
+        ),
+      ].map((el) => el.getAttribute("aria-label"));
+      expect(items).toEqual(["Open page", "Delete"]);
+      press(getRole("menuitem", "Open page"));
+      expect(assign).toHaveBeenCalledExactlyOnceWith("/jobs/7");
+
+      setWindowWidth(1280);
+      rerender(
+        app(
+          <RecordDetailView
+            title="Pump swap"
+            subtitle="Site 4"
+            status={{ label: "Open", tone: "accent" }}
+            primaryAction={{ label: "Open page", href: "/jobs/7" }}
+            overflowActions={[
+              { label: "Delete", variant: "danger", onPress: noop },
+            ]}
+          />,
+        ),
+      );
+      expect(getRole("link", "Open page").getAttribute("href")).toBe("/jobs/7");
+    } finally {
+      Object.defineProperty(window, "location", {
+        value: originalLocation,
+        configurable: true,
+      });
+    }
   });
 });

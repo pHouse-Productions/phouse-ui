@@ -82,7 +82,7 @@ export const HeaderTitle = ({
       accessibilityLabel={children || undefined}
       aria-label={children || undefined}
       onLayout={() => updateTooltip()}
-      style={[titleBase, style]}
+      style={[titleBase, lines !== undefined && titleClamped, style]}
       testID={testID}
     >
       {children}
@@ -90,4 +90,5 @@ export const HeaderTitle = ({
   );
 };
 
-const titleBase = { flexShrink: 1, minWidth: 0 } as const;
+const titleBase = { flexShrink: 1 } as const;
+const titleClamped = { minWidth: 0 } as const;
