@@ -73,10 +73,22 @@ type FieldBase<Name extends string> = {
   fullWidth?: boolean;
 };
 
-/** What controls hold while someone edits. Built-in numbers stay text until parsed. */
+export type RecordFormDraftValue<
+  TValues extends Readonly<Record<string, unknown>> = Record<
+    string,
+    string | boolean
+  >,
+> = [keyof TValues & string] extends [never]
+  ? string | boolean
+  : string | boolean | TValues[keyof TValues & string];
+
+/** What controls hold while someone edits. Defaults to `Record<string, string | boolean>`; pass `TValues` for richer custom field values. */
 export type RecordFormDraft<
-  TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
-> = Readonly<Partial<Record<keyof TValues & string, unknown>>>;
+  TValues extends Readonly<Record<string, unknown>> = Record<
+    string,
+    string | boolean
+  >,
+> = Readonly<Record<string, RecordFormDraftValue<TValues>>>;
 
 type RecordFormCustomFieldBase<Name extends string = string> =
   FieldBase<Name> & {
@@ -191,13 +203,20 @@ export const areValuesEqual = (
   );
 };
 
-export const createDraft = <
-  TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
+export function createDraft<
+  TValues extends Readonly<Record<string, unknown>> = Record<
+    string,
+    string | boolean
+  >,
 >(
-  fields: readonly RecordFormField<keyof TValues & string>[],
+  fields: readonly RecordFormField[],
+  initialValues?: Readonly<Record<string, unknown>>,
+): RecordFormDraft<TValues>;
+export function createDraft(
+  fields: readonly RecordFormField[],
   initialValues: Readonly<Record<string, unknown>> = {},
-): RecordFormDraft<TValues> => {
-  const out: Partial<Record<keyof TValues & string, unknown>> = {};
+): Readonly<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
   for (const field of fields) {
     const value = initialValues[field.name];
     if (field.kind === "custom")
@@ -208,7 +227,7 @@ export const createDraft = <
         value === null || value === undefined ? "" : String(value);
   }
   return out;
-};
+}
 
 /** Reads "1,250.50" as 1250.5. Returns undefined when blank, NaN when invalid. */
 export const parseNumber = (text: string): number | undefined => {
@@ -224,7 +243,7 @@ export const parseNumber = (text: string): number | undefined => {
 export const coerceDraft = (
   schema: RecordFormSchema,
   fields: readonly RecordFormField[],
-  draft: RecordFormDraft,
+  draft: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> =>
   Object.fromEntries(
     fields.map((field) => {
@@ -273,7 +292,7 @@ const zod3Default =
 const describeIssue = (
   issue: RawIssue,
   field: RecordFormField,
-  draft: RecordFormDraft,
+  draft: Readonly<Record<string, unknown>>,
 ): string | undefined => {
   const label = field.label.toLowerCase();
   const value = draft[field.name];
@@ -310,7 +329,7 @@ const describeIssue = (
 export const validateDraft = <Schema extends RecordFormSchema>(
   schema: Schema,
   fields: readonly RecordFormField[],
-  draft: RecordFormDraft,
+  draft: Readonly<Record<string, unknown>>,
 ): RecordFormResult<RecordFormOutput<Schema>> => {
   const fieldAt = (path: readonly PropertyKey[] | undefined) =>
     fields.find(({ name }) => name === path?.[0]);

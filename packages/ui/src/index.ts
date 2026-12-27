@@ -386,6 +386,7 @@ export {
   validateDraft,
   type RecordFormCustomField,
   type RecordFormDraft,
+  type RecordFormDraftValue,
   type RecordFormErrors,
   type RecordFormField,
   type RecordFormFieldRenderProps,

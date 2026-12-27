@@ -1,12 +1,12 @@
-import { type AiAttachment, type AiFillInput, type AiFillNoticeItem, type AiFillResult, type AiFillTurn } from "../components/aiFillModel.js";
-import { type RecordFormField } from "../components/recordFormModel.js";
+import { type AiAttachment, type AiFillInput, type AiFillNoticeItem, type AiFillResult, type AiFillTurn, type AiProposals } from "../components/aiFillModel.js";
+import { type RecordFormDraftValue, type RecordFormField } from "../components/recordFormModel.js";
 export type AiFormFillMode = "review" | "apply";
-export type UseAiFormFillOptions<Name extends string> = {
+export type UseAiFormFillOptions<Name extends string, TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = {
     fields: readonly RecordFormField<Name>[];
     /** What the form holds now, such as `useRecordForm().draft`. */
-    values: Readonly<Record<string, unknown>>;
+    values: TValues;
     /** Writes a field, such as `useRecordForm().setValue`. */
-    onChange: (name: Name, value: unknown) => void;
+    onChange: (name: Name, value: RecordFormDraftValue<TValues>) => void;
     /** Your backend. A rejected promise sets `error`. */
     onAiFill?: (input: AiFillInput) => Promise<AiFillResult>;
     /** `review` keeps per-field Accept/Undo badges. `apply` applies immediately with Undo. */
@@ -16,14 +16,9 @@ export type UseAiFormFillOptions<Name extends string> = {
     /** Baseline values considered "default" during follow-up turns. */
     defaultValues?: Readonly<Record<string, unknown>>;
 };
-/**
- * Suggested values for a form. Supports iterative follow-up turns that update
- * blank, default or AI-filled keys while preserving user-edited keys, built-in
- * apply-then-undo snapshots, and structured notices.
- */
-export declare const useAiFormFill: <Name extends string>({ fields, values, onChange, onAiFill, mode, userEditedKeys: controlledUserEdited, defaultValues, }: UseAiFormFillOptions<Name>) => {
+export type AiFormFill<Name extends string = string, TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = {
     prompt: string;
-    setPrompt: import("react").Dispatch<import("react").SetStateAction<string>>;
+    setPrompt: (value: string) => void;
     attachments: readonly AiAttachment[];
     addAttachment: (attachment: AiAttachment) => void;
     removeAttachment: (id: string) => void;
@@ -37,7 +32,7 @@ export declare const useAiFormFill: <Name extends string>({ fields, values, onCh
     /** Sends the last request again. */
     retry: () => Promise<boolean>;
     /** Suggestions nobody has settled yet, by field. */
-    proposals: Readonly<Record<string, import("../index.js").AiProposal>>;
+    proposals: AiProposals<RecordFormDraftValue<TValues>>;
     pendingCount: number;
     /** Keeps the value. Call it too when a person accepts a suggestion. */
     acceptField: (name: Name) => void;
@@ -50,11 +45,11 @@ export declare const useAiFormFill: <Name extends string>({ fields, values, onCh
     turnCount: number;
     isFollowUp: boolean;
     /** Keys currently protected from follow-up overwrites and undo. */
-    userEditedKeys: Set<string>;
+    userEditedKeys: ReadonlySet<string>;
     markUserEdited: (name: Name) => void;
     unmarkUserEdited: (name: Name) => void;
     /** Keys filled by AI that may be refined on follow-up turns. */
-    aiFilledKeys: ReadonlySet<Name>;
+    aiFilledKeys: ReadonlySet<string>;
     /** Structured warnings, unmatched items and ambiguities from the last fill. */
     notices: readonly AiFillNoticeItem[];
     dismissNotice: (id: string) => void;
@@ -67,4 +62,9 @@ export declare const useAiFormFill: <Name extends string>({ fields, values, onCh
     /** Clears history, notices, snapshots, proposals and tracked edits. */
     reset: () => void;
 };
-export type AiFormFill<Name extends string = string> = ReturnType<typeof useAiFormFill<Name>>;
+/**
+ * Suggested values for a form. Supports iterative follow-up turns that update
+ * blank, default or AI-filled keys while preserving user-edited keys, built-in
+ * apply-then-undo snapshots, and structured notices.
+ */
+export declare function useAiFormFill<Name extends string, TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>>(options: UseAiFormFillOptions<Name, TValues>): AiFormFill<Name, TValues>;

@@ -1,4 +1,4 @@
-import { type RecordFormDraft, type RecordFormField } from "./recordFormModel.js";
+import { type RecordFormField } from "./recordFormModel.js";
 /** A file or image the app passes along. The UI only shows its name. */
 export type AiAttachment = {
     id: string;
@@ -54,24 +54,24 @@ export type AiFillResult = {
     /** Structured warnings, unmatched details or ambiguities for the user. */
     notices?: readonly AiFillNotice[];
 };
-export type AiProposal = {
+export type AiProposal<TValue = string | boolean> = {
     /** What the control shows now. */
-    value: unknown;
+    value: TValue;
     /** What undo brings back. */
-    previousValue: unknown;
+    previousValue: TValue;
     confidence?: number;
     reason?: string;
 };
 /** Open suggestions by field name. */
-export type AiProposals = Readonly<Record<string, AiProposal>>;
+export type AiProposals<TValue = string | boolean> = Readonly<Record<string, AiProposal<TValue>>>;
 /** True when a value counts as blank for follow-up fill rules. */
 export declare const isBlankValue: (value: unknown) => boolean;
 /**
  * Suggestions worth showing. Unknown, disabled and skipped fields, values that
  * do not fit and values already there are dropped.
  */
-export declare const getProposals: (fields: readonly RecordFormField[], draft: RecordFormDraft, result: AiFillResult, options?: {
+export declare const getProposals: (fields: readonly RecordFormField[], draft: Readonly<Record<string, unknown>>, result: AiFillResult, options?: {
     skipKeys?: ReadonlySet<string>;
-}) => AiProposals;
+}) => AiProposals<unknown>;
 /** A draft value in the words the control uses. */
 export declare const describeDraftValue: (field: RecordFormField, value: unknown) => string;

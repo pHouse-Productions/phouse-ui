@@ -1,13 +1,20 @@
 // @vitest-environment happy-dom
 import { act, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 import type { AiFillInput, AiFillResult } from "../components/aiFillModel";
-import type {
-  RecordFormDraft,
-  RecordFormField,
+import {
+  createDraft,
+  type RecordFormDraft,
+  type RecordFormField,
 } from "../components/recordFormModel";
-import { AiFillBar, RecordForm, Text, UIProvider } from "../index";
+import {
+  AiFillBar,
+  RecordForm,
+  Text,
+  UIProvider,
+  useRecordForm,
+} from "../index";
 import { press, render, renderHook, type } from "../testing/render";
 import { useAiFormFill, type AiFormFillMode } from "./useAiFormFill";
 
@@ -302,6 +309,133 @@ describe("useAiFormFill", () => {
     act(() => hook.current.fill.dismissNotice("n2"));
     expect(hook.current.fill.notices.map((n) => n.id)).toEqual(["n1", "n3"]);
   });
+
+  it("fills post-mount loaded records on turn 1 and protects post-turn edits on turn 2", async () => {
+    const onAiFill = vi
+      .fn<Fill>()
+      .mockResolvedValueOnce({
+        fields: { vendor: { value: "Apex Ltd" }, amount: { value: 400 } },
+      })
+      .mockResolvedValueOnce({
+        fields: { vendor: { value: "Ignored" }, amount: { value: 900 } },
+      });
+    const { hook, run } = setup(onAiFill, {
+      initial: {
+        vendor: "",
+        amount: "",
+        site: "north",
+        urgent: false,
+        owner: "Lee",
+      },
+    });
+    // Record arrives asynchronously after mount, before Turn 1.
+    act(() =>
+      hook.current.setValues((current) => ({
+        ...current,
+        vendor: "Loaded Vendor",
+      })),
+    );
+    await run("Turn 1");
+    expect(onAiFill.mock.calls[0]?.[0]).toEqual({ prompt: "Turn 1" });
+    expect(hook.current.values).toMatchObject({
+      vendor: "Apex Ltd",
+      amount: "400",
+    });
+    // Manual edit after Turn 1 is protected on Turn 2.
+    act(() =>
+      hook.current.setValues((current) => ({
+        ...current,
+        vendor: "My Vendor",
+      })),
+    );
+    await run("Turn 2");
+    expect(hook.current.values).toMatchObject({
+      vendor: "My Vendor",
+      amount: "900",
+    });
+  });
+
+  it("undoes to undefined when a custom field had no initial or default value", async () => {
+    const customFields: RecordFormField<"tags">[] = [
+      { name: "tags", label: "Tags", kind: "custom" },
+    ];
+    const onAiFill = vi
+      .fn<Fill>()
+      .mockResolvedValueOnce({ fields: { tags: { value: ["t1"] } } })
+      .mockResolvedValueOnce({ fields: { tags: { value: ["t2"] } } });
+    const { hook, run } = setup(onAiFill, {
+      initial: {},
+      formFields: customFields,
+    });
+    await run("First tag");
+    await run("Second tag");
+    expect(hook.current.values["tags"]).toEqual(["t2"]);
+    act(() => hook.current.fill.undoField("tags"));
+    expect(hook.current.values["tags"]).toBeUndefined();
+  });
+
+  it("preserves v0.1.3 string | boolean types while supporting opt-in rich types", () => {
+    const checkBackwardCompat = () => {
+      const [values, setValues] = useState<Record<string, string | boolean>>({
+        a: "",
+      });
+      useAiFormFill({
+        fields: [{ name: "a", label: "A", type: "text" }],
+        values,
+        onAiFill: async () => ({ fields: {} }),
+        onChange: (name, value) => {
+          expectTypeOf(value).toEqualTypeOf<string | boolean>();
+          setValues((current) => ({ ...current, [name]: value }));
+        },
+      });
+      const explicitHandler = (_name: "a", _value: string | boolean) => {};
+      useAiFormFill({
+        fields: [{ name: "a", label: "A", type: "text" }],
+        values: { a: "" },
+        onChange: explicitHandler,
+      });
+      const schema = z.object({ name: z.string(), tags: z.array(z.string()) });
+      const v013Form = useRecordForm({
+        schema,
+        fields: [
+          { name: "name", label: "Name", type: "text" },
+          { name: "tags", label: "Tags", kind: "custom" },
+        ],
+        onSubmit: () => {},
+      });
+      expectTypeOf(v013Form.draft["name"]).toEqualTypeOf<
+        string | boolean | undefined
+      >();
+      const builtInDraft: Record<string, string | boolean> = createDraft([
+        { name: "name", label: "Name", type: "text" },
+      ]);
+      const richForm = useRecordForm<
+        typeof schema,
+        { name: string; tags: string[] }
+      >({
+        schema,
+        fields: [
+          { name: "name", label: "Name", type: "text" },
+          { name: "tags", label: "Tags", kind: "custom" },
+        ],
+        onSubmit: () => {},
+      });
+      expectTypeOf(richForm.draft["tags"]).toEqualTypeOf<
+        string | boolean | string[] | undefined
+      >();
+      const [richValues, setRichValues] = useState<Record<string, unknown>>({
+        tags: [],
+      });
+      useAiFormFill({
+        fields: [{ name: "tags", label: "Tags", kind: "custom" }],
+        values: richValues,
+        onChange: (name, value) =>
+          setRichValues((current) => ({ ...current, [name]: value })),
+      });
+      return builtInDraft;
+    };
+    expect(typeof checkBackwardCompat).toBe("function");
+  });
 });
 
 describe("AiFillBar notices, undo bar, and composerExtras", () => {
@@ -392,5 +526,118 @@ describe("RecordForm with onAiFill", () => {
       vendor: "Summit",
       amount: 1300,
     });
+  });
+
+  it("includes pre-typed fields in turn 1 suggestions and lets Undo restore them", async () => {
+    render(
+      <UIProvider reducedMotion>
+        <RecordForm
+          schema={z.object({ vendor: z.string() })}
+          fields={[{ name: "vendor", label: "Vendor", type: "text" }]}
+          onSubmit={vi.fn()}
+          onAiFill={async () => ({
+            fields: { vendor: { value: "Apex Ltd" } },
+          })}
+        />
+      </UIProvider>,
+    );
+    const vendorInput = byTestId("field-vendor") as HTMLInputElement;
+    type(vendorInput, "apx");
+    type(byTestId("ai-fill-prompt"), "Vendor email");
+    await act(async () => press(byTestId("ai-fill-submit")));
+    expect(vendorInput.value).toBe("Apex Ltd");
+    expect(byTestId("suggestion-vendor")?.textContent).toContain("Was apx");
+    press(byTestId("undo-vendor"));
+    expect(vendorInput.value).toBe("apx");
+  });
+
+  it.each(["review", "apply"] as const)(
+    "resets AI fill state after resetOnSubmit in %s mode",
+    async (mode) => {
+      const onAiFill = vi
+        .fn<Fill>()
+        .mockResolvedValueOnce({
+          fields: { vendor: { value: "Apex" }, amount: { value: 100 } },
+        })
+        .mockResolvedValueOnce({
+          fields: { vendor: { value: "Beacon" }, amount: { value: 250 } },
+        });
+      render(
+        <UIProvider reducedMotion>
+          <RecordForm
+            schema={z.object({ vendor: z.string(), amount: z.number() })}
+            fields={[
+              { name: "vendor", label: "Vendor", type: "text" },
+              { name: "amount", label: "Amount", type: "number" },
+            ]}
+            resetOnSubmit
+            aiFill={{ mode }}
+            onSubmit={vi.fn()}
+            onAiFill={onAiFill}
+          />
+        </UIProvider>,
+      );
+      type(byTestId("ai-fill-prompt"), "first record");
+      await act(async () => press(byTestId("ai-fill-submit")));
+      type(byTestId("field-vendor"), "Apex Edited");
+      if (mode === "review") press(byTestId("ai-accept-all"));
+      await act(async () => press(byTestId("form-submit")));
+      expect(byTestId("ai-fill-undo-bar")).toBeNull();
+      expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("");
+
+      type(byTestId("ai-fill-prompt"), "second record");
+      await act(async () => press(byTestId("ai-fill-submit")));
+      expect(onAiFill.mock.calls[1]?.[0]).toEqual({ prompt: "second record" });
+      expect((byTestId("field-vendor") as HTMLInputElement).value).toBe(
+        "Beacon",
+      );
+      expect((byTestId("field-amount") as HTMLInputElement).value).toBe("250");
+    },
+  );
+
+  it("resets AI fill state when a controlled form calls reset()", async () => {
+    const onAiFill = vi
+      .fn<Fill>()
+      .mockResolvedValueOnce({
+        fields: { vendor: { value: "Apex" } },
+      })
+      .mockResolvedValueOnce({
+        fields: { vendor: { value: "Beacon" } },
+      });
+    const schema = z.object({ vendor: z.string() });
+    const formFields: RecordFormField<"vendor">[] = [
+      { name: "vendor", label: "Vendor", type: "text" },
+    ];
+    let formReset = () => {};
+    const Demo = () => {
+      const form = useRecordForm({
+        schema,
+        fields: formFields,
+        onSubmit: vi.fn(),
+      });
+      formReset = form.reset;
+      return (
+        <UIProvider reducedMotion>
+          <RecordForm
+            schema={schema}
+            fields={formFields}
+            form={form}
+            aiFill={{ mode: "apply" }}
+            onAiFill={onAiFill}
+          />
+        </UIProvider>
+      );
+    };
+    render(<Demo />);
+    type(byTestId("ai-fill-prompt"), "first");
+    await act(async () => press(byTestId("ai-fill-submit")));
+    expect(byTestId("ai-fill-undo-bar")).toBeTruthy();
+
+    act(() => formReset());
+    expect(byTestId("ai-fill-undo-bar")).toBeNull();
+    type(byTestId("ai-fill-prompt"), "second");
+    await act(async () => press(byTestId("ai-fill-submit")));
+    expect(onAiFill.mock.calls[1]?.[0]).toEqual({ prompt: "second" });
+    expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("Beacon");
   });
 });

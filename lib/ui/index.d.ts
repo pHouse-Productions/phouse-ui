@@ -100,7 +100,7 @@ export type { RecordBulkAction } from "./components/recordTableParts.js";
 export { columnFloors, getColumnFloor, getTableLayout, type TableLayout, } from "./components/tableLayout.js";
 export { filterRows, queryRows, searchRows, sortRows, toggleSort, type FilterSelection, type QueryColumn, type RecordFilter, type RecordValue, type SortDirection, type SortState, } from "./components/recordQuery.js";
 export { RecordForm, type RecordFormProps } from "./components/RecordForm.js";
-export { areValuesEqual, createDraft, validateDraft, type RecordFormCustomField, type RecordFormDraft, type RecordFormErrors, type RecordFormField, type RecordFormFieldRenderProps, type RecordFormResult, type RecordFormInput, type RecordFormOutput, type RecordFormSchema, } from "./components/recordFormModel.js";
+export { areValuesEqual, createDraft, validateDraft, type RecordFormCustomField, type RecordFormDraft, type RecordFormDraftValue, type RecordFormErrors, type RecordFormField, type RecordFormFieldRenderProps, type RecordFormResult, type RecordFormInput, type RecordFormOutput, type RecordFormSchema, } from "./components/recordFormModel.js";
 export { ResponsiveGrid, resolveColumns, useOwnWidth, type GridColumns, type ResponsiveGridProps, } from "./components/ResponsiveGrid.js";
 export { FilterBar, type FilterBarProps } from "./components/FilterBar.js";
 export { SearchableFilter, type SearchableFilterProps, type SearchableFilterSelection, } from "./components/SearchableFilter.js";

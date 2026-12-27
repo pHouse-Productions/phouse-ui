@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref } from "react";
 import { type ScrollViewInstance } from "react-native";
 import { type UseAiFormFillOptions } from "../hooks/useAiFormFill.js";
 import { type RecordFormState, type UseRecordFormOptions } from "../hooks/useRecordForm.js";
@@ -6,8 +6,8 @@ import { type SlotProps } from "../theme/slots.js";
 import { type AiFillBarOptions } from "./AiFillBar.js";
 import type { RecordFormFieldRenderProps, RecordFormInput, RecordFormSchema } from "./recordFormModel.js";
 import { type GridColumns } from "./ResponsiveGrid.js";
-export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = RecordFormInput<Schema>> = Omit<UseRecordFormOptions<Schema, TValues>, "onInvalid" | "onSubmit"> & ({
-    onSubmit: UseRecordFormOptions<Schema, TValues>["onSubmit"];
+export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>> = Omit<UseRecordFormOptions<Schema>, "onInvalid" | "onSubmit"> & ({
+    onSubmit: UseRecordFormOptions<Schema>["onSubmit"];
     form?: undefined;
 } | {
     /**
@@ -44,4 +44,4 @@ export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Rea
     /** More controls above the buttons, such as a `FileField`. */
     children?: ReactNode;
 };
-export declare const RecordForm: <Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = RecordFormInput<Schema>>({ onCancel, submitLabel, cancelLabel, onAiFill, aiFill, renderField, columns, scrollRef, scrollEnabled, footerSlot, keyboardToolbar, waitingFor, children, form: givenForm, onSubmit, styles: slotStyles, style, ...options }: RecordFormProps<Schema, TValues>) => import("react").JSX.Element;
+export declare const RecordForm: <Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>>({ onCancel, submitLabel, cancelLabel, onAiFill, aiFill, renderField, columns, scrollRef, scrollEnabled, footerSlot, keyboardToolbar, waitingFor, children, form: givenForm, onSubmit, styles: slotStyles, style, ...options }: RecordFormProps<Schema, TValues>) => import("react").JSX.Element;

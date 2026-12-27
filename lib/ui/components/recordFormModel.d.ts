@@ -73,8 +73,9 @@ type FieldBase<Name extends string> = {
     /** Spans all columns when `RecordForm` renders in a responsive grid. */
     fullWidth?: boolean;
 };
-/** What controls hold while someone edits. Built-in numbers stay text until parsed. */
-export type RecordFormDraft<TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>> = Readonly<Partial<Record<keyof TValues & string, unknown>>>;
+export type RecordFormDraftValue<TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = [keyof TValues & string] extends [never] ? string | boolean : string | boolean | TValues[keyof TValues & string];
+/** What controls hold while someone edits. Defaults to `Record<string, string | boolean>`; pass `TValues` for richer custom field values. */
+export type RecordFormDraft<TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = Readonly<Record<string, RecordFormDraftValue<TValues>>>;
 type RecordFormCustomFieldBase<Name extends string = string> = FieldBase<Name> & {
     kind: "custom";
     type?: "custom";
@@ -146,7 +147,7 @@ export type RecordFormResult<Output> = {
 };
 /** Cycle-safe structural equality for primitives, Dates, arrays and plain objects. */
 export declare const areValuesEqual: (a: unknown, b: unknown, seen?: WeakMap<object, WeakSet<object>>) => boolean;
-export declare const createDraft: <TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>>(fields: readonly RecordFormField<keyof TValues & string>[], initialValues?: Readonly<Record<string, unknown>>) => RecordFormDraft<TValues>;
+export declare function createDraft<TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>>(fields: readonly RecordFormField[], initialValues?: Readonly<Record<string, unknown>>): RecordFormDraft<TValues>;
 /** Reads "1,250.50" as 1250.5. Returns undefined when blank, NaN when invalid. */
 export declare const parseNumber: (text: string) => number | undefined;
 /**
@@ -154,6 +155,6 @@ export declare const parseNumber: (text: string) => number | undefined;
  * so `z.email().optional()` accepts it and `.default()` applies. A blank date or
  * time becomes null when the schema only allows that. Custom fields pass through.
  */
-export declare const coerceDraft: (schema: RecordFormSchema, fields: readonly RecordFormField[], draft: RecordFormDraft) => Record<string, unknown>;
-export declare const validateDraft: <Schema extends RecordFormSchema>(schema: Schema, fields: readonly RecordFormField[], draft: RecordFormDraft) => RecordFormResult<RecordFormOutput<Schema>>;
+export declare const coerceDraft: (schema: RecordFormSchema, fields: readonly RecordFormField[], draft: Readonly<Record<string, unknown>>) => Record<string, unknown>;
+export declare const validateDraft: <Schema extends RecordFormSchema>(schema: Schema, fields: readonly RecordFormField[], draft: Readonly<Record<string, unknown>>) => RecordFormResult<RecordFormOutput<Schema>>;
 export {};

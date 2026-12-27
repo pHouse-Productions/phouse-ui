@@ -12,18 +12,25 @@ import {
 } from "../components/aiFillModel";
 import {
   areValuesEqual,
+  type RecordFormDraftValue,
   type RecordFormField,
 } from "../components/recordFormModel";
 import { describeError, useLatestState } from "./useLatestState";
 
 export type AiFormFillMode = "review" | "apply";
 
-export type UseAiFormFillOptions<Name extends string> = {
+export type UseAiFormFillOptions<
+  Name extends string,
+  TValues extends Readonly<Record<string, unknown>> = Record<
+    string,
+    string | boolean
+  >,
+> = {
   fields: readonly RecordFormField<Name>[];
   /** What the form holds now, such as `useRecordForm().draft`. */
-  values: Readonly<Record<string, unknown>>;
+  values: TValues;
   /** Writes a field, such as `useRecordForm().setValue`. */
-  onChange: (name: Name, value: unknown) => void;
+  onChange: (name: Name, value: RecordFormDraftValue<TValues>) => void;
   /** Your backend. A rejected promise sets `error`. */
   onAiFill?: (input: AiFillInput) => Promise<AiFillResult>;
   /** `review` keeps per-field Accept/Undo badges. `apply` applies immediately with Undo. */
@@ -34,12 +41,72 @@ export type UseAiFormFillOptions<Name extends string> = {
   defaultValues?: Readonly<Record<string, unknown>>;
 };
 
+export type AiFormFill<
+  Name extends string = string,
+  TValues extends Readonly<Record<string, unknown>> = Record<
+    string,
+    string | boolean
+  >,
+> = {
+  prompt: string;
+  setPrompt: (value: string) => void;
+  attachments: readonly AiAttachment[];
+  addAttachment: (attachment: AiAttachment) => void;
+  removeAttachment: (id: string) => void;
+  canFill: boolean;
+  isFilling: boolean;
+  error: string | null;
+  /** The last request worked but had nothing new to suggest or report. */
+  foundNothing: boolean;
+  /** Asks for suggestions or follow-up updates. Resolves to true when it worked. */
+  fill: (givenPrompt?: string) => Promise<boolean>;
+  /** Sends the last request again. */
+  retry: () => Promise<boolean>;
+  /** Suggestions nobody has settled yet, by field. */
+  proposals: AiProposals<RecordFormDraftValue<TValues>>;
+  pendingCount: number;
+  /** Keeps the value. Call it too when a person accepts a suggestion. */
+  acceptField: (name: Name) => void;
+  /** Brings back the value from before the suggestion. */
+  undoField: (name: Name) => void;
+  acceptAll: () => void;
+  discardAll: () => void;
+  /** Completed turns in this session. */
+  turns: readonly AiFillTurn[];
+  turnCount: number;
+  isFollowUp: boolean;
+  /** Keys currently protected from follow-up overwrites and undo. */
+  userEditedKeys: ReadonlySet<string>;
+  markUserEdited: (name: Name) => void;
+  unmarkUserEdited: (name: Name) => void;
+  /** Keys filled by AI that may be refined on follow-up turns. */
+  aiFilledKeys: ReadonlySet<string>;
+  /** Structured warnings, unmatched items and ambiguities from the last fill. */
+  notices: readonly AiFillNoticeItem[];
+  dismissNotice: (id: string) => void;
+  clearNotices: () => void;
+  /** True when the most recent applied turn can be reverted. */
+  canUndoApply: boolean;
+  lastAppliedCount: number;
+  undoApply: () => boolean;
+  clearUndo: () => void;
+  /** Clears history, notices, snapshots, proposals and tracked edits. */
+  reset: () => void;
+};
+
 /**
  * Suggested values for a form. Supports iterative follow-up turns that update
  * blank, default or AI-filled keys while preserving user-edited keys, built-in
  * apply-then-undo snapshots, and structured notices.
  */
-export const useAiFormFill = <Name extends string>({
+export function useAiFormFill<
+  Name extends string,
+  TValues extends Readonly<Record<string, unknown>> = Record<
+    string,
+    string | boolean
+  >,
+>(options: UseAiFormFillOptions<Name, TValues>): AiFormFill<Name, TValues>;
+export function useAiFormFill({
   fields,
   values,
   onChange,
@@ -47,20 +114,24 @@ export const useAiFormFill = <Name extends string>({
   mode = "review",
   userEditedKeys: controlledUserEdited,
   defaultValues,
-}: UseAiFormFillOptions<Name>) => {
+}: UseAiFormFillOptions<string, Record<string, unknown>>): AiFormFill<
+  string,
+  Record<string, unknown>
+> {
   const idPrefix = useId();
   const [prompt, setPrompt] = useState("");
   const [attachments, setAttachments] = useState<readonly AiAttachment[]>([]);
   const [isFilling, setFilling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [foundNothing, setFoundNothing] = useState(false);
-  const proposals = useLatestState<AiProposals>({});
-  const internalUserEdited = useLatestState<ReadonlySet<Name>>(new Set());
-  const aiFilledKeys = useLatestState<ReadonlySet<Name>>(new Set());
+  const proposals = useLatestState<AiProposals<unknown>>({});
+  const internalUserEdited = useLatestState<ReadonlySet<string>>(new Set());
+  const aiFilledKeys = useLatestState<ReadonlySet<string>>(new Set());
   const turns = useLatestState<readonly AiFillTurn[]>([]);
-  const snapshots = useLatestState<readonly AiFillSnapshot<Name>[]>([]);
+  const snapshots = useLatestState<readonly AiFillSnapshot<string>[]>([]);
   const notices = useLatestState<readonly AiFillNoticeItem[]>([]);
   const running = useRef(false);
+  const sessionRef = useRef(0);
   const lastInput = useRef<AiFillInput | null>(null);
   const baselineRef = useRef<Readonly<Record<string, unknown>>>(
     defaultValues ?? { ...values },
@@ -94,7 +165,8 @@ export const useAiFormFill = <Name extends string>({
   useEffect(() => {
     const baseline = defaultValues ?? baselineRef.current;
     const prev = lastObservedRef.current;
-    const added: Name[] = [];
+    const hasCompletedTurn = turns.getLatest().length > 0;
+    const added: string[] = [];
     for (const field of fields) {
       const name = field.name;
       const nextValue = values[name];
@@ -106,6 +178,7 @@ export const useAiFormFill = <Name extends string>({
         pendingWritesRef.current.delete(name);
       }
       if (
+        hasCompletedTurn &&
         !areValuesEqual(nextValue, prev[name]) &&
         !isBlankValue(nextValue) &&
         !areValuesEqual(nextValue, baseline[name])
@@ -124,14 +197,16 @@ export const useAiFormFill = <Name extends string>({
     lastObservedRef.current = { ...values };
   }, [values, fields, defaultValues]);
 
+  const getControlledKeys = (): Set<string> =>
+    new Set(latest.current.controlledUserEdited ?? []);
+
   const getProtectedKeys = (): Set<string> => {
     const keys = new Set<string>(internalUserEdited.getLatest());
-    const external = latest.current.controlledUserEdited;
-    if (external) for (const key of external) keys.add(key);
+    for (const key of getControlledKeys()) keys.add(key);
     return keys;
   };
 
-  const writeField = (name: Name, value: unknown) => {
+  const writeField = (name: string, value: unknown) => {
     pendingWritesRef.current.set(name, value);
     latest.current.onChange(name, value);
   };
@@ -140,10 +215,10 @@ export const useAiFormFill = <Name extends string>({
     fields
       .map(({ name }) => name)
       .filter((name) => proposals.getLatest()[name] !== undefined);
-  const settle = (name: Name) =>
+  const settle = (name: string) =>
     proposals.update(({ [name]: _settled, ...rest }) => rest);
 
-  const pruneSnapshotField = (name: Name) => {
+  const pruneSnapshotField = (name: string) => {
     snapshots.update((stack) => {
       const top = stack.at(-1);
       if (!top || !top.appliedFields.includes(name)) return stack;
@@ -153,7 +228,7 @@ export const useAiFormFill = <Name extends string>({
     });
   };
 
-  const markUserEdited = (name: Name) => {
+  const markUserEdited = (name: string) => {
     internalUserEdited.update((current) => new Set([...current, name]));
     aiFilledKeys.update((current) => {
       if (!current.has(name)) return current;
@@ -164,7 +239,7 @@ export const useAiFormFill = <Name extends string>({
     pruneSnapshotField(name);
   };
 
-  const unmarkUserEdited = (name: Name) => {
+  const unmarkUserEdited = (name: string) => {
     internalUserEdited.update((current) => {
       if (!current.has(name)) return current;
       const next = new Set(current);
@@ -173,7 +248,7 @@ export const useAiFormFill = <Name extends string>({
     });
   };
 
-  const undoField = (name: Name) => {
+  const undoField = (name: string) => {
     const proposal = proposals.getLatest()[name];
     if (!proposal) return;
     settle(name);
@@ -213,6 +288,7 @@ export const useAiFormFill = <Name extends string>({
   ): Promise<boolean> => {
     const callback = latest.current.onAiFill;
     if (!callback || running.current) return false;
+    const session = sessionRef.current;
     running.current = true;
     lastInput.current = input;
     setFilling(true);
@@ -220,18 +296,22 @@ export const useAiFormFill = <Name extends string>({
     setFoundNothing(false);
     try {
       const result = await callback(input);
+      if (sessionRef.current !== session) return false;
       const {
         fields: nowFields,
         values: nowValues,
         mode: nowMode,
         defaultValues: nowDefaults,
       } = latest.current;
-      const baseline = nowDefaults ?? baselineRef.current;
       const priorTurns = turns.getLatest();
       const priorAiFilled = aiFilledKeys.getLatest();
-      const protectedKeys = getProtectedKeys();
-      const skipKeys = new Set<string>(protectedKeys);
-      if (priorTurns.length > 0) {
+      let skipKeys: Set<string>;
+      if (priorTurns.length === 0) {
+        if (!nowDefaults) baselineRef.current = { ...nowValues };
+        skipKeys = getControlledKeys();
+      } else {
+        const baseline = nowDefaults ?? baselineRef.current;
+        skipKeys = getProtectedKeys();
         for (const field of nowFields) {
           const val = nowValues[field.name];
           if (
@@ -246,16 +326,15 @@ export const useAiFormFill = <Name extends string>({
 
       const next = getProposals(nowFields, nowValues, result, { skipKeys });
       const earlier = proposals.getLatest();
-      const appliedFields: Name[] = [];
+      const appliedFields: string[] = [];
       const previousValues: Record<string, unknown> = {};
       for (const { name } of nowFields) {
         const proposal = next[name];
         if (!proposal) continue;
-        // Undo goes back to the person's value, not to an older suggestion.
-        const previousValue =
-          earlier[name]?.previousValue !== undefined
-            ? earlier[name].previousValue
-            : proposal.previousValue;
+        // Undo goes back to the person's value (even undefined), not an older suggestion.
+        const previousValue = earlier[name]
+          ? earlier[name].previousValue
+          : proposal.previousValue;
         previousValues[name] = nowValues[name];
         appliedFields.push(name);
         writeField(name, proposal.value);
@@ -284,6 +363,11 @@ export const useAiFormFill = <Name extends string>({
         aiFilledKeys.update(
           (current) => new Set([...current, ...appliedFields]),
         );
+        internalUserEdited.update((current) => {
+          const nextEdited = new Set(current);
+          for (const name of appliedFields) nextEdited.delete(name);
+          return nextEdited;
+        });
       }
 
       const turnNumber = priorTurns.length + 1;
@@ -312,11 +396,14 @@ export const useAiFormFill = <Name extends string>({
       setFoundNothing(!hasOutcome);
       return true;
     } catch (reason) {
+      if (sessionRef.current !== session) return false;
       setError(describeError(reason, "The fields were not filled. Try again."));
       return false;
     } finally {
-      running.current = false;
-      setFilling(false);
+      if (sessionRef.current === session) {
+        running.current = false;
+        setFilling(false);
+      }
     }
   };
 
@@ -341,63 +428,57 @@ export const useAiFormFill = <Name extends string>({
     canFill,
     isFilling,
     error,
-    /** The last request worked but had nothing new to suggest or report. */
     foundNothing,
-    /** Asks for suggestions or follow-up updates. Resolves to true when it worked. */
     fill: async (givenPrompt?: string): Promise<boolean> => {
       if (isFilling) return false;
       const text = (givenPrompt ?? prompt).trim();
       if (text === "" && attachments.length === 0) return false;
       const priorTurns = turns.getLatest();
-      const protectedKeys = getProtectedKeys();
+      const controlledKeys = getControlledKeys();
       const input: AiFillInput = {
         prompt: text,
         ...(attachments.length > 0 && { attachments: [...attachments] }),
-        ...(priorTurns.length > 0 && {
-          turn: priorTurns.length + 1,
-          history: [...priorTurns],
-          currentValues: { ...latest.current.values },
-        }),
-        ...((priorTurns.length > 0 || protectedKeys.size > 0) && {
-          userEditedKeys: [...protectedKeys],
-        }),
+        ...(priorTurns.length > 0
+          ? {
+              turn: priorTurns.length + 1,
+              history: [...priorTurns],
+              currentValues: { ...latest.current.values },
+              userEditedKeys: [...getProtectedKeys()],
+            }
+          : controlledKeys.size > 0 && {
+              userEditedKeys: [...controlledKeys],
+            }),
       };
       return run(input, { clearPrompt: givenPrompt === undefined });
     },
-    /** Sends the last request again. */
     retry: async (): Promise<boolean> =>
       lastInput.current !== null && run(lastInput.current),
-    /** Suggestions nobody has settled yet, by field. */
     proposals: proposals.value,
     pendingCount: Object.keys(proposals.value).length,
-    /** Keeps the value. Call it too when a person accepts a suggestion. */
     acceptField: settle,
-    /** Brings back the value from before the suggestion. */
     undoField,
     acceptAll: () => names().forEach(settle),
     discardAll: () => names().forEach(undoField),
-    /** Completed turns in this session. */
     turns: turns.value,
     turnCount: turns.value.length,
     isFollowUp: turns.value.length > 0,
-    /** Keys currently protected from follow-up overwrites and undo. */
     userEditedKeys: protectedView,
     markUserEdited,
     unmarkUserEdited,
-    /** Keys filled by AI that may be refined on follow-up turns. */
     aiFilledKeys: aiFilledKeys.value,
-    /** Structured warnings, unmatched items and ambiguities from the last fill. */
     notices: notices.value,
     dismissNotice: (id: string) =>
       notices.update((current) => current.filter((item) => item.id !== id)),
     clearNotices: () => notices.update(() => []),
-    /** True when the most recent applied turn can be reverted. */
     canUndoApply: topSnapshot !== undefined,
     lastAppliedCount: topSnapshot?.appliedFields.length ?? 0,
     undoApply,
     clearUndo: () => snapshots.update(() => []),
-    /** Clears history, notices, snapshots, proposals and tracked edits. */
     reset: () => {
+      sessionRef.current += 1;
+      running.current = false;
+      lastInput.current = null;
+      setFilling(false);
       setPrompt("");
       setAttachments([]);
       setError(null);
@@ -415,8 +496,4 @@ export const useAiFormFill = <Name extends string>({
       lastObservedRef.current = { ...latest.current.values };
     },
   };
-};
-
-export type AiFormFill<Name extends string = string> = ReturnType<
-  typeof useAiFormFill<Name>
->;
+}

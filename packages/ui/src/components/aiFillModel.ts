@@ -4,11 +4,7 @@ import {
   isDateOnly,
   isTimeOnly,
 } from "../utils/dateOnly";
-import {
-  areValuesEqual,
-  type RecordFormDraft,
-  type RecordFormField,
-} from "./recordFormModel";
+import { areValuesEqual, type RecordFormField } from "./recordFormModel";
 
 /** A file or image the app passes along. The UI only shows its name. */
 export type AiAttachment = {
@@ -78,16 +74,18 @@ export type AiFillResult = {
   notices?: readonly AiFillNotice[];
 };
 
-export type AiProposal = {
+export type AiProposal<TValue = string | boolean> = {
   /** What the control shows now. */
-  value: unknown;
+  value: TValue;
   /** What undo brings back. */
-  previousValue: unknown;
+  previousValue: TValue;
   confidence?: number;
   reason?: string;
 };
 /** Open suggestions by field name. */
-export type AiProposals = Readonly<Record<string, AiProposal>>;
+export type AiProposals<TValue = string | boolean> = Readonly<
+  Record<string, AiProposal<TValue>>
+>;
 
 /** True when a value counts as blank for follow-up fill rules. */
 export const isBlankValue = (value: unknown): boolean =>
@@ -129,11 +127,11 @@ const toDraftValue = (field: RecordFormField, value: AiFieldValue): unknown => {
  */
 export const getProposals = (
   fields: readonly RecordFormField[],
-  draft: RecordFormDraft,
+  draft: Readonly<Record<string, unknown>>,
   result: AiFillResult,
   options?: { skipKeys?: ReadonlySet<string> },
-): AiProposals => {
-  const proposals: Record<string, AiProposal> = {};
+): AiProposals<unknown> => {
+  const proposals: Record<string, AiProposal<unknown>> = {};
   for (const field of fields) {
     if (options?.skipKeys?.has(field.name)) continue;
     const suggestion = result.fields[field.name];

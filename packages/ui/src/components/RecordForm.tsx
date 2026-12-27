@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import {
   useAiFormFill,
@@ -40,11 +40,11 @@ import { TimeField } from "./TimeField";
 
 export type RecordFormProps<
   Schema extends RecordFormSchema,
-  TValues extends Readonly<Record<string, unknown>> = RecordFormInput<Schema>,
-> = Omit<UseRecordFormOptions<Schema, TValues>, "onInvalid" | "onSubmit"> &
+  TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
+> = Omit<UseRecordFormOptions<Schema>, "onInvalid" | "onSubmit"> &
   (
     | {
-        onSubmit: UseRecordFormOptions<Schema, TValues>["onSubmit"];
+        onSubmit: UseRecordFormOptions<Schema>["onSubmit"];
         form?: undefined;
       }
     | {
@@ -107,7 +107,7 @@ const hasPreviousValue = (value: unknown): boolean =>
 
 export const RecordForm = <
   Schema extends RecordFormSchema,
-  TValues extends Readonly<Record<string, unknown>> = RecordFormInput<Schema>,
+  TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
 >({
   onCancel,
   submitLabel = "Save",
@@ -137,13 +137,19 @@ export const RecordForm = <
   const ownForm = useRecordForm<Schema, TValues>({ ...options, onSubmit });
   const form = givenForm ?? ownForm;
   const { mode: aiFillMode, ...aiFillBarProps } = aiFill ?? {};
-  const ai = useAiFormFill<Name>({
+  const ai = useAiFormFill<Name, RecordFormDraft<TValues>>({
     fields: options.fields,
     values: form.draft,
     onChange: form.setValue,
     onAiFill,
     mode: aiFillMode,
   });
+  const prevResetCount = useRef(form.resetCount);
+  useEffect(() => {
+    if (form.resetCount === prevResetCount.current) return;
+    prevResetCount.current = form.resetCount;
+    ai.reset();
+  }, [form.resetCount]);
   // A suggestion nobody has checked must never be saved.
   const needsReview = ai.pendingCount > 0;
   const submit = () => {
@@ -342,7 +348,7 @@ const SuggestionRow = <Name extends string>({
   onUndo,
 }: {
   field: RecordFormField<Name>;
-  proposal: AiProposal;
+  proposal: AiProposal<unknown>;
   slot: SlotResolver<"RecordForm">;
   onAccept: () => void;
   onUndo: () => void;
