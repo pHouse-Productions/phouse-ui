@@ -33,7 +33,7 @@ Install the built package and import from `phouse-ui`. This guide says `@phouse/
 is the same package inside this repository.
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.0
+npm install github:pHouse-Productions/phouse-ui#v0.1.1
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 ```
 
@@ -48,6 +48,9 @@ import { withPhouseUi } from "phouse-ui/next";
 
 export default withPhouseUi({});
 ```
+
+Pass your own `NextConfig` instead of `{}` when you have one. If a typed `fetch` mock stops
+compiling, see "`fetch` mocks and React Native's types" in the README.
 
 `AppShell` fills its parent, so give `html` and `body` `height: "100%"`, and `body` also
 `display: "flex"`.

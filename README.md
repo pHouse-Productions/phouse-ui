@@ -34,18 +34,21 @@ Tested with Next.js 16.4, React 19.3, React Native Web 0.22 and Zod 4.6, without
 Both Turbopack and webpack work.
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.0
+npm install github:pHouse-Productions/phouse-ui#v0.1.1
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
 ```
 
 ```ts
 // next.config.ts
+import type { NextConfig } from "next";
 import { withPhouseUi } from "phouse-ui/next";
 
-export default withPhouseUi({
+const nextConfig: NextConfig = {
   // your own Next.js settings
-});
+};
+
+export default withPhouseUi(nextConfig);
 ```
 
 `withPhouseUi` points `react-native` at `react-native-web`, picks the browser version of
@@ -81,10 +84,46 @@ export default function Page() {
 npm also installs `react-native`, because `react-native-svg` and others ask for it.
 TypeScript reads its types. Your browser bundle does not include it.
 
+#### `fetch` mocks and React Native's types
+
+React Native's types declare globals, and one is a second `fetch` that does not take a
+`URL`. TypeScript loads them as soon as any file in the same `tsconfig.json` imports
+`phouse-ui`, `lucide-react-native` or `react-native`. Installing the packages alone does
+not. `phouse-ui` cannot prevent this, because its types and those of
+`lucide-react-native` build on React Native's.
+
+App code that calls `fetch` keeps working. A typed mock, such as `vi.fn<typeof fetch>()`,
+can fail with "Type 'URL' is not assignable to type 'RequestInfo'". Give tests that do not
+import components their own config:
+
+```jsonc
+// tests/tsconfig.json
+{
+  "extends": "../tsconfig.json",
+  "include": ["./**/*.ts"],
+  "exclude": [],
+}
+```
+
+Then add `"tests"` to `exclude` in the main `tsconfig.json`, and check both with
+`tsc --noEmit && tsc --noEmit -p tests`. If you use path aliases or global type files, keep
+them reachable from both. `skipLibCheck` and `types` do not help here.
+
+For a test that mocks `fetch` and also imports components, name the type yourself:
+
+```ts
+type Fetch = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+const request = vi.fn<Fetch>();
+```
+
 ### Expo
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.0
+npm install github:pHouse-Productions/phouse-ui#v0.1.1
 npx expo install react-native-safe-area-context react-native-svg
 npm install lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit

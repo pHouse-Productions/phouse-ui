@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Animated, View, type ViewInstance } from "react-native";
-import { useMove } from "../platform/useMotion";
+import { runAnimation, useMove } from "../platform/useMotion";
 import { toElement } from "../platform/web";
 
 const giveWay = { flexShrink: 1, minHeight: 0 } as const;
@@ -38,7 +38,7 @@ export const HeightTransition = ({
   const content = useRef<ViewInstance>(null);
   const lastStep = useRef(step);
   const lastHeight = useRef<number | null>(null);
-  const running = useRef<Animated.CompositeAnimation | null>(null);
+  const stopRunning = useRef<(() => void) | null>(null);
   const [height] = useState(() => new Animated.Value(0));
   const [isMoving, setMoving] = useState(false);
 
@@ -53,22 +53,34 @@ export const HeightTransition = ({
       lastHeight.current = next;
       if (from === null || from === next) return;
       // On the way already, it turns from where it is.
-      if (running.current) running.current.stop();
+      if (stopRunning.current) stopRunning.current();
       else height.setValue(from);
       setMoving(true);
-      const animation = move(height, next, { native: false });
-      running.current = animation;
-      animation.start(({ finished }) => {
-        if (!finished) return;
-        running.current = null;
-        setMoving(false);
-      });
+      let hasEnded = false;
+      const stop = runAnimation(
+        () => move(height, next, { native: false }),
+        () => {
+          hasEnded = true;
+          stopRunning.current = null;
+          setMoving(false);
+        },
+      );
+      // With reduced motion it has ended by now.
+      if (!hasEnded) stopRunning.current = stop;
     });
     return () => {
       cancelled = true;
     };
   }, [step, height, move]);
-  useEffect(() => () => running.current?.stop(), []);
+  useEffect(
+    () => () => {
+      stopRunning.current?.();
+      stopRunning.current = null;
+      // A view that React only hid comes back, and must not keep a height halfway.
+      setMoving(false);
+    },
+    [],
+  );
 
   return (
     <Animated.View

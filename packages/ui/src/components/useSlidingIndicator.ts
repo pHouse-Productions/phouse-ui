@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Animated, type LayoutRectangle } from "react-native";
-import { useMove } from "../platform/useMotion";
+import { runAnimation, useMove } from "../platform/useMotion";
 
 const isSame = (a: LayoutRectangle | undefined, b: LayoutRectangle) =>
   a !== undefined &&
@@ -40,14 +40,16 @@ export const useSlidingIndicator = <Value extends string>(
     }
     isMoving.current = true;
     const options = { spring: true, native: false, pixels: true };
-    const animation = Animated.parallel([
-      move(left, x, options),
-      move(width, targetWidth, options),
-    ]);
-    animation.start(({ finished }) => {
-      if (finished) isMoving.current = false;
-    });
-    return () => animation.stop();
+    return runAnimation(
+      () =>
+        Animated.parallel([
+          move(left, x, options),
+          move(width, targetWidth, options),
+        ]),
+      () => {
+        isMoving.current = false;
+      },
+    );
   }, [value, x, targetWidth, move, left, width]);
 
   const lastX = Math.max(0, ...values.map((item) => layouts[item]?.x ?? 0));

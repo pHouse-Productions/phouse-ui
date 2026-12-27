@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useResponsive } from "../platform/useResponsive";
+import { webStyle } from "../platform/web";
 import type { SlotResolver } from "../theme/slots";
 import { getDensityScale } from "../tokens/density";
 import { createThemedStyles } from "../theme/ThemeProvider";
@@ -138,7 +139,13 @@ export const OverlayFooter = ({
 
 const useStyles = createThemedStyles(
   ({ borders, colors, density, spacing }) => ({
-    backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+    backdrop: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: colors.overlay,
+      // Keeps its own layer. When a fade ends, Chromium otherwise joins it with the
+      // panel's and paints this color twice behind the panel's round corners.
+      ...webStyle({ willChange: "opacity" }),
+    },
     backdropPress: { flex: 1, cursor: "auto" },
     header: {
       alignItems: "flex-start",

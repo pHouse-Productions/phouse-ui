@@ -8,7 +8,7 @@ import {
 import { Animated, type ViewInstance } from "react-native";
 import { outOfReach } from "../platform/outOfReach";
 import { useLastContent } from "../platform/useLastContent";
-import { useMove } from "../platform/useMotion";
+import { runAnimation, useMove } from "../platform/useMotion";
 import { toElement } from "../platform/web";
 import { useSlots, type SlotProps } from "../theme/slots";
 import { useTheme } from "../theme/ThemeProvider";
@@ -77,17 +77,18 @@ export const Collapsible = ({
   // Before the browser paints, so the first frame already has the right height.
   useLayoutEffect(() => {
     if (settled) return;
-    let animation: Animated.CompositeAnimation | undefined;
+    let stop: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const start = () => {
       waiting.current = null;
       clearTimeout(timer);
-      animation = move(progress, open ? 1 : 0, { native: false });
-      animation.start(({ finished }) => {
-        if (!finished) return;
-        setState({ open, settled: true });
-        reportSettled();
-      });
+      stop = runAnimation(
+        () => move(progress, open ? 1 : 0, { native: false }),
+        () => {
+          setState({ open, settled: true });
+          reportSettled();
+        },
+      );
     };
     const element = toElement(contentRef.current);
     if (element) size.setValue(element.offsetHeight);
@@ -99,7 +100,7 @@ export const Collapsible = ({
     return () => {
       waiting.current = null;
       clearTimeout(timer);
-      animation?.stop();
+      stop?.();
     };
   }, [open, settled, move, progress, size]);
 

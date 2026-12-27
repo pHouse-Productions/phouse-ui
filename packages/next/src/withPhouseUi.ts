@@ -16,14 +16,18 @@ type WebpackContext = {
   };
 };
 
+/** Where Turbopack finds a module. False leaves it out. */
+type AliasTarget = string | false | string[];
+
 /**
  * The parts of a Next.js config this helper reads and adds to. Your own `NextConfig`
- * fits it. Naming only these parts keeps this file free of a `next` import.
+ * fits it. Naming only these parts keeps this file free of a `next` import. `object`
+ * lets in a config that sets none of them, such as only `turbopack.root`.
  */
-export type PhouseUiNextConfig = {
+export type PhouseUiNextConfig = object & {
   transpilePackages?: string[];
-  turbopack?: {
-    resolveAlias?: Record<string, string | string[] | Record<string, unknown>>;
+  turbopack?: object & {
+    resolveAlias?: Record<string, AliasTarget | Record<string, AliasTarget>>;
     resolveExtensions?: string[];
   };
   webpack?: ((config: never, context: never) => unknown) | null;

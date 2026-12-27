@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated } from "react-native";
-import { useMove, type MoveOptions } from "./useMotion";
+import { runAnimation, useMove, type MoveOptions } from "./useMotion";
 
 export type PresenceOptions = Pick<MoveOptions, "spring" | "native"> & {
   /** Set false to start in place when it is there from the first render. */
@@ -37,19 +37,20 @@ export const usePresence = (
     const goal = visible ? 1 : 0;
     if (settledAt.current === goal) return;
     settledAt.current = null;
-    const animation = move(progress, goal, {
-      duration: visible ? enter : exit,
-      easing: easing ?? (visible ? "enter" : "exit"),
-      // A spring would take its time to leave.
-      spring: spring && visible,
-      native,
-    });
-    animation.start(({ finished }) => {
-      if (!finished) return;
-      settledAt.current = goal;
-      if (!visible) setMounted(false);
-    });
-    return () => animation.stop();
+    return runAnimation(
+      () =>
+        move(progress, goal, {
+          duration: visible ? enter : exit,
+          easing: easing ?? (visible ? "enter" : "exit"),
+          // A spring would take its time to leave.
+          spring: spring && visible,
+          native,
+        }),
+      () => {
+        settledAt.current = goal;
+        if (!visible) setMounted(false);
+      },
+    );
   }, [visible, progress, move, enter, exit, easing, spring, native]);
 
   return { mounted, progress };

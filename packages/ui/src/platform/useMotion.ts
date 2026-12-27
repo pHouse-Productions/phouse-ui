@@ -62,6 +62,38 @@ export const useMove = () => {
 };
 
 /**
+ * Runs an animation to its end and returns a function that stops it.
+ *
+ * React Native Web also stops an animation when the last view that shows its value
+ * detaches. Strict Mode detaches and attaches every new view once, but does not run
+ * the effects of a parent that was already there again. So a view that mounts to
+ * animate in would stay invisible. This starts the animation again from where it is.
+ */
+export const runAnimation = (
+  create: () => Animated.CompositeAnimation,
+  onEnd?: () => void,
+): (() => void) => {
+  let isStopped = false;
+  let animation: Animated.CompositeAnimation | undefined;
+  const start = () => {
+    animation = create();
+    animation.start(({ finished }) => {
+      if (finished) onEnd?.();
+      // Later, because the value is still detaching.
+      else if (!isStopped)
+        void Promise.resolve().then(() => {
+          if (!isStopped) start();
+        });
+    });
+  };
+  start();
+  return () => {
+    isStopped = true;
+    animation?.stop();
+  };
+};
+
+/**
  * A value that follows `active` between 0 and 1. It starts settled, and turns
  * around from wherever it is when `active` changes on the way.
  */
@@ -76,11 +108,12 @@ export const useToggleValue = (
   useEffect(() => {
     if (settledAt.current === goal) return;
     settledAt.current = null;
-    const animation = move(value, goal, { duration, easing, spring, native });
-    animation.start(({ finished }) => {
-      if (finished) settledAt.current = goal;
-    });
-    return () => animation.stop();
+    return runAnimation(
+      () => move(value, goal, { duration, easing, spring, native }),
+      () => {
+        settledAt.current = goal;
+      },
+    );
   }, [goal, value, move, duration, easing, spring, native]);
   return value;
 };

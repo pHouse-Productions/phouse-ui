@@ -16,6 +16,15 @@ export type MoveOptions = {
 /** Builds animations that move like the theme, or jump with reduced motion. */
 export declare const useMove: () => (value: Animated.Value, toValue: number, { duration, easing, spring, native, pixels, }?: MoveOptions) => Animated.CompositeAnimation;
 /**
+ * Runs an animation to its end and returns a function that stops it.
+ *
+ * React Native Web also stops an animation when the last view that shows its value
+ * detaches. Strict Mode detaches and attaches every new view once, but does not run
+ * the effects of a parent that was already there again. So a view that mounts to
+ * animate in would stay invisible. This starts the animation again from where it is.
+ */
+export declare const runAnimation: (create: () => Animated.CompositeAnimation, onEnd?: () => void) => (() => void);
+/**
  * A value that follows `active` between 0 and 1. It starts settled, and turns
  * around from wherever it is when `active` changes on the way.
  */
