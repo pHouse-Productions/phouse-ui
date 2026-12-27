@@ -6,10 +6,12 @@ import {
   RecordForm,
   Text,
   useTheme,
+  useToast,
 } from "@phouse/ui";
 import Check from "lucide-react-native/icons/check";
 import Clock from "lucide-react-native/icons/clock";
 import Pencil from "lucide-react-native/icons/pencil";
+import Printer from "lucide-react-native/icons/printer";
 import { useState } from "react";
 import { View } from "react-native";
 import { formatCurrency, formatDate } from "../../lib/format";
@@ -30,13 +32,16 @@ export const JobInspector = ({
   visible,
   onClose,
   onChange,
+  onAskAi,
 }: {
   job: Job;
   visible: boolean;
   onClose: () => void;
   onChange: (edit: Partial<JobEdit>) => void;
+  onAskAi?: () => void;
 }) => {
   const { spacing } = useTheme();
+  const toast = useToast();
   const [tab, setTab] = useState<JobTab>("details");
   return (
     <Drawer
@@ -52,6 +57,12 @@ export const JobInspector = ({
         subtitle={`${job.id} at ${job.site}`}
         status={statusDisplay[job.status]}
         onClose={onClose}
+        aiAction={{
+          id: "inspector-ai",
+          label: "Ask AI",
+          onPress: () =>
+            onAskAi ? onAskAi() : toast.show({ title: "Assistant opened" }),
+        }}
         primaryAction={
           job.status === "done"
             ? undefined
@@ -62,7 +73,18 @@ export const JobInspector = ({
               }
         }
         secondaryActions={[
-          { label: "Edit job", icon: Pencil, onPress: () => setTab("edit") },
+          {
+            label: "Edit job",
+            icon: Pencil,
+            priority: 10,
+            onPress: () => setTab("edit"),
+          },
+          {
+            label: "Print / PDF Safety Packet",
+            icon: Printer,
+            priority: 1,
+            href: "#record-print",
+          },
         ]}
         overflowActions={[
           {

@@ -1,10 +1,8 @@
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import Sparkles from "lucide-react-native/icons/sparkles";
 import X from "lucide-react-native/icons/x";
-import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
-import { View, type TextInstance } from "react-native";
+import type { ReactNode } from "react";
+import { View } from "react-native";
 import { useBreakpoint } from "../platform/useResponsive";
-import { toElement } from "../platform/web";
 import { useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles } from "../theme/ThemeProvider";
 import { ThemeRegion } from "../theme/ThemeRegion";
@@ -16,9 +14,14 @@ import { splitActions, type HeaderAction } from "./actionModel";
 import { Badge } from "./Badge";
 import { Breadcrumbs, type Breadcrumb } from "./Breadcrumbs";
 import { Button } from "./Button";
+import {
+  AiActionButton,
+  HeaderTitle,
+  type AiHeaderAction,
+} from "./headerParts";
 import { IconButton } from "./IconButton";
 import { useOwnWidth } from "./ResponsiveGrid";
-import { Heading, Text } from "./Text";
+import { Text } from "./Text";
 
 type MaxSlots = { phone?: number; tablet?: number; desktop?: number };
 const defaultMaxSlots = { phone: 1, tablet: 3, desktop: 4 };
@@ -58,7 +61,7 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
   /** The ones with the highest `priority` are buttons. "More" has the rest. */
   actions?: readonly HeaderAction[];
   /** Opens your assistant. It never moves into "More". */
-  aiAction?: Omit<HeaderAction, "priority" | "destructive">;
+  aiAction?: AiHeaderAction;
   /**
    * How many actions are buttons, besides "More" and the assistant. Defaults to 1
    * on phones, 3 on tablets and 4 on wide screens. The header's own width decides,
@@ -171,13 +174,14 @@ const Header = ({
               testID="header-back"
             />
           )}
-          <Title
+          <HeaderTitle
             level={level}
             lines={titleNumberOfLines}
             style={slot("title", isCompact && styles.titleCompact)}
+            testID="header-title"
           >
             {title}
-          </Title>
+          </HeaderTitle>
           {!isBelow && status}
         </View>
         {hasActions && (
@@ -187,7 +191,7 @@ const Header = ({
             style={slot("actions", styles.actions)}
           >
             {aiAction && (
-              <AiButton
+              <AiActionButton
                 action={aiAction}
                 compact={isCompact}
                 style={slot("aiAction")}
@@ -229,47 +233,6 @@ const Header = ({
   );
 };
 
-/** One line by default. A browser shows the full title on hover when it is cut off. */
-const Title = ({
-  level,
-  lines,
-  style,
-  children,
-}: {
-  level: 1 | 2;
-  lines: number;
-  style: Parameters<typeof Heading>[0]["style"];
-  children: string;
-}) => {
-  const styles = useStyles();
-  const ref = useRef<TextInstance>(null);
-  const updateTooltip = useEffectEvent(() => {
-    const element = toElement(ref.current);
-    if (!element) return;
-    const isCut =
-      element.scrollWidth > element.clientWidth ||
-      // Large type can stick out of its own line a little.
-      (lines > 1 && element.scrollHeight > element.clientHeight + 4);
-    if (isCut) element.title = children;
-    else element.removeAttribute("title");
-  });
-  useEffect(() => updateTooltip(), [children, lines]);
-  return (
-    <Heading
-      ref={ref}
-      level={level}
-      variant="title"
-      numberOfLines={lines}
-      aria-label={children}
-      onLayout={() => updateTooltip()}
-      style={[styles.title, style]}
-      testID="header-title"
-    >
-      {children}
-    </Heading>
-  );
-};
-
 /** Phones have no room for words, so an action with an icon shows only that. */
 const InlineAction = ({
   action,
@@ -289,32 +252,6 @@ const InlineAction = ({
     testID: action.testID ?? `header-action-${action.id}`,
   };
   return compact && icon ? (
-    <IconButton {...shared} icon={icon} aria-label={label} />
-  ) : (
-    <Button {...shared} leftIcon={icon}>
-      {label}
-    </Button>
-  );
-};
-
-const AiButton = ({
-  action: { label, icon = Sparkles, variant = "secondary", ...action },
-  compact,
-  style,
-}: {
-  action: NonNullable<ScreenHeaderProps["aiAction"]>;
-  compact: boolean;
-  style: ScreenHeaderProps["style"];
-}) => {
-  const shared = {
-    variant,
-    onPress: () => action.onPress(),
-    loading: action.loading,
-    disabled: action.disabled,
-    testID: action.testID ?? "header-ai",
-    style,
-  };
-  return compact ? (
     <IconButton {...shared} icon={icon} aria-label={label} />
   ) : (
     <Button {...shared} leftIcon={icon}>
@@ -354,7 +291,6 @@ const useStyles = createThemedStyles(
         minWidth: 0,
       },
       titleGroupCompact: { flexBasis: 150, gap: spacing.sm },
-      title: { flexShrink: 1 },
       // The largest theme titles leave room for a few letters otherwise.
       titleCompact: {
         fontSize: Math.min(typography.title.fontSize, 24),

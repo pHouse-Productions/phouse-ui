@@ -6,7 +6,6 @@ import {
   createThemedStyles,
   FilterBar,
   HitlActionCard,
-  IconButton,
   Input,
   RecordDetailView,
   RecordTable,
@@ -20,9 +19,11 @@ import {
   type AiChatSendInput,
   type RecordFormField,
 } from "@phouse/ui";
+import Copy from "lucide-react-native/icons/copy";
 import MessageSquareText from "lucide-react-native/icons/message-square-text";
+import Pencil from "lucide-react-native/icons/pencil";
 import Printer from "lucide-react-native/icons/printer";
-import Sparkles from "lucide-react-native/icons/sparkles";
+import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
 import { View } from "react-native";
 import { Page, Section } from "../components/Page";
@@ -277,23 +278,36 @@ const WorkflowsAndAi = () => {
       {previewJob && (
         <Section
           title="RecordDetailView & HitlActionCard upgrades"
-          description="Multi-badges, full-width metadata, states, headerExtra, diffs, warnings, Edit in form, and resultLink."
+          description="Single-row compact header with aiAction, priority action promotion, overflow demotion, long titles, drawer mode, multi-badges, states, diffs, warnings, and resultLink."
         >
           <View style={styles.list}>
-            <SegmentedControl
-              aria-label="Detail state"
-              options={[
-                { value: "ready", label: "Ready" },
-                { value: "loading", label: "Loading" },
-                { value: "missing", label: "Missing" },
-                { value: "error", label: "Error" },
-              ]}
-              value={detailState}
-              onValueChange={setDetailState}
-            />
-            <View style={styles.detailFrame}>
+            <View style={styles.detailControls}>
+              <SegmentedControl
+                aria-label="Detail state"
+                options={[
+                  { value: "ready", label: "Ready" },
+                  { value: "loading", label: "Loading" },
+                  { value: "missing", label: "Missing" },
+                  { value: "error", label: "Error" },
+                ]}
+                value={detailState}
+                onValueChange={setDetailState}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => {
+                  setOpenId(previewJob.id);
+                  setInspecting(true);
+                }}
+                testID="open-detail-drawer"
+              >
+                Open detail drawer
+              </Button>
+            </View>
+            <View style={styles.detailFrame} testID="detail-preview-responsive">
               <RecordDetailView
-                title={previewJob.title}
+                title="Esplanade Construction — Phase 2 Structural Steel & Safety Review"
                 subtitle={`${previewJob.id} at ${previewJob.site}`}
                 badges={[
                   { label: "Waiting", tone: "warning", dot: true },
@@ -307,26 +321,43 @@ const WorkflowsAndAi = () => {
                     ? "Could not refresh activity."
                     : undefined
                 }
-                headerExtra={
-                  <>
-                    <IconButton
-                      icon={Printer}
-                      size="sm"
-                      variant="ghost"
-                      aria-label="Print"
-                      onPress={() => toast.show({ title: "Print preview" })}
-                    />
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      leftIcon={Sparkles}
-                      onPress={() => setChatting(true)}
-                    >
-                      Ask AI
-                    </Button>
-                  </>
-                }
-                primaryAction={{ label: "Open page", href: "#record-preview" }}
+                onBack={() => toast.show({ title: "Back to jobs" })}
+                aiAction={{
+                  id: "ask-ai",
+                  label: "Ask AI",
+                  onPress: () => setChatting(true),
+                }}
+                secondaryActions={[
+                  {
+                    label: "Edit",
+                    icon: Pencil,
+                    priority: 10,
+                    onPress: () => toast.show({ title: "Edit job" }),
+                  },
+                  {
+                    label: "Print / PDF Safety Packet",
+                    icon: Printer,
+                    priority: 1,
+                    href: "#record-print",
+                  },
+                ]}
+                overflowActions={[
+                  {
+                    label: "Duplicate",
+                    icon: Copy,
+                    onPress: () => toast.show({ title: "Duplicated" }),
+                  },
+                  {
+                    label: "Delete",
+                    icon: Trash2,
+                    variant: "danger",
+                    onPress: () =>
+                      toast.show({
+                        tone: "danger",
+                        title: "Delete requested",
+                      }),
+                  },
+                ]}
                 metadata={[
                   { label: "Quote", value: formatCurrency(previewJob.quote) },
                   { label: "Due", value: previewJob.due },
@@ -339,6 +370,119 @@ const WorkflowsAndAi = () => {
                   },
                 ]}
               />
+            </View>
+            <View style={styles.narrowPreviews}>
+              <View style={styles.narrowSlot}>
+                <Text variant="caption" tone="muted">
+                  Narrow 375px — Back, AI, Edit, More (Print moved to More)
+                </Text>
+                <View
+                  style={[styles.detailFrame, styles.phoneFrame]}
+                  testID="detail-preview-phone"
+                >
+                  <RecordDetailView
+                    title="Esplanade Construction — Phase 2 Structural Steel & Safety Review"
+                    subtitle={`${previewJob.id} at ${previewJob.site}`}
+                    onBack={() => toast.show({ title: "Back to jobs" })}
+                    aiAction={{
+                      id: "phone-ask-ai",
+                      label: "Ask AI",
+                      onPress: () => setChatting(true),
+                    }}
+                    secondaryActions={[
+                      {
+                        label: "Edit",
+                        icon: Pencil,
+                        priority: 10,
+                        onPress: () => toast.show({ title: "Edit job" }),
+                      },
+                      {
+                        label: "Print / PDF Safety Packet",
+                        icon: Printer,
+                        priority: 1,
+                        href: "#record-print",
+                      },
+                    ]}
+                    overflowActions={[
+                      {
+                        label: "Duplicate",
+                        icon: Copy,
+                        onPress: () => toast.show({ title: "Duplicated" }),
+                      },
+                      {
+                        label: "Delete",
+                        icon: Trash2,
+                        variant: "danger",
+                        onPress: () =>
+                          toast.show({
+                            tone: "danger",
+                            title: "Delete requested",
+                          }),
+                      },
+                    ]}
+                    metadata={[
+                      {
+                        label: "Quote",
+                        value: formatCurrency(previewJob.quote),
+                      },
+                      { label: "Due", value: previewJob.due },
+                    ]}
+                  />
+                </View>
+              </View>
+              <View style={styles.narrowSlot}>
+                <Text variant="caption" tone="muted">
+                  Drawer 390px — AI, Edit, More, Close
+                </Text>
+                <View
+                  style={[styles.detailFrame, styles.drawerFrame]}
+                  testID="detail-preview-drawer"
+                >
+                  <RecordDetailView
+                    title="Esplanade Construction — Subcontractor Packet"
+                    subtitle={`${previewJob.id} at ${previewJob.site}`}
+                    onClose={() => toast.show({ title: "Drawer closed" })}
+                    aiAction={{
+                      id: "drawer-ask-ai",
+                      label: "Ask AI",
+                      onPress: () => setChatting(true),
+                    }}
+                    secondaryActions={[
+                      {
+                        label: "Edit",
+                        icon: Pencil,
+                        priority: 10,
+                        onPress: () => toast.show({ title: "Edit job" }),
+                      },
+                      {
+                        label: "Print / PDF Safety Packet",
+                        icon: Printer,
+                        priority: 1,
+                        href: "#record-print",
+                      },
+                    ]}
+                    overflowActions={[
+                      {
+                        label: "Delete",
+                        icon: Trash2,
+                        variant: "danger",
+                        onPress: () =>
+                          toast.show({
+                            tone: "danger",
+                            title: "Delete requested",
+                          }),
+                      },
+                    ]}
+                    metadata={[
+                      {
+                        label: "Quote",
+                        value: formatCurrency(previewJob.quote),
+                      },
+                      { label: "Due", value: previewJob.due },
+                    ]}
+                  />
+                </View>
+              </View>
             </View>
             <View style={styles.hitlBox}>
               <HitlActionCard
@@ -373,6 +517,7 @@ const WorkflowsAndAi = () => {
           visible={inspecting}
           onClose={() => setInspecting(false)}
           onChange={(edit) => change(openJob.id, edit)}
+          onAskAi={() => setChatting(true)}
         />
       )}
       <AiChatPanel
@@ -388,6 +533,13 @@ const WorkflowsAndAi = () => {
 const useStyles = createThemedStyles(({ borders, colors, radii, spacing }) => ({
   list: { gap: spacing.md },
   chat: { height: 560, maxWidth: 640 },
+  detailControls: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    justifyContent: "space-between",
+  },
   detailFrame: {
     borderColor: colors.border,
     borderRadius: radii.lg,
@@ -395,6 +547,20 @@ const useStyles = createThemedStyles(({ borders, colors, radii, spacing }) => ({
     minHeight: 240,
     overflow: "hidden",
   },
+  narrowPreviews: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.lg,
+  },
+  narrowSlot: {
+    flexBasis: 320,
+    flexGrow: 1,
+    gap: spacing.xs,
+    maxWidth: 390,
+    minWidth: 0,
+  },
+  phoneFrame: { maxWidth: 375, width: "100%" },
+  drawerFrame: { maxWidth: 390, width: "100%" },
   hitlBox: { maxWidth: 560 },
   fillFields: { gap: spacing.sm },
 }));
