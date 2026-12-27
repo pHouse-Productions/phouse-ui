@@ -250,6 +250,12 @@ export {
 } from "./components/ScreenHeader";
 export { AppShell, type AppShellProps } from "./components/AppShell";
 export {
+  AppShellMenuButton,
+  type AppShellMenuButtonProps,
+} from "./components/AppShellMenuButton";
+export { useAppShell, type AppShellState } from "./components/appShellContext";
+export type { Breadcrumb } from "./components/Breadcrumbs";
+export {
   SideMenu,
   SideMenuBrand,
   useSideMenu,
@@ -258,6 +264,7 @@ export {
 } from "./components/SideMenu";
 export {
   findSideMenuItem,
+  type AppShellLayout,
   type AppShellMode,
   type SideMenuItem,
   type SideMenuSection,
@@ -303,6 +310,7 @@ export {
 export * from "./utils/dateOnly";
 export { Switch, type SwitchProps } from "./components/Switch";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
+export { CheckMark, type CheckMarkProps } from "./components/CheckMark";
 export {
   SegmentedControl,
   type SegmentedControlProps,
@@ -311,6 +319,7 @@ export {
 export { Tabs, type TabItem, type TabsProps } from "./components/Tabs";
 export { FilterPills, type FilterPillsProps } from "./components/FilterPills";
 export { Dialog, type DialogProps } from "./components/Dialog";
+export { Popover, type PopoverProps } from "./components/Popover";
 export {
   ConfirmDialog,
   DoubleConfirmDialog,

@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { type SlotProps } from "../theme/slots.js";
 import type { ThemeRegionName } from "../tokens/theme.js";
 import { type HeaderAction } from "./actionModel.js";
+import { type Breadcrumb } from "./Breadcrumbs.js";
 type MaxSlots = {
     phone?: number;
     tablet?: number;
@@ -17,6 +18,13 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
      * shows it all and `hidden` leaves it out.
      */
     phoneSubtitle?: "line" | "full" | "hidden";
+    /**
+     * Before the title and the back button, such as an `AppShellMenuButton`. It may draw
+     * nothing.
+     */
+    leading?: ReactNode;
+    /** The way to this screen, above the title. Leave the screen itself out. */
+    breadcrumbs?: readonly Breadcrumb[];
     /** Shows a back button. Pass a label to say where it goes. */
     back?: (() => void) | {
         label?: string;

@@ -106,13 +106,20 @@ const InputsAndControls = () => {
         </Grid>
       </Section>
 
-      <Section title="Text area" description="For notes longer than one line.">
+      <Section
+        title="Text area"
+        description="For notes longer than one line. This one grows with its text, up to 240px."
+      >
         <TextArea
           label="Site notes"
           placeholder="Access, deliveries or safety details"
           helperText="Visible to everyone assigned to the site."
           value={notes}
           onChangeText={setNotes}
+          rows={2}
+          autoGrow
+          maxAutoGrowHeight={240}
+          testID="auto-grow-notes"
         />
       </Section>
 

@@ -31,7 +31,7 @@ import { BottomSheet } from "./BottomSheet";
 import { Chevron } from "./Chevron";
 import { Field, type FieldProps } from "./Field";
 import type { SelectOption as BaseOption } from "./selectOptions";
-import { Popover } from "./Popover";
+import { PopoverPanel } from "./PopoverPanel";
 import { SlotIcon } from "./SlotIcon";
 import { Text } from "./Text";
 
@@ -174,7 +174,7 @@ export const Select = <Value extends string>({
         />
       </Pressable>
       {isWide ? (
-        <Popover
+        <PopoverPanel
           visible={isOpen}
           onClose={close}
           name={name}
@@ -183,7 +183,7 @@ export const Select = <Value extends string>({
           testID="select-popover"
         >
           {list}
-        </Popover>
+        </PopoverPanel>
       ) : (
         <BottomSheet
           visible={isOpen}

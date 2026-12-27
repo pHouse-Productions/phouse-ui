@@ -168,6 +168,7 @@ const RangeExamples = () => {
   });
   const [day, setDay] = useState<DateRangeValue>({ start: today, end: today });
   const [from, setFrom] = useState<DateRangeValue>({ start: today, end: null });
+  const [week, setWeek] = useState<DateRangeValue>({ start: today, end: null });
   return (
     <ResponsiveGrid columns={{ sm: 1, md: 2 }} gap="lg" measure="container">
       <DateRangeFilter
@@ -193,6 +194,15 @@ const RangeExamples = () => {
         onValueChange={setFrom}
         today={today}
         testID="anchor-filter"
+      />
+      <DateRangeFilter
+        label="By the week"
+        helperText="The arrows move 7 days, whatever the range."
+        value={week}
+        onValueChange={setWeek}
+        today={today}
+        stepDays={7}
+        testID="week-filter"
       />
     </ResponsiveGrid>
   );

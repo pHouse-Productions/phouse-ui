@@ -8,6 +8,7 @@ import { usePasskeyAction } from "../hooks/usePasskeyAction";
 import { useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
+import { webProps } from "../platform/web";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { Card, CardContent } from "./Card";
@@ -34,6 +35,16 @@ export type AuthScreenProps = SlotProps<"AuthScreen"> & {
   initialEmail?: string;
   /** Digits in the code. Defaults to 6. */
   codeLength?: number;
+  /**
+   * The shortest code people can send, when some have fewer digits than `codeLength`.
+   * Only a full code is sent by itself. Defaults to `codeLength`.
+   */
+  minCodeLength?: number;
+  /**
+   * Lets a browser offer saved passkeys in the email field. Your app starts the request
+   * itself, with `mediation: "conditional"`.
+   */
+  passkeyAutofill?: boolean;
   /** Wait before another code can be sent. Defaults to 30. */
   resendSeconds?: number;
 };
@@ -59,6 +70,8 @@ export const AuthScreen = ({
   footer,
   initialEmail = "",
   codeLength = 6,
+  minCodeLength = codeLength,
+  passkeyAutofill = false,
   resendSeconds = 30,
   styles: slotStyles,
   style,
@@ -120,8 +133,9 @@ export const AuthScreen = ({
     }
     void send(parsed.data);
   };
+  const shortestCode = Math.max(1, Math.min(minCodeLength, codeLength));
   const verify = async (digits: string) => {
-    if (sentTo === null || digits.length < codeLength || signedIn.current)
+    if (sentTo === null || digits.length < shortestCode || signedIn.current)
       return;
     passkey.clearNotice();
     setTask("verify");
@@ -185,6 +199,8 @@ export const AuthScreen = ({
               inputMode="email"
               autoCapitalize="none"
               autoComplete="email"
+              {...(passkeyAutofill &&
+                webProps({ autoComplete: "username webauthn" }))}
               autoCorrect={false}
               textContentType="emailAddress"
               returnKeyType="send"
@@ -225,9 +241,14 @@ export const AuthScreen = ({
               {onCodeStep ? (
                 <>
                   <OtpInput
-                    label={`${codeLength}-digit code`}
+                    label={
+                      shortestCode < codeLength
+                        ? `Code, ${shortestCode} to ${codeLength} digits`
+                        : `${codeLength}-digit code`
+                    }
                     helperText="We emailed it to you. It can take a minute."
                     length={codeLength}
+                    minLength={shortestCode}
                     value={code}
                     onValueChange={(next) => {
                       setCode(next);
@@ -244,7 +265,7 @@ export const AuthScreen = ({
                     onPress={() => void verify(code)}
                     loading={isRunning("verify")}
                     disabled={
-                      code.length < codeLength ||
+                      code.length < shortestCode ||
                       (isBusy && !isRunning("verify"))
                     }
                     testID="auth-verify"

@@ -20,7 +20,7 @@ import { Chevron } from "./Chevron";
 import { Field, type FieldProps } from "./Field";
 import type { IconComponent } from "./icon";
 import { IconButton } from "./IconButton";
-import { Popover } from "./Popover";
+import { PopoverPanel } from "./PopoverPanel";
 import { SlotIcon } from "./SlotIcon";
 import { Text } from "./Text";
 
@@ -225,7 +225,7 @@ export const PickerField = ({
         {next && stepButton(next, ChevronRight)}
       </View>
       {isWide ? (
-        <Popover
+        <PopoverPanel
           visible={isOpen}
           onClose={onClose}
           name={name}
@@ -236,7 +236,7 @@ export const PickerField = ({
           testID="picker-popover"
         >
           {children}
-        </Popover>
+        </PopoverPanel>
       ) : (
         <BottomSheet
           visible={isOpen}

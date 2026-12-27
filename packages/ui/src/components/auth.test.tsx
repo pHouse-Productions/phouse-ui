@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useState } from "react";
+import { act, StrictMode, useState } from "react";
 import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -368,5 +368,138 @@ describe("PasskeyList", () => {
     press(button("passkey-add"));
     await wait();
     expect(alerts()).toEqual(["Limit reached"]);
+  });
+});
+
+describe("shorter codes and passkey autofill", () => {
+  const mount = async (props: Partial<AuthScreenProps>) => {
+    const onVerify = vi.fn();
+    render(
+      <StrictMode>
+        <UIProvider>
+          <AuthScreen
+            brand={{ title: "Hi" }}
+            onSendCode={() => undefined}
+            onVerify={onVerify}
+            initialEmail="sam@example.com"
+            {...props}
+          />
+        </UIProvider>
+      </StrictMode>,
+    );
+    press(button("auth-send"));
+    await wait();
+    return onVerify;
+  };
+  const slots = () =>
+    document.querySelectorAll('[data-testid^="otp-slot"]').length;
+
+  it("sends a 4-digit code by itself when all codes have 4", async () => {
+    const onVerify = await mount({ codeLength: 4 });
+    expect(slots()).toBe(4);
+    type(input("auth-code"), "5678");
+    await wait();
+    expect(onVerify).toHaveBeenCalledExactlyOnceWith("sam@example.com", "5678");
+  });
+
+  it("takes 4 to 6 digits, with the button or Enter", async () => {
+    const onVerify = await mount({ minCodeLength: 4 });
+    expect(slots()).toBe(6);
+    type(input("auth-code"), "567");
+    expect(isOff("auth-verify")).toBe(true);
+    pressKey("Enter", input("auth-code"));
+    type(input("auth-code"), "5678");
+    await wait();
+    // It may still become a longer code.
+    expect(onVerify).not.toHaveBeenCalled();
+    expect(isOff("auth-verify")).toBe(false);
+    pressKey("Enter", input("auth-code"));
+    await wait();
+    expect(onVerify).toHaveBeenCalledExactlyOnceWith("sam@example.com", "5678");
+  });
+
+  it("sends a short code with the button", async () => {
+    const onVerify = await mount({ minCodeLength: 4 });
+    type(input("auth-code"), "5678");
+    press(button("auth-verify"));
+    await wait();
+    expect(onVerify).toHaveBeenCalledExactlyOnceWith("sam@example.com", "5678");
+  });
+
+  it("still sends a full code by itself", async () => {
+    const onVerify = await mount({ minCodeLength: 4 });
+    type(input("auth-code"), "123456");
+    await wait();
+    expect(onVerify).toHaveBeenCalledExactlyOnceWith(
+      "sam@example.com",
+      "123456",
+    );
+  });
+
+  it("offers passkeys in the email field only when asked", async () => {
+    await mount({ passkeyAutofill: true });
+    expect(input("auth-email").getAttribute("autocomplete")).toBe(
+      "username webauthn",
+    );
+  });
+
+  it("keeps the plain email hint by default", async () => {
+    await mount({});
+    expect(input("auth-email").getAttribute("autocomplete")).toBe("email");
+  });
+});
+
+describe("renaming a passkey", () => {
+  const passkeys = [{ id: "a", name: "Laptop" }];
+  const mount = (onRename?: PasskeyListProps["onRename"]) =>
+    render(
+      <StrictMode>
+        <UIProvider reducedMotion>
+          <PasskeyList passkeys={passkeys} onRename={onRename} />
+        </UIProvider>
+      </StrictMode>,
+    );
+
+  it("is not there without onRename", () => {
+    mount();
+    expect(queryTestId("passkey-rename-a")).toBeNull();
+  });
+
+  it("saves a trimmed name, then closes", async () => {
+    const onRename = vi.fn(async () => undefined);
+    mount(onRename);
+    press(button("passkey-rename-a"));
+    expect(input("passkey-rename-name").value).toBe("Laptop");
+    type(input("passkey-rename-name"), "  ");
+    expect(isOff("passkey-rename-save")).toBe(true);
+    type(input("passkey-rename-name"), " Work laptop ");
+    press(button("passkey-rename-save"));
+    await wait();
+    expect(onRename).toHaveBeenCalledExactlyOnceWith("a", "Work laptop");
+    expect(queryTestId("passkey-rename-name")).toBeNull();
+  });
+
+  it("stays open with the message when saving fails", async () => {
+    mount(async () => {
+      throw new Error("That name is taken");
+    });
+    press(button("passkey-rename-a"));
+    type(input("passkey-rename-name"), "Phone");
+    pressKey("Enter", input("passkey-rename-name"));
+    await wait();
+    expect(getRole("dialog", "Rename passkey").textContent).toContain(
+      "That name is taken",
+    );
+    expect(input("passkey-rename-name").value).toBe("Phone");
+  });
+
+  it("asks for nothing when the name is the same", async () => {
+    const onRename = vi.fn();
+    mount(onRename);
+    press(button("passkey-rename-a"));
+    press(button("passkey-rename-save"));
+    await wait();
+    expect(onRename).not.toHaveBeenCalled();
+    expect(queryTestId("passkey-rename-name")).toBeNull();
   });
 });

@@ -21,7 +21,7 @@ Neither package has a router, sign-in or HTTP client. Pass your own functions in
 ## Setup
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.1
+npm install github:pHouse-Productions/phouse-ui#v0.1.2
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
 ```
@@ -110,6 +110,9 @@ A server that pages by number reads `page` (from 1) and returns `hasMore` instea
   cancelled through `signal`.
 - Loaded rows stay during a refresh and after a failure. "Try again" repeats only the
   part that failed.
+- When only the next page fails, `tableProps` has it as `loadMoreError`, with
+  `onRetryLoadMore`. The table's last bar shows the message and "Retry". `tableProps.error`
+  is for the list itself.
 - After a change, call `queryClient.invalidateQueries({ queryKey: ["jobs", tenantId] })`.
 
 ## useAsyncCombobox
@@ -263,6 +266,12 @@ const JobsScreen = () => {
   to leave it out.
 - Phones sort inside the filter sheet. The line above the cards names the current sort.
 - Without `renderDetail`, open a page with `tableProps={{ onRowPress }}`.
+- The count, "Load more" and a failed page share one bar at the end of the table. Do not add
+  a `LoadMoreQuery`. Change the bar through `tableProps`: `footerLabel` for other words, or
+  `footer` for all of it. `getRowHref`, `getRowDepth` and `summaryRow` go there too. See
+  "The end of a table" in the UI guide.
+- `header` takes all props of `ScreenHeader`, so `leading: <AppShellMenuButton />` and
+  `breadcrumbs` work.
 - **More props:** `columnsBesideDetail`, `searchPlaceholder`, `getRowLabel`,
   `initialActiveRowId`, `detailWidth` (420), `children` (between filters and table),
   `filterBarProps`, `styles` (`root`, `content`, `detail`) and `style`.

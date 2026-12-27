@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import X from "lucide-react-native/icons/x";
-import { act, type ReactNode } from "react";
-import type { ViewStyle } from "react-native";
+import { act, useRef, type ReactNode } from "react";
+import { View, type ViewInstance, type ViewStyle } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -44,6 +44,35 @@ const ToastTrigger = (props: RootProps) => {
 const FillBar = (props: RootProps) => {
   const fill = ui.useAiFormFill({ fields: [], values: {}, onChange: noop });
   return <ui.AiFillBar fill={fill} {...props} />;
+};
+
+const OpenPopover = (props: RootProps) => {
+  const anchor = useRef<ViewInstance>(null);
+  return (
+    <>
+      <View
+        ref={(node) => {
+          // The test page has no layout, so the anchor says where it is.
+          if (node)
+            Object.assign(node, {
+              measureInWindow: (
+                answer: (x: number, y: number, w: number, h: number) => void,
+              ) => answer(20, 20, 200, 40),
+            });
+          anchor.current = node;
+        }}
+      />
+      <ui.Popover
+        visible
+        onClose={noop}
+        aria-label="Crew"
+        anchor={anchor}
+        {...props}
+      >
+        <ui.Text>Six people</ui.Text>
+      </ui.Popover>
+    </>
+  );
 };
 
 const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
@@ -179,6 +208,7 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
   ),
   OtpInput: (props) => <ui.OtpInput value="" onValueChange={noop} {...props} />,
   PasskeyList: (props) => <ui.PasskeyList passkeys={[]} {...props} />,
+  Popover: (props) => <OpenPopover {...props} />,
   RecordDetailView: (props) => <ui.RecordDetailView title="Job" {...props} />,
   RecordForm: (props) => (
     <ui.RecordForm

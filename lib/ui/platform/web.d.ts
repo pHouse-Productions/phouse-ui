@@ -9,6 +9,10 @@ type WebOnlyProps = AriaAttributes & {
     role?: "listbox" | "gridcell";
     /** Takes the content out of reach of the keyboard and screen readers. */
     inert?: boolean;
+    /** Ends up as `data-*` attributes. */
+    dataSet?: Readonly<Record<string, string>>;
+    /** For browser values React Native does not know. */
+    autoComplete?: string;
     onKeyDown?: (event: WebKeyEvent) => void;
     onMouseEnter?: () => void;
     onMouseLeave?: () => void;

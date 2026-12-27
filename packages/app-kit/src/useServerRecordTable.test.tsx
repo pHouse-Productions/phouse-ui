@@ -80,7 +80,9 @@ describe("paging", () => {
       pageSize: 2,
     });
     await server.answer(page("ab", { nextCursor: "after-b", totalCount: 3 }));
-    expect(getTestId("record-summary").textContent).toBe("2 of 3 records");
+    expect(getTestId("record-summary").textContent).toBe(
+      "Showing 2 of 3 records",
+    );
     press(getTestId("record-load-more"));
     expect(server.request()).toMatchObject({ cursor: "after-b", page: 2 });
     // "b" moved down a page in the meantime.
@@ -120,8 +122,13 @@ describe("paging", () => {
     press(getTestId("record-load-more"));
     await server.fail("Timed out");
     expect(shown()).toBe("a");
-    expect(text()).toContain("Timed out");
-    press(getTestId("record-retry"));
+    expect(getTestId("record-load-more-error").textContent).toContain(
+      "Timed out",
+    );
+    // One message and one button. The rows themselves are fine.
+    expect(queryTestId("record-retry")).toBeNull();
+    expect(queryTestId("record-load-more")).toBeNull();
+    press(getTestId("record-load-more-retry"));
     expect(server.request().page).toBe(2);
     await server.answer(page("b", { nextCursor: null }));
     expect(shown()).toBe("ab");

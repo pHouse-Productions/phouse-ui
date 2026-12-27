@@ -94,6 +94,7 @@ export const getTableLayout = <Row>({
   padding,
   cellPadding = 0,
   extras = [],
+  indent = 0,
 }: {
   columns: readonly RecordColumn<Row>[];
   rows: readonly Row[];
@@ -104,6 +105,8 @@ export const getTableLayout = <Row>({
   cellPadding?: number;
   /** Widths of what is not a column: the select box and the row's actions. */
   extras?: readonly number[];
+  /** The deepest indent in front of a title. */
+  indent?: number;
 }): TableLayout => {
   const title = getTitleColumn(columns);
   const cells = new Map(
@@ -112,7 +115,8 @@ export const getTableLayout = <Row>({
       {
         floor:
           getColumnFloor(column, { rows, isTitle: column === title }) +
-          (column.width === undefined ? cellPadding : 0),
+          (column.width === undefined ? cellPadding : 0) +
+          (column.width === undefined && column === title ? indent : 0),
         flex: column.width === undefined ? (column.flex ?? 1) : null,
       },
     ]),

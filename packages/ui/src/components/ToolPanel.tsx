@@ -6,7 +6,7 @@ import { useSlots } from "../theme/slots";
 import { createThemedStyles } from "../theme/ThemeProvider";
 import { BottomSheet } from "./BottomSheet";
 import { Button } from "./Button";
-import { Popover } from "./Popover";
+import { PopoverPanel } from "./PopoverPanel";
 
 type Trigger = {
   ref: Ref<ViewInstance>;
@@ -53,7 +53,7 @@ export const ToolPanel = ({
           <ScrollView style={styles.scroll}>{children}</ScrollView>
         </BottomSheet>
       ) : (
-        <Popover
+        <PopoverPanel
           visible={isOpen}
           onClose={close}
           name={title}
@@ -64,7 +64,7 @@ export const ToolPanel = ({
           testID={testID}
         >
           <ScrollView style={styles.scroll}>{children}</ScrollView>
-        </Popover>
+        </PopoverPanel>
       )}
     </>
   );

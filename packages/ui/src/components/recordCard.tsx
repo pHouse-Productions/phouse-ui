@@ -13,7 +13,13 @@ import {
   isTabular,
   type RecordColumn,
 } from "./recordColumn";
-import { currentRow, isWords, type RowProps } from "./recordRow";
+import {
+  currentRow,
+  getOpener,
+  isWords,
+  TotalText,
+  type RowProps,
+} from "./recordRow";
 import { SelectBox } from "./recordTableParts";
 import { Text } from "./Text";
 
@@ -26,6 +32,10 @@ const drawCustom = <Row,>(column: RecordColumn<Row>, row: Row) =>
 /** True when there is nothing to see, so no label or dot is left on its own. */
 const isBlank = (node: ReactNode) =>
   node === "" || Children.toArray(node).length === 0;
+
+const cardIndentStep = 16;
+/** Deeper cards stop here, so a phone keeps room for their words. */
+const maxCardDepth = 4;
 
 type Fact = {
   key: string;
@@ -111,6 +121,8 @@ export const RecordCard = <Row,>({
   selected,
   slot,
   onPress,
+  href,
+  depth,
   onToggle,
   rowActions,
 }: RowProps<Row>) => {
@@ -147,8 +159,9 @@ export const RecordCard = <Row,>({
     ({ mobileLabel = "" }) => mobileLabel,
   );
 
+  const open = getOpener({ row, href, onPress });
   const content = (
-    <InsidePressableContext.Provider value={onPress !== undefined}>
+    <InsidePressableContext.Provider value={open !== undefined}>
       <View style={styles.top}>
         <View style={styles.title}>
           {title &&
@@ -216,14 +229,23 @@ export const RecordCard = <Row,>({
       !isSplit && focusRing,
     ],
   );
-  const opener = onPress && {
+  const opener = open && {
     ...interactionProps,
     role: "button" as const,
     "aria-label": label,
-    onPress: () => onPress(row),
+    ...open,
   };
   return (
-    <View {...currentRow(active)} role="listitem" testID="record-card">
+    <View
+      {...currentRow(active)}
+      role="listitem"
+      style={
+        depth > 0 && {
+          marginLeft: Math.min(depth, maxCardDepth) * cardIndentStep,
+        }
+      }
+      testID="record-card"
+    >
       {!isSplit ? (
         opener ? (
           <Pressable {...opener} style={cardStyle}>
@@ -268,6 +290,46 @@ export const RecordCard = <Row,>({
   );
 };
 
+/** The totals on a card of their own, each with its column's name. */
+export const SummaryCard = <Row,>({
+  columns,
+  values,
+  slot,
+}: {
+  columns: readonly RecordColumn<Row>[];
+  values: Readonly<Record<string, ReactNode>>;
+  slot: Slot;
+}) => {
+  const styles = useStyles();
+  const title = getTitleColumn(columns);
+  const heading = title && values[title.key];
+  const lines = columns.filter(
+    (column) => column !== title && !isBlank(values[column.key]),
+  );
+  return (
+    <View
+      role="group"
+      aria-label={isWords(heading) ? String(heading) : "Totals"}
+      style={slot(["card", "summaryRow"], [styles.card, styles.summary])}
+      testID="record-totals"
+    >
+      {!isBlank(heading) && <TotalText slot={slot}>{heading}</TotalText>}
+      {lines.map((column) => (
+        <View key={column.key} style={styles.bottom}>
+          <Text
+            variant="label"
+            tone="muted"
+            style={slot("cardText", styles.fact)}
+          >
+            {column.mobileLabel || column.header}
+          </Text>
+          <TotalText slot={slot}>{values[column.key]}</TotalText>
+        </View>
+      ))}
+    </View>
+  );
+};
+
 const useStyles = createThemedStyles(
   ({ borders, colors, density, radii, spacing, typography }) => {
     const { space } = getDensityScale(density);
@@ -281,6 +343,11 @@ const useStyles = createThemedStyles(
         flexGrow: 1,
         gap: spacing.xs,
         padding,
+      },
+      summary: {
+        backgroundColor: colors.surfaceSubtle,
+        borderColor: colors.borderStrong,
+        flexGrow: 0,
       },
       cardSplit: { flexDirection: "row", gap: 0 },
       pressed: { backgroundColor: colors.surfaceSubtle },

@@ -20,7 +20,7 @@ import { BottomSheet } from "./BottomSheet";
 import { Button } from "./Button";
 import { Chevron } from "./Chevron";
 import type { IconComponent } from "./icon";
-import { Popover } from "./Popover";
+import { PopoverPanel } from "./PopoverPanel";
 import { SlotIcon } from "./SlotIcon";
 import { Text } from "./Text";
 
@@ -228,7 +228,7 @@ export const FilterChip = ({
         )}
       </View>
       {isWide ? (
-        <Popover
+        <PopoverPanel
           visible={isOpen}
           onClose={onClose}
           name={`${label} filter`}
@@ -240,7 +240,7 @@ export const FilterChip = ({
           testID="filter-popover"
         >
           {children}
-        </Popover>
+        </PopoverPanel>
       ) : (
         <BottomSheet
           visible={isOpen}

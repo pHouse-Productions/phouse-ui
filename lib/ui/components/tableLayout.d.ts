@@ -30,7 +30,7 @@ export type TableLayout = {
  * Every row gets the same shares and floors, so columns line up without being
  * measured, and no column can be squeezed until its text covers the next one.
  */
-export declare const getTableLayout: <Row>({ columns, rows, gap, padding, cellPadding, extras, }: {
+export declare const getTableLayout: <Row>({ columns, rows, gap, padding, cellPadding, extras, indent, }: {
     columns: readonly RecordColumn<Row>[];
     rows: readonly Row[];
     gap: number;
@@ -40,4 +40,6 @@ export declare const getTableLayout: <Row>({ columns, rows, gap, padding, cellPa
     cellPadding?: number;
     /** Widths of what is not a column: the select box and the row's actions. */
     extras?: readonly number[];
+    /** The deepest indent in front of a title. */
+    indent?: number;
 }) => TableLayout;

@@ -26,6 +26,12 @@ import { Text } from "./Text";
 export type OtpInputProps = SlotProps<"OtpInput"> & {
   /** Number of digits. Defaults to 6. */
   length?: number;
+  /**
+   * The shortest whole code, when some codes are shorter than `length`. Enter then runs
+   * `onComplete` from this many digits. Nothing can tell when a shorter code is done, so
+   * also show a button. Defaults to `length`.
+   */
+  minLength?: number;
   /** The digits so far, without spaces. */
   value: string;
   onValueChange: (value: string) => void;
@@ -68,6 +74,7 @@ const isAllSelected = ({
  */
 export const OtpInput = ({
   length = 6,
+  minLength = length,
   value,
   onValueChange,
   onComplete,
@@ -127,6 +134,12 @@ export const OtpInput = ({
     completed.current = next;
     onComplete?.(next);
   };
+  /** For a code shorter than the boxes, which no last digit can complete. */
+  const submitShort = () => {
+    if (minLength >= length || value.length < minLength) return;
+    completed.current = value;
+    onComplete?.(value);
+  };
   const moveTo = (index: number) =>
     setPosition(Math.max(0, Math.min(index, value.length)));
 
@@ -154,6 +167,7 @@ export const OtpInput = ({
         value.slice(0, active) + key + value.slice(active + 1),
         active + 1,
       );
+    else if (key === "Enter" && minLength < length) submitShort();
     else return;
     event.preventDefault();
   });
@@ -241,6 +255,8 @@ export const OtpInput = ({
             setPosition(latest.current.length);
           }}
           onBlur={() => setFocused(false)}
+          // A browser's Enter ends in the key handler above.
+          onSubmitEditing={submitShort}
           editable={!disabled}
           autoFocus={autoFocus}
           inputMode="numeric"

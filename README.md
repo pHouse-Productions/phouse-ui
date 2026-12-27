@@ -34,7 +34,7 @@ Tested with Next.js 16.4, React 19.3, React Native Web 0.22 and Zod 4.6, without
 Both Turbopack and webpack work.
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.1
+npm install github:pHouse-Productions/phouse-ui#v0.1.2
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
 ```
@@ -123,7 +123,7 @@ const request = vi.fn<Fetch>();
 ### Expo
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.1
+npm install github:pHouse-Productions/phouse-ui#v0.1.2
 npx expo install react-native-safe-area-context react-native-svg
 npm install lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
@@ -218,21 +218,26 @@ The package also has parts for business apps:
 
 - **Lists:** `RecordTable` works in memory or with `mode="server"`, with row selection
   and bulk actions. Columns never overlap, and phones get cards with the same colors and
-  units. `useTableDisplay` lets people hide columns and switch between a table and cards.
+  units. Rows can be links, sit in groups and end in totals. One bar at the end has the
+  count and "Load more". `useTableDisplay` lets people hide columns and switch between a table and cards.
   Pull to refresh works on phones, and a button does the same elsewhere.
 - **Pickers:** `DateField`, `TimeField`, `DateRangeFilter` and `Combobox`. No native
   modules.
 - **Motion:** `Collapsible`, `Accordion` with `AccordionItem`, and `Presence`. They follow
   `theme.motion`, and `useReducedMotion` for people who turned movement off. They use React
   Native's own `Animated`, so they run in Expo Go.
-- **Actions:** `ScreenHeader` and `ActionMenu`.
+- **App frame:** `AppShell` and `SideMenu`. `AppShellMenuButton` and `useAppShell` let a
+  screen's own header open the menu.
+- **Actions:** `ScreenHeader`, with breadcrumbs, and `ActionMenu`.
+- **Panels:** `Dialog`, also at full size, `Drawer`, `BottomSheet` and `Popover`.
 - **Filters:** `FilterBar` and `SearchableFilter` give each filter a chip with a list to
   search and tick, from memory or your server. Phones get one button and a bottom sheet,
   which also holds the sort.
 - **Workflows:** `RecordDetailView`, `ActivityTimeline` and `ResponsiveGrid`.
 - **AI:** `RecordForm` fills itself from pasted text, and `AiChatPanel` asks a person
   before it changes or sends anything. You bring the backend.
-- **Sign-in:** `AuthScreen`, `OtpInput` and `PasskeyList`. You bring the auth service.
+- **Sign-in:** `AuthScreen`, `OtpInput` and `PasskeyList`. Browsers can offer passkeys in the
+  email field. You bring the auth service.
 - **Files:** `FileField` uploads right away, retries, and can have an AI read each file.
 - **Unsaved changes:** `dirty` on `Dialog`, `Drawer` and `BottomSheet`, and
   `useUnsavedChanges` for a screen.

@@ -2,7 +2,13 @@ import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+  type ViewStyle,
+} from "react-native";
 import { InsidePressableContext } from "../platform/InsidePressable";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useResponsive } from "../platform/useResponsive";
@@ -20,7 +26,14 @@ import {
 } from "./recordColumn";
 import type { SortState } from "./recordQuery";
 import { SelectBox } from "./recordTableParts";
+import { opensElsewhere } from "./sideMenuModel";
 import { Text } from "./Text";
+
+/** How far each level of `getRowDepth` moves the first cell to the right. */
+export const indentStep = 20;
+
+/** The room a row's box takes. Its press area reaches further on phones. */
+export const getSelectWidth = (touch: boolean) => (touch ? 32 : 28);
 
 /** Bare words crash outside a `Text` on phones, so they get one. */
 export const isWords = (node: ReactNode): node is string | number =>
@@ -111,9 +124,34 @@ export type RowProps<Row> = {
   selected: boolean;
   slot: SlotResolver<"RecordTable">;
   onPress?: (row: Row) => void;
+  /** Makes the part that opens the row a real link. Web only. */
+  href?: string;
+  /** How far the row sits under its parent. 0 for a row of its own. */
+  depth: number;
   /** Ticks or unticks the row. Undefined when rows have no box. */
   onToggle?: () => void;
   rowActions?: (row: Row) => ReactNode;
+};
+
+/**
+ * What a press on a row does, or undefined when nothing opens it. A link leaves
+ * modified clicks to the browser, and every click when there is no `onPress`.
+ */
+export const getOpener = <Row,>({
+  row,
+  href,
+  onPress,
+}: Pick<RowProps<Row>, "row" | "href" | "onPress">) => {
+  if (href === undefined) return onPress && { onPress: () => onPress(row) };
+  return {
+    href,
+    role: "link" as const,
+    onPress: (event: GestureResponderEvent) => {
+      if (!onPress || opensElsewhere(event as object)) return;
+      event.preventDefault();
+      onPress(row);
+    },
+  };
 };
 
 /** Marks the open row for screen readers. */
@@ -161,6 +199,8 @@ export const TableRow = <Row,>({
   selected,
   slot,
   onPress,
+  href,
+  depth,
   onToggle,
   rowActions,
   rowActionsWidth,
@@ -175,7 +215,8 @@ export const TableRow = <Row,>({
   const focusRing = useFocusRing(focusVisible, -2);
   // The box and the actions need a place beside the part that opens the row.
   const isSplit = onToggle !== undefined || rowActions !== undefined;
-  const isHovered = hovered && onPress !== undefined;
+  const opener = getOpener({ row, href, onPress });
+  const isHovered = hovered && opener !== undefined;
   const rowStyle = slot(
     [
       "row",
@@ -186,7 +227,7 @@ export const TableRow = <Row,>({
     ],
     [
       styles.row,
-      touch && onPress !== undefined && styles.rowTouch,
+      touch && opener !== undefined && styles.rowTouch,
       index === 0 && styles.rowFirst,
       isHovered && styles.rowHovered,
       selected && styles.rowSelected,
@@ -194,36 +235,74 @@ export const TableRow = <Row,>({
       !isSplit && focusRing,
     ],
   );
-  const cells = columns.map((column) => (
-    <View
-      key={column.key}
-      role="cell"
-      style={slot("cell", [styles.cell, layoutOf(column)])}
-    >
+  const title = getTitleColumn(columns);
+  const cells = columns.map((column) => {
+    const content = (
       <Cell column={column} columns={columns} row={row} slot={slot} />
-    </View>
-  ));
+    );
+    return (
+      <View
+        key={column.key}
+        role="cell"
+        style={slot("cell", [styles.cell, layoutOf(column)])}
+      >
+        {depth > 0 && column === title ? (
+          // Inside the cell, so the column keeps its width and its place.
+          <View
+            style={[styles.indent, { paddingLeft: depth * indentStep }]}
+            testID="record-indent"
+          >
+            {content}
+          </View>
+        ) : (
+          content
+        )}
+      </View>
+    );
+  });
   const pressableCells = (
     <InsidePressableContext.Provider value>
       {cells}
     </InsidePressableContext.Provider>
   );
-  if (!isSplit)
-    return onPress ? (
+  if (!isSplit) {
+    // The link fills the row, which stays a row for screen readers.
+    if (opener && "href" in opener)
+      return (
+        <View {...currentRow(active)} role="row">
+          <Pressable
+            {...interactionProps}
+            {...opener}
+            aria-label={label}
+            style={rowStyle}
+            testID="record-open"
+          >
+            {pressableCells}
+          </Pressable>
+        </View>
+      );
+    return opener ? (
       <Pressable
         {...interactionProps}
         {...currentRow(active)}
+        {...opener}
         role="row"
-        onPress={() => onPress(row)}
+        aria-label={label}
         style={rowStyle}
       >
         {pressableCells}
       </Pressable>
     ) : (
-      <View {...currentRow(active)} role="row" style={rowStyle}>
+      <View
+        {...currentRow(active)}
+        role="row"
+        aria-label={label}
+        style={rowStyle}
+      >
         {cells}
       </View>
     );
+  }
   // Keeps the columns under their headers in a theme with its own gap.
   const { gap } = StyleSheet.flatten(rowStyle) ?? {};
   return (
@@ -244,10 +323,11 @@ export const TableRow = <Row,>({
           />
         </View>
       )}
-      {onPress ? (
+      {opener ? (
         <Pressable
           {...interactionProps}
-          onPress={() => onPress(row)}
+          {...opener}
+          aria-label={label}
           style={[styles.rowPress, { gap }, focusRing]}
           testID="record-open"
         >
@@ -266,6 +346,73 @@ export const TableRow = <Row,>({
         >
           {rowActions(row)}
         </View>
+      )}
+    </View>
+  );
+};
+
+/** One total. Bare words and numbers line up with the digits above them. */
+export const TotalText = ({
+  children,
+  slot,
+}: {
+  children: ReactNode;
+  slot: SlotResolver<"RecordTable">;
+}) => {
+  const styles = useStyles();
+  return isWords(children) ? (
+    <Text
+      numberOfLines={1}
+      tabular
+      style={slot("summaryText", [styles.cellText, styles.summaryText])}
+    >
+      {children}
+    </Text>
+  ) : (
+    children
+  );
+};
+
+/** The totals, under the columns they add up. */
+export const SummaryRow = <Row,>({
+  columns,
+  values,
+  slot,
+  hasSelect,
+  rowActionsWidth,
+  layoutOf,
+}: {
+  columns: readonly RecordColumn<Row>[];
+  values: Readonly<Record<string, ReactNode>>;
+  slot: SlotResolver<"RecordTable">;
+  hasSelect: boolean;
+  /** Null when rows have no actions. */
+  rowActionsWidth: number | null;
+  layoutOf: (column: RecordColumn<Row>) => ViewStyle;
+}) => {
+  const styles = useStyles();
+  const { touch } = useResponsive();
+  const title = getTitleColumn(columns);
+  return (
+    <View
+      role="row"
+      style={slot(["row", "summaryRow"], [styles.row, styles.summaryRow])}
+      testID="record-totals"
+    >
+      {hasSelect && (
+        <View role="cell" style={{ width: getSelectWidth(touch) }} />
+      )}
+      {columns.map((column) => (
+        <View
+          key={column.key}
+          role={column === title ? "rowheader" : "cell"}
+          style={slot("cell", [styles.cell, layoutOf(column)])}
+        >
+          <TotalText slot={slot}>{values[column.key]}</TotalText>
+        </View>
+      ))}
+      {rowActionsWidth !== null && (
+        <View role="cell" style={{ width: rowActionsWidth }} />
       )}
     </View>
   );
@@ -340,6 +487,12 @@ const useStyles = createThemedStyles(
       rowActions: { alignItems: "flex-end" },
       selectCell: { alignSelf: "stretch", justifyContent: "center" },
       cell: { justifyContent: "center" },
+      indent: { maxWidth: "100%" },
+      summaryRow: {
+        backgroundColor: colors.surfaceSubtle,
+        borderTopColor: colors.borderStrong,
+      },
+      summaryText: { fontWeight: "600" },
       cellText: textSize(typography.control),
       cellStrong: { fontWeight: "500" },
     };

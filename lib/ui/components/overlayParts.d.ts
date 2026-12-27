@@ -8,13 +8,15 @@ import type { SlotResolver } from "../theme/slots.js";
 export type PanelSlotResolver = SlotResolver<"Dialog">;
 /** A panel on its way out takes no more presses. */
 export declare const leaving: ViewStyle;
-export declare const Backdrop: ({ progress, visible, onPress, style, }: {
+export declare const Backdrop: ({ progress, visible, onPress, style, webAttributes, }: {
     progress: Animated.Value;
     /** False while it fades out, so a late press goes through it. */
     visible: boolean;
     onPress: () => void;
     /** Slot overrides from the panel that owns it. */
     style?: StyleProp<ViewStyle>;
+    /** From `webProps`. */
+    webAttributes?: object;
 }) => import("react").JSX.Element;
 export declare const OverlayHeader: ({ title, description, accessory, onClose, closeDisabled, slot, }: {
     title: string;

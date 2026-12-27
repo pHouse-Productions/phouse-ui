@@ -129,8 +129,10 @@ export declare const dateRangePresets: readonly [{
 /**
  * The range just before (-1) or after (1). A calendar month moves to the next
  * month, and any other range by its own length. Null when a side is open.
+ *
+ * With `days` it moves by that many days instead, and an open side stays open.
  */
-export declare const shiftDateRange: ({ start, end }: DateRangeValue, direction: 1 | -1) => DateRangeValue | null;
+export declare const shiftDateRange: ({ start, end }: DateRangeValue, direction: 1 | -1, days?: number) => DateRangeValue | null;
 /** Such as "Mar 1 – Mar 31, 2026", "From Mar 1, 2026" or "Any date". */
 export declare const formatDateRange: ({ start, end }: DateRangeValue) => string;
 /** One text value for a URL or a filter, such as "2026-03-01..2026-03-31". */

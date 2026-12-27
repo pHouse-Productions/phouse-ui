@@ -1,13 +1,21 @@
 // @vitest-environment happy-dom
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  AppShell,
+  AppShellMenuButton,
+  AuthScreen,
+  Dialog,
   FilterBar,
   KeyboardSafeView,
   RecordTable,
+  ScreenHeader,
+  Text,
+  TextArea,
   UIProvider,
+  useAppShell,
   useFilterBar,
   useTableDisplay,
   type FilterFacet,
@@ -34,6 +42,8 @@ vi.mock("../platform/web", async (load) => ({
   ...(await load<object>()),
   isWeb: false,
   isIos: true,
+  webProps: () => ({}),
+  webStyle: () => ({}),
 }));
 // Tests pick web files first. The host for native overlays is another file.
 vi.mock("../platform/PortalProvider", () =>
@@ -192,5 +202,117 @@ describe("without the names Hermes lacks", () => {
     press(getTestId("record-sort"));
     await wait();
     expect(queryTestId("filter-row-sort")).not.toBeNull();
+  });
+});
+
+describe("version 0.1.2 on a phone", () => {
+  beforeEach(() => {
+    Platform.OS = "ios";
+    setWindowWidth(390);
+    removeGlobals(...hermesMissing, "localStorage", "ResizeObserver");
+  });
+
+  it("has no links, only presses", () => {
+    const onRowPress = vi.fn();
+    const goHome = vi.fn();
+    mount(
+      <StrictMode>
+        <ScreenHeader
+          title="Jobs"
+          breadcrumbs={[
+            { label: "Home", href: "/", onPress: goHome },
+            { label: "Web only", href: "/web" },
+          ]}
+        />
+        <RecordTable
+          aria-label="Jobs"
+          rows={rows}
+          columns={columns}
+          getRowId={(job) => job.id}
+          getRowHref={(job) => `/jobs/${job.id}`}
+          getRowLabel={(job) => `Open ${job.id}`}
+          getRowDepth={() => 1}
+          onRowPress={onRowPress}
+          summaryRow={{ id: "2 jobs" }}
+          pageSize={1}
+        />
+      </StrictMode>,
+    );
+    expect(document.querySelector("a, [href]")).toBeNull();
+    press(getRole("button", "Open J-1"));
+    expect(onRowPress).toHaveBeenCalledExactlyOnceWith(rows[0]);
+    press(getRole("button", "Home"));
+    expect(goHome).toHaveBeenCalledTimes(1);
+    expect(getTestId("record-totals").textContent).toBe("2 jobs");
+    expect(getTestId("record-summary").textContent).toBe(
+      "Showing 1 of 2 records",
+    );
+  });
+
+  it("closes the drawer from inside it", async () => {
+    // Native overlays draw at the root, where the shell's context does not reach.
+    const CloseMenu = () => {
+      const { closeDrawer } = useAppShell();
+      return (
+        <Text onPress={closeDrawer} testID="close-from-inside">
+          Close
+        </Text>
+      );
+    };
+    mount(
+      <AppShell
+        sections={[]}
+        hideTopBar
+        chromeDataSet={{ print: "hide" }}
+        topSlot={<CloseMenu />}
+      >
+        <ScreenHeader title="Jobs" leading={<AppShellMenuButton />} />
+      </AppShell>,
+    );
+    press(getTestId("app-shell-menu"));
+    await wait();
+    expect(document.querySelector("[data-print]")).toBeNull();
+    press(getTestId("close-from-inside"));
+    await wait(400);
+    expect(queryTestId("app-shell-drawer")).toBeNull();
+  });
+
+  it("covers the screen with a full dialog, inside the safe areas", async () => {
+    mount(
+      <Dialog
+        visible
+        onClose={vi.fn()}
+        title="Edit"
+        size="full"
+        footer={<Text>Save</Text>}
+      >
+        <TextArea
+          label="Notes"
+          value="One line"
+          onChangeText={vi.fn()}
+          autoGrow
+          maxAutoGrowHeight={200}
+          testID="notes"
+        />
+      </Dialog>,
+    );
+    await wait();
+    const { style } = getRole("dialog", "Edit");
+    expect([style.paddingTop, style.paddingBottom]).toEqual(["47px", "34px"]);
+    // The phone sizes the field itself, up to the limit.
+    expect(getTestId("notes").style.height).toBe("");
+    expect(getTestId("notes").style.maxHeight).toBe("198px");
+  });
+
+  it("keeps the phone's own email hint", () => {
+    mount(
+      <AuthScreen
+        brand={{ title: "Hi" }}
+        onSendCode={vi.fn()}
+        onVerify={vi.fn()}
+        passkeyAutofill
+      />,
+    );
+    expect(getTestId("auth-email").getAttribute("autocomplete")).toBe("email");
   });
 });

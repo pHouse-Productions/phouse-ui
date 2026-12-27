@@ -33,7 +33,7 @@ Install the built package and import from `phouse-ui`. This guide says `@phouse/
 is the same package inside this repository.
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.1
+npm install github:pHouse-Productions/phouse-ui#v0.1.2
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 ```
 
@@ -441,65 +441,68 @@ Presets: `executiveLight` (default), `executiveDark`, `warmLight`, `warmDark`,
 
 ## Components
 
-| Component                                         | Use it for                                            | Key props                                                                                                                                                                     |
-| ------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AppShell`                                        | The frame around an app                               | `mode`, `sections`, `activeId`, `onSelectItem`, `brand`, `footer`, `title`, `actions`                                                                                         |
-| `SideMenu`                                        | The menu alone, in your own frame                     | `sections`, `activeId`, `onSelectItem`, `brand`, `footer`, `collapsed`                                                                                                        |
-| `ScreenHeader`                                    | A screen's title, way back and actions                | `title`, `count`, `subtitle`, `phoneSubtitle`, `back`, `badges`, `actions`, `aiAction`, `maxSlots`, `region`                                                                  |
-| `ActionMenu`                                      | Actions behind one "More" button                      | `actions`, `label` or `aria-label`, `icon`, `variant`                                                                                                                         |
-| `Text`                                            | All text                                              | `variant` display, title, section, body, control, label, caption, mono; `tone`; `tabular`                                                                                     |
-| `Heading`                                         | Page outline                                          | `level` 1 to 3                                                                                                                                                                |
-| `Button`                                          | Actions                                               | `variant` primary, secondary, outline, ghost, danger; `size`; `loading`; `leftIcon`, `aria-pressed`                                                                           |
-| `IconButton`                                      | Compact actions                                       | `icon`, `aria-label` (required)                                                                                                                                               |
-| `Card`, `CardHeader`, `CardContent`, `CardFooter` | One bounded group                                     | `variant` default, subtle, flat; `padding`                                                                                                                                    |
-| `Badge`                                           | Status                                                | `tone`, `dot`, `size`                                                                                                                                                         |
-| `Input`                                           | One line of text                                      | `label`, `helperText`, `error`, `size`, `clearable`, `leftIcon`, `leftSlot`, `rightSlot`                                                                                      |
-| `TextArea`                                        | Several lines of text                                 | `label`, `helperText`, `error`, `rows`. It has no icon, slot or clear button                                                                                                  |
-| `Select`                                          | One of many. Popover or bottom sheet                  | `options` with `description`, `meta` and `group`; `searchable`                                                                                                                |
-| `Combobox`                                        | One or more of many, from a server                    | `multiple`, `value`, `options` or `searchFn`, `selectedOptions`, `onCreate`, `validValues`, `fieldError`                                                                      |
-| `DateField`                                       | One day, as `YYYY-MM-DD`                              | `value`, `onValueChange`, `min`, `max`, `today`, `clearable`, `stepper`                                                                                                       |
-| `TimeField`                                       | One time, as 24-hour `HH:mm`                          | `value`, `onValueChange`, `stepMinutes`, `min`, `max`, `startAt`                                                                                                              |
-| `DateRangeFilter`                                 | A range of days. Either side can stay open            | `value` `{ start, end }`, `mode` range, day, anchor; `presets`, `stepper`, `today`                                                                                            |
-| `Calendar`                                        | A month in the page, without a field                  | `value` or `range`, `onValueChange`, `min`, `max`, `today`, `weekStartsOn`                                                                                                    |
-| `Switch`                                          | A setting that applies at once                        | `label`, `description`, `hideLabel`, `value`, `onValueChange`                                                                                                                 |
-| `Checkbox`                                        | A choice saved with a form                            | `label`, `checked`, `indeterminate`, `onCheckedChange`                                                                                                                        |
-| `SegmentedControl`                                | 2 to 5 views of the same data                         | `options`, `value`, `aria-label`                                                                                                                                              |
-| `Tabs`                                            | Sibling sections                                      | `items` with `count`, `aria-label`                                                                                                                                            |
-| `Accordion`, `AccordionItem`                      | Sections that open under their headers                | Accordion: `multiple`, `value`, `defaultValue`, `onValueChange`, `headingLevel`. Item: `value`, `title`, `subtitle`, `icon`, `accessory`, `disabled`, `unmountOnCollapse`     |
-| `Collapsible`                                     | One part that opens and closes                        | `open`, `gap`, `slide`, `animateOnMount`, `unmountOnCollapse`, `onSettled`                                                                                                    |
-| `Presence`                                        | Something that comes and goes                         | `visible`, `from`, `animateOnMount`, `spring`, `duration`, `onExited`                                                                                                         |
-| `FilterPills`                                     | One-tap filters                                       | `options`, `value` (`null` means all). With `multiple`, `value` is a list and `[]` means all                                                                                  |
-| `Dialog`                                          | One short task                                        | `visible`, `title`, `footer`, `size`, `busy`, `dirty`, `dirtyMessage`, `confirmDiscard`                                                                                       |
-| `ConfirmDialog`                                   | A decision                                            | `variant` default, destructive, destructive-hitl                                                                                                                              |
-| `DoubleConfirmDialog`                             | Deletes, payments, external sends                     | `acknowledgement` (required)                                                                                                                                                  |
-| `Drawer`                                          | Record detail. Bottom sheet below 768px               | `visible`, `title`, `headerAccessory`, `footer`, `hideHeader`, `size`, `scrollable`, `dirty`, `dirtyMessage`, `confirmDiscard`                                                |
-| `BottomSheet`                                     | A sheet at every width                                | Same as `Drawer`                                                                                                                                                              |
-| `useToast`                                        | Results that need no action                           | `show({ tone, title, description })`                                                                                                                                          |
-| `Banner`                                          | A message tied to nearby content                      | `tone`, `title`, `action`, `onDismiss`                                                                                                                                        |
-| `EmptyState`                                      | Nothing to show yet                                   | `icon`, `title`, `description`, `action`                                                                                                                                      |
-| `RecordTable`                                     | Lists of records. Cards below 768px                   | `rows`, `columns`, `filters`, `filterState`, `onRowPress`, `pageSize`, `mode`, `selectable`, `bulkActions`, `activeRowId`, `rowActions`, `display`, `onRefresh`, `refreshing` |
-| `RecordForm`                                      | Create and edit forms                                 | `schema`, `fields`, `onSubmit` or `form`, `waitingFor`, `children`, `onAiFill`, `aiFill`, `keyboardToolbar`                                                                   |
-| `ResponsiveGrid`                                  | Cards in 1 to 4 columns                               | `columns` by `sm`, `md`, `lg`, `xl`; `gap`; `measure` window, container                                                                                                       |
-| `FilterBar`                                       | Search, filter chips and "Clear all" above a list     | `facets` or `filters` (from `useFilterBar`), `presentation`, `activeFilters`, `searchDebounceMs`, `resultCount`, `searchable`, `searchPlaceholder`                            |
-| `SearchableFilter`                                | One toolbar chip that opens a list to search and tick | `label`, `value`, `onValueChange`, `options` or `searchFn`, `selectAll`, `onCreate`, `multiple` (on by default)                                                               |
-| `RecordDetailView`                                | One record, in a `Drawer` or a page                   | `title`, `status`, `primaryAction`, `secondaryActions`, `overflowActions`, `metadata`, `tabs`, `footer`                                                                       |
-| `ActivityTimeline`                                | What happened to a record                             | `items` with `title`, `time`, `tone`                                                                                                                                          |
-| `AiFillBar`                                       | Pasted text to field values, in your own form         | `fill` (from `useAiFormFill`), `samples`, `onPickAttachment`                                                                                                                  |
-| `AiChatPanel`                                     | An assistant that asks before it acts                 | `onSend`, `onApproveAction`, `suggestions`, `presentation` embedded, overlay                                                                                                  |
-| `HitlActionCard`                                  | One proposed action, outside a chat                   | `action`, `onApprove`, `onReject`, `collapseDetails`                                                                                                                          |
-| `KeyboardSafeView`                                | A phone screen with fields                            | `footer`, `onRefresh`, `scrollable`, `scrollProps`, `safeArea`                                                                                                                |
-| `KeyboardStickyFooter`                            | A Save bar or composer above the keyboard             | `safeArea`                                                                                                                                                                    |
-| `KeyboardToolbar`                                 | The iOS bar above the keyboard                        | `id`, `onPrevious`, `onNext`, `onDone`, `doneLabel`                                                                                                                           |
-| `AuthScreen`                                      | Sign-in with an emailed code                          | `brand`, `onSendCode`, `onVerify`, `onPasskey`, `footer`, `initialEmail`, `codeLength`, `resendSeconds`                                                                       |
-| `OtpInput`                                        | A code from an email or text                          | `value`, `onValueChange`, `onComplete`, `length`, `label`, `error`, `autoFocus`                                                                                               |
-| `PasskeyList`                                     | Someone's passkeys                                    | `passkeys`, `onAdd`, `onRemove`, `error`, `onRetry`                                                                                                                           |
-| `FileField`                                       | Files that upload right away                          | `value`, `onValueChange`, `upload`, `read`, `onBusy`, `accept`, `multiple`, `maxFiles`, `onPickFiles`                                                                         |
-| `Skeleton`                                        | The shape of what is loading                          | `variant` rect, text, circle, card; `width`, `height`, `radius`, `lines`, `aria-label`                                                                                        |
-| `LoadMore`                                        | More rows under your own list                         | `loadedCount`, `totalCount`, `hasMore`, `onLoadMore`, `loading`, `error`, `onRetry`, `hideRetry`                                                                              |
-| `SettingsGroup`, `SettingsRow`                    | A settings page                                       | Group: `title`, `description`, `footer`. Row: `label`, `description`, `icon`, `value`, `accessory`, `onPress`, `destructive`, `error`                                         |
-| `ThemeSelector`                                   | System, light or dark                                 | `value`, `onValueChange`, `size`, `fullWidth`                                                                                                                                 |
-| `McpConnectionsPanel`                             | AI apps connected to an account                       | `endpointUrl`, `status`, `clients`, `onRevoke`, `onCopy`, `loading`, `error`, `onRetry`                                                                                       |
-| `OAuthConsentCard`                                | Agreeing to another app's access                      | `client`, `scopes`, `account`, `onApprove`, `onDeny`, `confirmFor` elevated, destructive, never                                                                               |
+| Component                                         | Use it for                                            | Key props                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppShell`                                        | The frame around an app                               | `mode`, `sections`, `activeId`, `onSelectItem`, `brand`, `footer`, `title`, `actions`, `topSlot`, `hideTopBar`, `sidebarBreakpoint`, `chromeDataSet`                                                                                                                                                 |
+| `AppShellMenuButton`                              | The menu button in a screen's own header              | `aria-label`, `style`. It draws nothing beside a sidebar                                                                                                                                                                                                                                             |
+| `SideMenu`                                        | The menu alone, in your own frame                     | `sections`, `activeId`, `onSelectItem`, `brand`, `footer`, `collapsed`, `topSlot`, `openSections`, `onOpenSectionsChange`                                                                                                                                                                            |
+| `ScreenHeader`                                    | A screen's title, way back and actions                | `title`, `count`, `subtitle`, `phoneSubtitle`, `leading`, `breadcrumbs`, `back`, `badges`, `actions`, `aiAction`, `maxSlots`, `region`                                                                                                                                                               |
+| `ActionMenu`                                      | Actions behind one "More" button                      | `actions`, `label` or `aria-label`, `icon`, `variant`                                                                                                                                                                                                                                                |
+| `Text`                                            | All text                                              | `variant` display, title, section, body, control, label, caption, mono; `tone`; `tabular`                                                                                                                                                                                                            |
+| `Heading`                                         | Page outline                                          | `level` 1 to 3                                                                                                                                                                                                                                                                                       |
+| `Button`                                          | Actions                                               | `variant` primary, secondary, outline, ghost, danger; `size`; `loading`; `leftIcon`, `aria-pressed`                                                                                                                                                                                                  |
+| `IconButton`                                      | Compact actions                                       | `icon`, `aria-label` (required)                                                                                                                                                                                                                                                                      |
+| `Card`, `CardHeader`, `CardContent`, `CardFooter` | One bounded group                                     | `variant` default, subtle, flat; `padding`                                                                                                                                                                                                                                                           |
+| `Badge`                                           | Status                                                | `tone`, `dot`, `size`                                                                                                                                                                                                                                                                                |
+| `Input`                                           | One line of text                                      | `label`, `helperText`, `error`, `size`, `clearable`, `leftIcon`, `leftSlot`, `rightSlot`                                                                                                                                                                                                             |
+| `TextArea`                                        | Several lines of text                                 | `label`, `helperText`, `error`, `rows`, `autoGrow`, `maxAutoGrowHeight`. It has no icon, slot or clear button                                                                                                                                                                                        |
+| `Select`                                          | One of many. Popover or bottom sheet                  | `options` with `description`, `meta` and `group`; `searchable`                                                                                                                                                                                                                                       |
+| `Combobox`                                        | One or more of many, from a server                    | `multiple`, `value`, `options` or `searchFn`, `selectedOptions`, `onCreate`, `validValues`, `fieldError`                                                                                                                                                                                             |
+| `DateField`                                       | One day, as `YYYY-MM-DD`                              | `value`, `onValueChange`, `min`, `max`, `today`, `clearable`, `stepper`                                                                                                                                                                                                                              |
+| `TimeField`                                       | One time, as 24-hour `HH:mm`                          | `value`, `onValueChange`, `stepMinutes`, `min`, `max`, `startAt`                                                                                                                                                                                                                                     |
+| `DateRangeFilter`                                 | A range of days. Either side can stay open            | `value` `{ start, end }`, `mode` range, day, anchor; `presets`, `stepper`, `stepDays`, `today`                                                                                                                                                                                                       |
+| `Calendar`                                        | A month in the page, without a field                  | `value` or `range`, `onValueChange`, `min`, `max`, `today`, `weekStartsOn`                                                                                                                                                                                                                           |
+| `Switch`                                          | A setting that applies at once                        | `label`, `description`, `hideLabel`, `value`, `onValueChange`                                                                                                                                                                                                                                        |
+| `Checkbox`                                        | A choice saved with a form                            | `label`, `checked`, `indeterminate`, `onCheckedChange`                                                                                                                                                                                                                                               |
+| `CheckMark`                                       | The tick alone, in your own row or box                | `checked` true, false or "mixed"; `color`, `size`                                                                                                                                                                                                                                                    |
+| `SegmentedControl`                                | 2 to 5 views of the same data                         | `options`, `value`, `aria-label`                                                                                                                                                                                                                                                                     |
+| `Tabs`                                            | Sibling sections                                      | `items` with `count`, `aria-label`                                                                                                                                                                                                                                                                   |
+| `Accordion`, `AccordionItem`                      | Sections that open under their headers                | Accordion: `multiple`, `value`, `defaultValue`, `onValueChange`, `headingLevel`. Item: `value`, `title`, `subtitle`, `icon`, `accessory`, `disabled`, `unmountOnCollapse`                                                                                                                            |
+| `Collapsible`                                     | One part that opens and closes                        | `open`, `gap`, `slide`, `animateOnMount`, `unmountOnCollapse`, `onSettled`                                                                                                                                                                                                                           |
+| `Presence`                                        | Something that comes and goes                         | `visible`, `from`, `animateOnMount`, `spring`, `duration`, `onExited`                                                                                                                                                                                                                                |
+| `FilterPills`                                     | One-tap filters                                       | `options`, `value` (`null` means all). With `multiple`, `value` is a list and `[]` means all                                                                                                                                                                                                         |
+| `Dialog`                                          | One short task                                        | `visible`, `title`, `footer`, `size` sm, md, lg, full; `busy`, `dirty`, `dirtyMessage`, `confirmDiscard`                                                                                                                                                                                             |
+| `Popover`                                         | Your own small panel beside a control                 | `aria-label` (required), `visible`, `onClose`, `anchor`, `size`, `align`, `measureKey`                                                                                                                                                                                                               |
+| `ConfirmDialog`                                   | A decision                                            | `variant` default, destructive, destructive-hitl                                                                                                                                                                                                                                                     |
+| `DoubleConfirmDialog`                             | Deletes, payments, external sends                     | `acknowledgement` (required)                                                                                                                                                                                                                                                                         |
+| `Drawer`                                          | Record detail. Bottom sheet below 768px               | `visible`, `title`, `headerAccessory`, `footer`, `hideHeader`, `size`, `scrollable`, `dirty`, `dirtyMessage`, `confirmDiscard`                                                                                                                                                                       |
+| `BottomSheet`                                     | A sheet at every width                                | Same as `Drawer`                                                                                                                                                                                                                                                                                     |
+| `useToast`                                        | Results that need no action                           | `show({ tone, title, description })`                                                                                                                                                                                                                                                                 |
+| `Banner`                                          | A message tied to nearby content                      | `tone`, `title`, `action`, `onDismiss`                                                                                                                                                                                                                                                               |
+| `EmptyState`                                      | Nothing to show yet                                   | `icon`, `title`, `description`, `action`                                                                                                                                                                                                                                                             |
+| `RecordTable`                                     | Lists of records. Cards below 768px                   | `rows`, `columns`, `filters`, `filterState`, `onRowPress`, `getRowHref`, `getRowLabel`, `getRowDepth`, `summaryRow`, `footerLabel`, `footer`, `loadMoreError`, `onRetryLoadMore`, `pageSize`, `mode`, `selectable`, `bulkActions`, `activeRowId`, `rowActions`, `display`, `onRefresh`, `refreshing` |
+| `RecordForm`                                      | Create and edit forms                                 | `schema`, `fields`, `onSubmit` or `form`, `waitingFor`, `children`, `onAiFill`, `aiFill`, `keyboardToolbar`                                                                                                                                                                                          |
+| `ResponsiveGrid`                                  | Cards in 1 to 4 columns                               | `columns` by `sm`, `md`, `lg`, `xl`; `gap`; `measure` window, container                                                                                                                                                                                                                              |
+| `FilterBar`                                       | Search, filter chips and "Clear all" above a list     | `facets` or `filters` (from `useFilterBar`), `presentation`, `activeFilters`, `searchDebounceMs`, `resultCount`, `searchable`, `searchPlaceholder`                                                                                                                                                   |
+| `SearchableFilter`                                | One toolbar chip that opens a list to search and tick | `label`, `value`, `onValueChange`, `options` or `searchFn`, `selectAll`, `onCreate`, `multiple` (on by default)                                                                                                                                                                                      |
+| `RecordDetailView`                                | One record, in a `Drawer` or a page                   | `title`, `status`, `primaryAction`, `secondaryActions`, `overflowActions`, `metadata`, `tabs`, `footer`                                                                                                                                                                                              |
+| `ActivityTimeline`                                | What happened to a record                             | `items` with `title`, `time`, `tone`                                                                                                                                                                                                                                                                 |
+| `AiFillBar`                                       | Pasted text to field values, in your own form         | `fill` (from `useAiFormFill`), `samples`, `onPickAttachment`                                                                                                                                                                                                                                         |
+| `AiChatPanel`                                     | An assistant that asks before it acts                 | `onSend`, `onApproveAction`, `suggestions`, `presentation` embedded, overlay                                                                                                                                                                                                                         |
+| `HitlActionCard`                                  | One proposed action, outside a chat                   | `action`, `onApprove`, `onReject`, `collapseDetails`                                                                                                                                                                                                                                                 |
+| `KeyboardSafeView`                                | A phone screen with fields                            | `footer`, `onRefresh`, `scrollable`, `scrollProps`, `safeArea`                                                                                                                                                                                                                                       |
+| `KeyboardStickyFooter`                            | A Save bar or composer above the keyboard             | `safeArea`                                                                                                                                                                                                                                                                                           |
+| `KeyboardToolbar`                                 | The iOS bar above the keyboard                        | `id`, `onPrevious`, `onNext`, `onDone`, `doneLabel`                                                                                                                                                                                                                                                  |
+| `AuthScreen`                                      | Sign-in with an emailed code                          | `brand`, `onSendCode`, `onVerify`, `onPasskey`, `footer`, `initialEmail`, `codeLength`, `minCodeLength`, `passkeyAutofill`, `resendSeconds`                                                                                                                                                          |
+| `OtpInput`                                        | A code from an email or text                          | `value`, `onValueChange`, `onComplete`, `length`, `minLength`, `label`, `error`, `autoFocus`                                                                                                                                                                                                         |
+| `PasskeyList`                                     | Someone's passkeys                                    | `passkeys`, `onAdd`, `onRemove`, `onRename`, `error`, `onRetry`                                                                                                                                                                                                                                      |
+| `FileField`                                       | Files that upload right away                          | `value`, `onValueChange`, `upload`, `read`, `onBusy`, `accept`, `multiple`, `maxFiles`, `onPickFiles`                                                                                                                                                                                                |
+| `Skeleton`                                        | The shape of what is loading                          | `variant` rect, text, circle, card; `width`, `height`, `radius`, `lines`, `aria-label`                                                                                                                                                                                                               |
+| `LoadMore`                                        | More rows under your own list                         | `loadedCount`, `totalCount`, `hasMore`, `onLoadMore`, `loading`, `error`, `onRetry`, `hideRetry`                                                                                                                                                                                                     |
+| `SettingsGroup`, `SettingsRow`                    | A settings page                                       | Group: `title`, `description`, `footer`. Row: `label`, `description`, `icon`, `value`, `accessory`, `onPress`, `destructive`, `error`                                                                                                                                                                |
+| `ThemeSelector`                                   | System, light or dark                                 | `value`, `onValueChange`, `size`, `fullWidth`                                                                                                                                                                                                                                                        |
+| `McpConnectionsPanel`                             | AI apps connected to an account                       | `endpointUrl`, `status`, `clients`, `onRevoke`, `onCopy`, `loading`, `error`, `onRetry`                                                                                                                                                                                                              |
+| `OAuthConsentCard`                                | Agreeing to another app's access                      | `client`, `scopes`, `account`, `onApprove`, `onDeny`, `confirmFor` elevated, destructive, never                                                                                                                                                                                                      |
 
 Pass icons as components: `leftIcon={Plus}`, not `leftIcon={<Plus />}`.
 
@@ -548,6 +551,36 @@ const sections: SideMenuSection[] = [
 - Use `Drawer` for record detail. It opens from the right.
 - To embed a shell in a page, wrap it in `<PortalProvider contained>` inside a
   box with a height and `overflow: "hidden"`.
+- `topSlot` sits between the brand and the items, for a search or a site switch. It does
+  not scroll. The icon rail hides it, and what someone typed stays.
+- `openSections` with `onOpenSectionsChange` controls which `collapsible` sections are
+  open. The keys are section `id`s, or else titles: `{ work: true, office: false }`. A
+  section you leave out follows `defaultOpen`. Use it to save the choice, or to open every
+  section while someone searches. You also get a call when the active item moves into a
+  closed section.
+- `sidebarBreakpoint` changes the 960px of `"responsive"`.
+- `chromeDataSet={{ print: "hide" }}` puts `data-print="hide"` on the sidebar, the drawer,
+  its backdrop and the top bar, on the web. Hide them in your own CSS:
+  `@media print { [data-print="hide"] { display: none } }`.
+
+**One header instead of two.** By default a phone shows the shell's top bar above the
+screen's own header. To keep only the screen's, hide the bar and put the menu button in
+the header:
+
+```tsx
+<AppShell sections={sections} activeId={pathname} hideTopBar>
+  <ScreenHeader title="Jobs" leading={<AppShellMenuButton />} />
+</AppShell>
+```
+
+- `hideTopBar` leaves the bar out at every width, with its `title` and `actions`. Every
+  screen then needs an `AppShellMenuButton`, or phones have no way to the menu. Your
+  screens also keep clear of the status bar without it.
+- `AppShellMenuButton` draws nothing beside a sidebar, so no check is needed.
+- For your own button, `useAppShell()` returns `mode` (`"drawer"` or `"sidebar"`),
+  `collapsed` (true for the icon rail), `drawerOpen`, `openDrawer`, `closeDrawer`,
+  `toggleDrawer` and `toggleCollapsed`. It works inside the menu too. Outside a shell it
+  reports a sidebar, and its functions do nothing.
 
 ### Table
 
@@ -637,8 +670,66 @@ the edge that has more.
 - `meta` values start with the column's header. Set `mobileLabel` for other words, or
   `mobileLabel: ""` for none. A label that only repeats the status is left out.
 - Put each filter's value on the card, so people see why a record matched.
-- The line above the cards shows the count and the sort. A press on the sort opens the
-  `FilterBar` sheet, or a list of its own without a bar.
+- The line above the cards shows the count and the sort. A list that loads page by page
+  has its count at the bottom instead. A press on the sort opens the `FilterBar` sheet, or
+  a list of its own without a bar.
+
+### Table links, groups and totals
+
+```tsx
+<RecordTable
+  aria-label="Profit and loss"
+  rows={accounts}
+  columns={columns.map((column) => ({ ...column, sortable: false }))}
+  getRowId={(r) => r.id}
+  getRowLabel={(r) => `Open ${r.name}`}
+  getRowHref={(r) => `/accounts/${r.id}`}
+  onRowPress={(r) => router.push(`/accounts/${r.id}`)}
+  getRowDepth={(r) => r.depth}
+  summaryRow={{ name: "Net profit", amount: formatCurrency(net) }}
+/>
+```
+
+- `getRowHref` makes each row or card a real link on the web. Ctrl, Cmd or middle click
+  opens a new tab. A plain click runs `onRowPress`, or follows the link without one.
+  Phones need `onRowPress`. A row that returns `undefined` is not a link.
+- `getRowLabel` names a row for screen readers, also when the row does not open.
+- `getRowDepth` indents the title by 20px per level, or the card by 16px for up to 4
+  levels. 0 is the top. The table does not sort groups for you: send the rows in order and
+  turn sorting off.
+- `summaryRow` holds totals by column key, as text or nodes. It sits under the rows, or on
+  a last card. The table never adds anything up. With pages, say whether a total covers the
+  loaded rows or all of them.
+
+### The end of a table
+
+A table that loads page by page ends in one bar. The count is on the left, and what to do
+next on the right. On phones the bar is under the cards.
+
+| State                              | Left                        | Right                |
+| ---------------------------------- | --------------------------- | -------------------- |
+| More to load, with `totalCount`    | "Showing 60 of 142 records" | "Load more"          |
+| More to load, without `totalCount` | "60 records loaded"         | "Load more"          |
+| `loadingMore`                      | The same count              | "Load more", busy    |
+| `loadMoreError`                    | The same count              | The message, "Retry" |
+| Everything is here                 | "60 records"                | Nothing              |
+
+What shows in the bar, first match wins:
+
+1. `footer`. Your own content replaces the whole bar: the count, "Load more", the error and
+   "Retry". Add what you still need. `null`, `undefined` and `false` count as no footer.
+2. `footerLabel`. It replaces only the words of the count, as in
+   `"60 workouts · 30 of 95 days"`. The right side stays.
+3. The default count.
+
+On the right, `loadMoreError` wins over `loadingMore` and "Load more". Its "Retry" is busy
+during `loadingMore`, and calls `onRetryLoadMore`, or else `onLoadMore`. `summaryRow` is not
+part of the bar. It stays above it, and above a custom `footer`.
+
+- `loadMoreError` is for the next page. `error` is for the list itself and shows above it.
+- Do not put a `LoadMore` under a `RecordTable`. It is for lists you draw yourself.
+- **Slots:** `summaryRow`, `summaryText`, `footer` (the bar), `summary` (the count),
+  `loadMore` (the button), `loadMoreError` and `footerContent` (around your own `footer`).
 
 ### Column choices and the cards view
 
@@ -706,6 +797,8 @@ type UseTableDisplayOptions<Row> = {
   loading={isFirstLoad}
   refreshing={isRefreshing}
   loadingMore={isLoadingPage}
+  loadMoreError={pageError}
+  onRetryLoadMore={loadNextPage}
   error={error}
   onRetry={retry}
 />
@@ -778,6 +871,10 @@ type UseTableDisplayOptions<Row> = {
   `"hidden"` to leave it out.
 - The assistant never moves into "More". On phones, actions with an `icon` lose their
   words.
+- `leading` goes before the back button and the title, such as an `AppShellMenuButton`.
+- `breadcrumbs={[{ label: "Sites", href: "/sites", onPress: openSites }]}` shows the way
+  here above the title. Leave the screen itself out. With an `href` it is a real link on
+  the web, and phones need `onPress`. An item with neither is plain text.
 
 ### Dates and times
 
@@ -791,6 +888,10 @@ type UseTableDisplayOptions<Row> = {
   it a day. Use the exported `addDays`, `getDaysBetween`, `formatDateOnly` and friends,
   also available without React from `@phouse/ui/utils/dateOnly`.
 - A time is 24-hour `HH:mm`. People see "2:05 PM", without dots.
+- `DateRangeFilter` has arrows beside it. They move by one day for `mode="day"` and
+  `"anchor"`, and by the length of a range. `stepDays={7}` moves by a week in every mode.
+  `stepper={false}` hides the arrows. For your own, use
+  `shiftDateRange(range, 1, 7)`.
 - `today` defaults to the device's date. Pass your server's date where it matters.
 - In a `RecordForm`, use `type: "date"` with `z.iso.date()` and `type: "time"` with
   `z.iso.time({ precision: -1 })`. A blank one becomes `null` if the schema allows only
@@ -1081,6 +1182,15 @@ header and scrolling, as above.
   error. `onPasskey`, and `onAdd` of `PasskeyList`, can throw what the browser threw, or
   return `{ status: "ok" | "cancelled" | "unsupported", message? }`. For your own
   screen, `toPasskeyResult(error)` tells them apart. It is null for a real failure.
+- `codeLength={4}` asks for four digits. When codes differ in length, set `minCodeLength`
+  too: with 4 and a `codeLength` of 6, Sign in and Enter work from the fourth digit. Only a
+  full code is sent by itself. `OtpInput` has `minLength` for the same.
+- `passkeyAutofill` lets the browser offer passkeys in the email field. It sets
+  `autocomplete="username webauthn"` and nothing more. Your app starts
+  `navigator.credentials.get({ mediation: "conditional", … })` when the screen opens, and
+  aborts it when someone presses the passkey button.
+- `PasskeyList` gets a rename button with `onRename={(id, nextName) => …}`. The name is
+  already trimmed. Reject the promise to keep the dialog open with your message.
 - Move on yourself after `onVerify`. This package has no router and no auth client.
 
 ### Files
@@ -1111,6 +1221,30 @@ const [files, setFiles] = useState<readonly FileFieldItem<string, Reading>[]>(
 - A phone has no picker without a module of yours. Pass `onPickFiles`, for example with
   `expo-document-picker`, and return a list. An empty list means canceled. The web
   has its own picker and drop.
+
+### Full dialog, growing text and Popover
+
+```tsx
+<Dialog visible={open} onClose={close} title="Edit report" size="full">
+  <TextArea label="Note" value={note} onChangeText={setNote} autoGrow maxAutoGrowHeight={320} />
+</Dialog>
+
+<View ref={anchor}>
+  <Button onPress={() => setOpen(true)}>Basis</Button>
+</View>
+<Popover aria-label="Basis" visible={isOpen} onClose={() => setOpen(false)} anchor={anchor}>
+  <Choices />
+</Popover>
+```
+
+- `size="full"` covers a phone and keeps clear of the notch and the Home Indicator. From
+  768px it leaves a margin and stops at 1440px. The footer stays at the bottom and the
+  body scrolls.
+- `autoGrow` starts at `rows` and grows with the text. Past `maxAutoGrowHeight` it
+  scrolls.
+- `Popover` moves focus in and back, and closes on Escape or a press outside. It has no
+  padding and does not scroll by itself. Change `measureKey` when the anchor changes size.
+  Prefer `Select`, `ActionMenu` or `SearchableFilter` when one of them fits.
 
 ### Unsaved changes
 

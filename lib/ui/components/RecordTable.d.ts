@@ -14,6 +14,37 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTab
     /** Names the row for screen readers, for example "Open PR-2048". */
     getRowLabel?: (row: Row) => string;
     onRowPress?: (row: Row) => void;
+    /**
+     * Makes each row or card a real link on the web, so people can open it in a new
+     * tab. A plain click still runs `onRowPress` when there is one. Phones ignore it,
+     * and so does a row without an address.
+     */
+    getRowHref?: (row: Row) => string | undefined;
+    /**
+     * How deep a row sits under the ones above it, for grouped records. 0 (default)
+     * is the top. It indents the title, or the whole card. Send `rows` in the order
+     * of the groups, and turn sorting off on the columns.
+     */
+    getRowDepth?: (row: Row) => number;
+    /**
+     * Totals under the rows, by column key. Hidden columns leave theirs out. Cards
+     * show them on a last card. The table never adds anything up itself.
+     */
+    summaryRow?: Readonly<Record<string, ReactNode>>;
+    /** Why the next page did not load. The last bar shows it, with "Retry". */
+    loadMoreError?: string | Error | null;
+    /** Defaults to asking for the next page again. */
+    onRetryLoadMore?: () => void;
+    /**
+     * Replaces the words of the count, for a list whose pages are not records, such as
+     * "60 workouts · 30 of 95 days".
+     */
+    footerLabel?: string;
+    /**
+     * Your own last bar, inside the table's frame and under the totals. It replaces
+     * the count and "Load more", so add what you still need from them.
+     */
+    footer?: ReactNode;
     /** Marks the row whose record is open beside the list or over it. */
     activeRowId?: string | null;
     /** Buttons for one row, such as an `ActionMenu`. They never open the row. */
@@ -62,4 +93,4 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTab
  * pages `rows` itself. With `mode="server"` it shows `rows` as they are, and your
  * server does that work.
  */
-export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, activeRowId, rowActions, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;
+export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, getRowHref, getRowDepth, summaryRow, loadMoreError, onRetryLoadMore, footerLabel, footer, activeRowId, rowActions, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;

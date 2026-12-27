@@ -13,7 +13,13 @@ import { View } from "react-native";
 import { BrandMark } from "../../components/BrandMark";
 import { Page, Section } from "../../components/Page";
 import { app } from "../../config/app";
-import { checkCode, demoCode, pause, samplePasskeys } from "./mockAccount";
+import {
+  checkCode,
+  demoCode,
+  pause,
+  samplePasskeys,
+  shortDemoCode,
+} from "./mockAccount";
 
 const outcomes = [
   { value: "cancelled", label: "Canceled" },
@@ -53,13 +59,13 @@ export const SignInGallery = () => (
   >
     <Section
       title="AuthScreen and OtpInput"
-      description={`Type any address, then the code ${demoCode}. Paste works from any box. A canceled passkey is a note, not an error.`}
+      description={`Type any address, then the code ${demoCode}, or ${shortDemoCode} and Enter. Paste works from any box. A canceled passkey is a note, not an error.`}
     >
       <SignIn />
     </Section>
     <Section
       title="PasskeyList"
-      description="Removing one asks first. Adding one uses the same prompt."
+      description="Rename one with the pencil. Removing one asks first. Adding one uses the same prompt."
     >
       <Passkeys />
     </Section>
@@ -93,6 +99,8 @@ const SignIn = () => {
         onSendCode={() => pause()}
         onVerify={(_email, code) => checkCode(code)}
         onPasskey={passkey.prompt}
+        minCodeLength={shortDemoCode.length}
+        passkeyAutofill
         footer={
           <Text variant="caption" tone="subtle" align="center">
             {`A demo by ${app.name}. No account is needed.`}
@@ -125,6 +133,12 @@ const Passkeys = () => {
               },
             ]);
           return result;
+        }}
+        onRename={async (id, name) => {
+          await pause(500);
+          setPasskeys((current) =>
+            current.map((item) => (item.id === id ? { ...item, name } : item)),
+          );
         }}
         onRemove={async ({ id, name }) => {
           await pause(500);

@@ -18,7 +18,12 @@ export type InputProps = BaseInputProps & SlotProps<"Input"> & {
     tabular?: boolean;
 };
 export type TextAreaProps = BaseInputProps & SlotProps<"TextArea"> & {
+    /** The lines it has room for. With `autoGrow`, when it is empty. Defaults to 4. */
     rows?: number;
+    /** Gets taller with its text instead of scrolling. */
+    autoGrow?: boolean;
+    /** From this height in pixels it scrolls after all. */
+    maxAutoGrowHeight?: number;
 };
 export declare const Input: (props: InputProps) => import("react").JSX.Element;
 export declare const TextArea: ({ rows, ...props }: TextAreaProps) => import("react").JSX.Element;

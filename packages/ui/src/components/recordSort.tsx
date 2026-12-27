@@ -13,7 +13,7 @@ import { getDensityScale } from "../tokens/density";
 import { BottomSheet } from "./BottomSheet";
 import { Button } from "./Button";
 import type { ListControls } from "./listControls";
-import { Popover } from "./Popover";
+import { PopoverPanel } from "./PopoverPanel";
 import { SortList } from "./tableTools";
 import { Text } from "./Text";
 
@@ -96,7 +96,7 @@ export const SortButton = ({
           </ScrollView>
         </BottomSheet>
       ) : (
-        <Popover
+        <PopoverPanel
           visible={isOpen}
           onClose={close}
           name="Sort by"
@@ -108,7 +108,7 @@ export const SortButton = ({
           <ScrollView style={styles.scroll}>
             <SortList sort={sort} />
           </ScrollView>
-        </Popover>
+        </PopoverPanel>
       )}
     </>
   );

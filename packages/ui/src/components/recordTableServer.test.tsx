@@ -63,7 +63,9 @@ describe("server mode", () => {
     });
     type(getTestId("record-search"), "mill");
     expect(onSearchChange).toHaveBeenCalledWith("mill");
-    expect(getTestId("record-summary").textContent).toBe("3 of 40 records");
+    expect(getTestId("record-summary").textContent).toBe(
+      "Showing 3 of 40 records",
+    );
   });
 
   it("asks for the next page once until it settles", () => {

@@ -20,6 +20,16 @@ export type AuthScreenProps = SlotProps<"AuthScreen"> & {
     initialEmail?: string;
     /** Digits in the code. Defaults to 6. */
     codeLength?: number;
+    /**
+     * The shortest code people can send, when some have fewer digits than `codeLength`.
+     * Only a full code is sent by itself. Defaults to `codeLength`.
+     */
+    minCodeLength?: number;
+    /**
+     * Lets a browser offer saved passkeys in the email field. Your app starts the request
+     * itself, with `mediation: "conditional"`.
+     */
+    passkeyAutofill?: boolean;
     /** Wait before another code can be sent. Defaults to 30. */
     resendSeconds?: number;
 };
@@ -28,4 +38,4 @@ export type AuthScreenProps = SlotProps<"AuthScreen"> & {
  * functions and knows no auth service. Put it in a `KeyboardSafeView` to fill a
  * screen.
  */
-export declare const AuthScreen: ({ brand, onSendCode, onVerify, onPasskey, footer, initialEmail, codeLength, resendSeconds, styles: slotStyles, style, }: AuthScreenProps) => import("react").JSX.Element;
+export declare const AuthScreen: ({ brand, onSendCode, onVerify, onPasskey, footer, initialEmail, codeLength, minCodeLength, passkeyAutofill, resendSeconds, styles: slotStyles, style, }: AuthScreenProps) => import("react").JSX.Element;

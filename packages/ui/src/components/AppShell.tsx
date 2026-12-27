@@ -1,4 +1,3 @@
-import Menu from "lucide-react-native/icons/menu";
 import PanelLeftClose from "lucide-react-native/icons/panel-left-close";
 import PanelLeftOpen from "lucide-react-native/icons/panel-left-open";
 import X from "lucide-react-native/icons/x";
@@ -23,13 +22,16 @@ import { useControllableState } from "../platform/useControllableState";
 import { padForInsets, useInsets } from "../platform/useInsets";
 import { usePresence } from "../platform/usePresence";
 import { useResponsive } from "../platform/useResponsive";
-import { noOutline } from "../platform/web";
+import { noOutline, webProps } from "../platform/web";
 import { useDisclosure, type Disclosure } from "../hooks/useDisclosure";
 import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
 import { getShadowStyle } from "../theme/shadowStyle";
 import { createThemedStyles } from "../theme/ThemeProvider";
 import { ThemeRegion } from "../theme/ThemeRegion";
 import { getDensityScale } from "../tokens/density";
+import { breakpoints } from "../tokens/scales";
+import { AppShellContext } from "./appShellContext";
+import { AppShellMenuButton } from "./AppShellMenuButton";
 import { IconButton } from "./IconButton";
 import { Backdrop, leaving } from "./overlayParts";
 import { SideMenu, useRailTransition, type SideMenuProps } from "./SideMenu";
@@ -45,6 +47,18 @@ export type AppShellProps = Omit<
     menuStyles?: SideMenuProps["styles"];
     children: ReactNode;
     mode?: AppShellMode;
+    /** Window width from which `responsive` shows the sidebar. Defaults to 960. */
+    sidebarBreakpoint?: number;
+    /**
+     * Leaves the top bar out at every width, with its `title` and `actions`. Put an
+     * `AppShellMenuButton` in each screen's own header instead.
+     */
+    hideTopBar?: boolean;
+    /**
+     * Marks the sidebar, the drawer and the top bar with `data-*` attributes on the
+     * web, for print styles. `{ print: "hide" }` becomes `data-print="hide"`.
+     */
+    chromeDataSet?: Readonly<Record<string, string>>;
     /** Top bar text. The sidebar layout has a top bar only with this or `actions`. */
     title?: string;
     /** Right side of the top bar. */
@@ -72,6 +86,9 @@ const drawerWidth = 300;
 export const AppShell = ({
   children,
   mode = "responsive",
+  sidebarBreakpoint = breakpoints.desktop,
+  hideTopBar = false,
+  chromeDataSet,
   title,
   actions,
   open,
@@ -93,7 +110,7 @@ export const AppShell = ({
   const slot = useSlots("AppShell", slotStyles);
   const menu = { ...menuProps, onSelectItem, styles: menuStyles };
   const insets = useInsets();
-  const { isDesktop, touch } = useResponsive();
+  const { width, touch } = useResponsive();
   const drawer = useDisclosure({
     isOpen: open,
     defaultOpen,
@@ -106,9 +123,27 @@ export const AppShell = ({
     defaultCollapsed,
     onCollapsedChange,
   );
-  const hasSidebar = resolveShellLayout(mode, isDesktop) === "sidebar";
-  const hasTopBar = !hasSidebar || Boolean(title) || Boolean(actions);
+  const layout = resolveShellLayout(mode, width >= sidebarBreakpoint);
+  const hasSidebar = layout === "sidebar";
+  const hasTopBar =
+    !hideTopBar && (!hasSidebar || Boolean(title) || Boolean(actions));
   const isRail = collapsible && isCollapsed;
+  const inDrawer = (action: () => void) => () => {
+    if (!hasSidebar) action();
+  };
+  const shell = {
+    mode: layout,
+    collapsed: hasSidebar && isRail,
+    drawerOpen: !hasSidebar && drawer.isOpen,
+    openDrawer: inDrawer(drawer.open),
+    closeDrawer: inDrawer(drawer.close),
+    toggleDrawer: inDrawer(drawer.toggle),
+    toggleCollapsed: () => {
+      if (hasSidebar && collapsible) setCollapsed(!isRail);
+    },
+    triggerProps: drawer.getTriggerProps(),
+  };
+  const chromeProps = chromeDataSet && webProps({ dataSet: chromeDataSet });
 
   // A drawer left open must not reappear when the window narrows again.
   const closeForSidebar = useEffectEvent(() => {
@@ -119,90 +154,95 @@ export const AppShell = ({
   }, [hasSidebar]);
 
   return (
-    <View style={slot("root", styles.shell, style)}>
-      {hasSidebar ? (
-        <Sidebar isRail={isRail} slot={slot}>
-          <SideMenu
-            {...menu}
-            collapsed={isRail}
-            headerAction={
-              collapsible && (
-                <IconButton
-                  icon={isRail ? PanelLeftOpen : PanelLeftClose}
-                  aria-label={
-                    isRail ? "Expand navigation" : "Collapse navigation"
-                  }
-                  aria-expanded={!isRail}
-                  onPress={() => setCollapsed(!isRail)}
-                  testID="app-shell-collapse"
-                />
-              )
-            }
-          />
-        </Sidebar>
-      ) : (
-        <MenuDrawer drawer={drawer} slot={slot}>
-          <SideMenu
-            {...menu}
-            roomy
-            onSelectItem={(item) => {
-              onSelectItem?.(item);
-              if (closeOnSelect) drawer.close();
-            }}
-            headerAction={
-              <IconButton
-                icon={X}
-                size={touch ? "md" : "lg"}
-                aria-label="Close navigation menu"
-                onPress={drawer.close}
-                testID="app-shell-close"
+    <AppShellContext.Provider value={shell}>
+      <View style={slot("root", styles.shell, style)}>
+        {hasSidebar ? (
+          <Sidebar isRail={isRail} slot={slot} chromeProps={chromeProps}>
+            <SideMenu
+              {...menu}
+              collapsed={isRail}
+              headerAction={
+                collapsible && (
+                  <IconButton
+                    icon={isRail ? PanelLeftOpen : PanelLeftClose}
+                    aria-label={
+                      isRail ? "Expand navigation" : "Collapse navigation"
+                    }
+                    aria-expanded={!isRail}
+                    onPress={() => setCollapsed(!isRail)}
+                    testID="app-shell-collapse"
+                  />
+                )
+              }
+            />
+          </Sidebar>
+        ) : (
+          <MenuDrawer drawer={drawer} slot={slot} chromeProps={chromeProps}>
+            {/* A phone draws the drawer at the app's root, outside this provider. */}
+            <AppShellContext.Provider value={shell}>
+              <SideMenu
+                {...menu}
+                roomy
+                onSelectItem={(item) => {
+                  onSelectItem?.(item);
+                  if (closeOnSelect) drawer.close();
+                }}
+                headerAction={
+                  <IconButton
+                    icon={X}
+                    size={touch ? "md" : "lg"}
+                    aria-label="Close navigation menu"
+                    onPress={drawer.close}
+                    testID="app-shell-close"
+                  />
+                }
               />
-            }
-          />
-        </MenuDrawer>
-      )}
-      <View style={styles.column}>
-        {hasTopBar && (
-          <TopBar hasSidebar={hasSidebar} slot={slot}>
-            {!hasSidebar && (
-              // Large on pointer layouts too, so the target never drops below 44px.
-              <IconButton
-                icon={Menu}
-                size={touch ? "md" : "lg"}
-                aria-label="Open navigation menu"
-                {...drawer.getTriggerProps()}
-                testID="app-shell-menu"
-              />
-            )}
-            <View style={styles.title}>
-              {title && (
-                <Text
-                  variant="label"
-                  numberOfLines={1}
-                  testID="app-shell-title"
-                  style={slot("title")}
-                >
-                  {title}
-                </Text>
-              )}
-            </View>
-            {actions}
-          </TopBar>
+            </AppShellContext.Provider>
+          </MenuDrawer>
         )}
-        <View
-          role="main"
-          style={padForInsets(slot("main", styles.main), {
-            top: hasTopBar ? 0 : insets.top,
-          })}
-        >
-          {children}
+        <View style={styles.column}>
+          {hasTopBar && (
+            <TopBar
+              hasSidebar={hasSidebar}
+              slot={slot}
+              chromeProps={chromeProps}
+            >
+              <AppShellMenuButton style={styles.menuButton} />
+              <View style={styles.title}>
+                {title && (
+                  <Text
+                    variant="label"
+                    numberOfLines={1}
+                    testID="app-shell-title"
+                    style={slot("title")}
+                  >
+                    {title}
+                  </Text>
+                )}
+              </View>
+              {actions}
+            </TopBar>
+          )}
+          <View
+            role="main"
+            style={padForInsets(slot("main", styles.main), {
+              top: hasTopBar ? 0 : insets.top,
+            })}
+          >
+            {children}
+          </View>
         </View>
       </View>
-    </View>
+    </AppShellContext.Provider>
   );
 };
 
-type FrameProps = { slot: SlotResolver<"AppShell">; children: ReactNode };
+type FrameProps = {
+  slot: SlotResolver<"AppShell">;
+  /** The web attributes of `chromeDataSet`. */
+  chromeProps?: object;
+  children: ReactNode;
+};
 
 type SidebarProps = FrameProps & { isRail: boolean };
 
@@ -212,7 +252,12 @@ const Sidebar = (props: SidebarProps) => (
   </ThemeRegion>
 );
 
-const SidebarFrame = ({ isRail, slot, children }: SidebarProps) => {
+const SidebarFrame = ({
+  isRail,
+  slot,
+  chromeProps,
+  children,
+}: SidebarProps) => {
   const styles = useStyles();
   const insets = useInsets();
   const { isRail: isSettledRail, labels } = useRailTransition(isRail);
@@ -236,6 +281,7 @@ const SidebarFrame = ({ isRail, slot, children }: SidebarProps) => {
     typeof wide.width === "number" && typeof narrow.width === "number";
   return (
     <Animated.View
+      {...chromeProps}
       testID="app-shell-sidebar"
       style={[
         isRail ? narrow : wide,
@@ -285,11 +331,17 @@ const TopBar = (props: TopBarProps) => (
   </ThemeRegion>
 );
 
-const TopBarFrame = ({ hasSidebar, slot, children }: TopBarProps) => {
+const TopBarFrame = ({
+  hasSidebar,
+  slot,
+  chromeProps,
+  children,
+}: TopBarProps) => {
   const styles = useStyles();
   const insets = useInsets();
   return (
     <View
+      {...chromeProps}
       role="banner"
       // Padding keeps the bar's surface and hairline edge to edge.
       style={padForInsets(
@@ -312,12 +364,9 @@ const TopBarFrame = ({ hasSidebar, slot, children }: TopBarProps) => {
 const MenuDrawer = ({
   drawer,
   slot,
+  chromeProps,
   children,
-}: {
-  drawer: Disclosure;
-  slot: SlotResolver<"AppShell">;
-  children: ReactNode;
-}) => {
+}: FrameProps & { drawer: Disclosure }) => {
   const styles = useStyles();
   const containerRef = useRef<ViewInstance>(null);
   const { mounted, progress } = usePresence(drawer.isOpen, {
@@ -331,8 +380,10 @@ const MenuDrawer = ({
         visible={drawer.isOpen}
         onPress={drawer.close}
         style={slot("backdrop")}
+        webAttributes={chromeProps}
       />
       <Animated.View
+        {...chromeProps}
         style={[
           styles.drawer,
           {
@@ -419,6 +470,8 @@ const useStyles = createThemedStyles(
     },
     topBarWide: { paddingLeft: spacing.xxl, paddingRight: spacing.lg },
     topBarNarrow: { paddingLeft: spacing.xs, paddingRight: spacing.lg },
+    // The bar has its own narrow padding.
+    menuButton: { marginHorizontal: 0 },
     title: { flex: 1, minWidth: 0 },
     main: { flex: 1, minHeight: 0, minWidth: 0 },
     drawer: {

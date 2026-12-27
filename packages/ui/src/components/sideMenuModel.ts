@@ -16,6 +16,8 @@ export type SideMenuItem = {
 };
 
 export type SideMenuSection = {
+  /** Names the section in `openSections`. Defaults to `title`. */
+  id?: string;
   title?: string;
   items: readonly SideMenuItem[];
   /**
@@ -28,18 +30,28 @@ export type SideMenuSection = {
 };
 
 /**
- * `responsive` shows the sidebar from 960px and the hamburger menu below it.
+ * `responsive` shows the sidebar from `sidebarBreakpoint` (960px) and the hamburger
+ * menu below it.
  * `drawer` and `sidebar` keep one layout at every width.
  */
 export type AppShellMode = "responsive" | "drawer" | "sidebar";
 
+/** What the shell shows right now. */
+export type AppShellLayout = "drawer" | "sidebar";
+
 export const resolveShellLayout = (
   mode: AppShellMode,
-  isDesktop: boolean,
-): "drawer" | "sidebar" => {
+  hasRoom: boolean,
+): AppShellLayout => {
   if (mode !== "responsive") return mode;
-  return isDesktop ? "sidebar" : "drawer";
+  return hasRoom ? "sidebar" : "drawer";
 };
+
+/** The section's name in `openSections`. One without a name never closes. */
+export const getSectionKey = ({
+  id,
+  title,
+}: SideMenuSection): string | undefined => id ?? title;
 
 export const findSideMenuItem = (
   sections: readonly SideMenuSection[],

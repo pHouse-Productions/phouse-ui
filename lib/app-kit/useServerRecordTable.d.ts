@@ -53,7 +53,7 @@ export type UseServerRecordTableOptions<Row> = {
     onFiltersChange?: (filters: FacetSelection) => void;
 };
 /** What `tableProps` sets on a `RecordTable`. */
-export type ServerTableProps<Row> = Required<Pick<RecordTableProps<Row>, "mode" | "rows" | "getRowId" | "search" | "onSearchChange" | "sort" | "onSortChange" | "isFiltered" | "onResetFilters" | "hasMore" | "onLoadMore" | "loading" | "loadingMore" | "refreshing" | "onRefresh" | "onRetry">> & Pick<RecordTableProps<Row>, "totalCount" | "error">;
+export type ServerTableProps<Row> = Required<Pick<RecordTableProps<Row>, "mode" | "rows" | "getRowId" | "search" | "onSearchChange" | "sort" | "onSortChange" | "isFiltered" | "onResetFilters" | "hasMore" | "onLoadMore" | "loading" | "loadingMore" | "refreshing" | "onRefresh" | "onRetry" | "onRetryLoadMore">> & Pick<RecordTableProps<Row>, "totalCount" | "error" | "loadMoreError">;
 type PageParam = {
     cursor: string | null;
     page: number;

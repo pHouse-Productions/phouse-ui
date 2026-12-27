@@ -13,6 +13,7 @@ import type { ThemeRegionName } from "../tokens/theme";
 import { ActionMenu } from "./ActionMenu";
 import { splitActions, type HeaderAction } from "./actionModel";
 import { Badge } from "./Badge";
+import { Breadcrumbs, type Breadcrumb } from "./Breadcrumbs";
 import { Button } from "./Button";
 import { IconButton } from "./IconButton";
 import { useOwnWidth } from "./ResponsiveGrid";
@@ -31,6 +32,13 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
    * shows it all and `hidden` leaves it out.
    */
   phoneSubtitle?: "line" | "full" | "hidden";
+  /**
+   * Before the title and the back button, such as an `AppShellMenuButton`. It may draw
+   * nothing.
+   */
+  leading?: ReactNode;
+  /** The way to this screen, above the title. Leave the screen itself out. */
+  breadcrumbs?: readonly Breadcrumb[];
   /** Shows a back button. Pass a label to say where it goes. */
   back?: (() => void) | { label?: string; onPress: () => void };
   /** Status beside the title. */
@@ -71,6 +79,8 @@ const Header = ({
   count,
   subtitle,
   phoneSubtitle = "line",
+  leading,
+  breadcrumbs = [],
   back,
   badges,
   actions = [],
@@ -101,10 +111,14 @@ const Header = ({
       onLayout={onLayout}
       testID="screen-header"
     >
+      {breadcrumbs.length > 0 && (
+        <Breadcrumbs items={breadcrumbs} slot={slot} />
+      )}
       <View style={slot("bar", styles.bar)}>
         <View
           style={[styles.titleGroup, isCompact && styles.titleGroupCompact]}
         >
+          {leading}
           {backAction && (
             <IconButton
               icon={ArrowLeft}

@@ -11,10 +11,12 @@ export const pause = (ms = 700, signal?: AbortSignal) =>
   });
 
 export const demoCode = "123456";
+/** Some servers use shorter codes while people develop. */
+export const shortDemoCode = "5678";
 
 export const checkCode = async (code: string) => {
   await pause();
-  if (code !== demoCode)
+  if (code !== demoCode && code !== shortDemoCode)
     throw new Error(`That code is wrong. In this demo it is ${demoCode}.`);
 };
 

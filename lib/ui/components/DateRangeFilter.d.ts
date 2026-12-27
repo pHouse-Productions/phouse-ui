@@ -21,8 +21,14 @@ export type DateRangeFilterProps = SlotProps<"DateRangeFilter"> & Omit<PickerFie
     mode?: "range" | "day" | "anchor";
     /** Buttons that move to the range before and after. Defaults to true. */
     stepper?: boolean;
+    /**
+     * Days each of those buttons moves by, such as 7. Defaults to one day for `day` and
+     * `anchor`, and for `range` to its own length or a whole month. With it, a range with
+     * one open side can move too.
+     */
+    stepDays?: number;
 };
-export declare const DateRangeFilter: ({ mode, value, onValueChange, presets, min, max, today, weekStartsOn, stepper, styles: slotStyles, style, ...field }: DateRangeFilterProps) => import("react").JSX.Element;
+export declare const DateRangeFilter: ({ mode, value, onValueChange, presets, min, max, today, weekStartsOn, stepper, stepDays, styles: slotStyles, style, ...field }: DateRangeFilterProps) => import("react").JSX.Element;
 /** Room for the panel in a popover, with or without the preset column. */
 export declare const getRangePanelSize: (hasPresets: boolean) => {
     minWidth: number;

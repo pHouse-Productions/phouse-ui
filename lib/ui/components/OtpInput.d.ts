@@ -4,6 +4,12 @@ import { type SlotProps } from "../theme/slots.js";
 export type OtpInputProps = SlotProps<"OtpInput"> & {
     /** Number of digits. Defaults to 6. */
     length?: number;
+    /**
+     * The shortest whole code, when some codes are shorter than `length`. Enter then runs
+     * `onComplete` from this many digits. Nothing can tell when a shorter code is done, so
+     * also show a button. Defaults to `length`.
+     */
+    minLength?: number;
     /** The digits so far, without spaces. */
     value: string;
     onValueChange: (value: string) => void;
@@ -28,4 +34,4 @@ export type OtpInputProps = SlotProps<"OtpInput"> & {
  * Boxes for an emailed or texted code. One real text field lies over them, so the
  * phone can fill in the whole code, and paste works everywhere.
  */
-export declare const OtpInput: ({ length, value, onValueChange, onComplete, label, helperText, error, invalid, disabled, autoFocus, "aria-label": ariaLabel, testID, styles: slotStyles, style, ref, }: OtpInputProps) => import("react").JSX.Element;
+export declare const OtpInput: ({ length, minLength, value, onValueChange, onComplete, label, helperText, error, invalid, disabled, autoFocus, "aria-label": ariaLabel, testID, styles: slotStyles, style, ref, }: OtpInputProps) => import("react").JSX.Element;

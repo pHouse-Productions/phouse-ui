@@ -9,6 +9,7 @@ import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
 import Palette from "lucide-react-native/icons/palette";
 import PanelLeft from "lucide-react-native/icons/panel-left";
 import PanelRight from "lucide-react-native/icons/panel-right";
+import Scale from "lucide-react-native/icons/scale";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import Table2 from "lucide-react-native/icons/table-2";
 import TextCursorInput from "lucide-react-native/icons/text-cursor-input";
@@ -34,6 +35,7 @@ export const navigation: readonly SideMenuSection[] = [
     items: [
       route("/workflows", "Workflows & AI", Workflow),
       route("/app-kit", "App Kit & Pickers", CalendarRange),
+      route("/ledger", "Ledger & Reports", Scale),
       route("/account", "Auth, Files & MCP", KeyRound),
       route("/keyboard", "Keyboard & Responsive", Keyboard),
     ],

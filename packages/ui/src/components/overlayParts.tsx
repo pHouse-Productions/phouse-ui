@@ -31,6 +31,7 @@ export const Backdrop = ({
   visible,
   onPress,
   style,
+  webAttributes,
 }: {
   progress: Animated.Value;
   /** False while it fades out, so a late press goes through it. */
@@ -38,10 +39,13 @@ export const Backdrop = ({
   onPress: () => void;
   /** Slot overrides from the panel that owns it. */
   style?: StyleProp<ViewStyle>;
+  /** From `webProps`. */
+  webAttributes?: object;
 }) => {
   const styles = useStyles();
   return (
     <Animated.View
+      {...webAttributes}
       style={[
         styles.backdrop,
         style,

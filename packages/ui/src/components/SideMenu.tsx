@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useId,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 import {
   Animated,
   Pressable,
@@ -12,6 +6,7 @@ import {
   View,
   type GestureResponderEvent,
 } from "react-native";
+import { useOpenSections } from "../hooks/useOpenSections";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { usePresence } from "../platform/usePresence";
 import { useResponsive } from "../platform/useResponsive";
@@ -30,6 +25,7 @@ import { Chevron } from "./Chevron";
 import { Collapsible } from "./Collapsible";
 import { HeightTransition } from "./HeightTransition";
 import {
+  getSectionKey,
   getSideMenuItemLabel,
   opensElsewhere,
   selectSideMenuItem,
@@ -74,6 +70,21 @@ export type SideMenuProps = SlotProps<"SideMenu"> & {
   onSelectItem?: (item: SideMenuItem) => void;
   /** Logo and app name. `SideMenuBrand` also handles the collapsed rail. */
   brand?: ReactNode;
+  /**
+   * Between the brand and the items, such as a search field. It does not scroll. The
+   * icon rail hides it, and what someone typed stays.
+   */
+  topSlot?: ReactNode;
+  /**
+   * Controls which `collapsible` sections are open, by section `id` or else `title`. A
+   * section you leave out follows its `defaultOpen`.
+   */
+  openSections?: Readonly<Record<string, boolean>>;
+  /**
+   * Gets every collapsible section when a person opens or closes one, and when the
+   * active item moves into a closed one.
+   */
+  onOpenSectionsChange?: (next: Record<string, boolean>) => void;
   /** Account, workspace or theme summary, pinned to the bottom. */
   footer?: ReactNode;
   /** Shows icons only. */
@@ -98,6 +109,9 @@ const Menu = ({
   activeId,
   onSelectItem,
   brand,
+  topSlot,
+  openSections,
+  onOpenSectionsChange,
   footer,
   collapsed = false,
   headerAction,
@@ -112,6 +126,12 @@ const Menu = ({
   const { row } = getDensityScale(density);
   const { touch } = useResponsive();
   const { isRail, labels } = useRailTransition(collapsed);
+  const openState = useOpenSections({
+    sections,
+    activeId,
+    openSections,
+    onOpenSectionsChange,
+  });
   return (
     <SideMenuContext.Provider value={{ collapsed: isRail, labels }}>
       <View
@@ -136,6 +156,11 @@ const Menu = ({
             </View>
           </HeightTransition>
         )}
+        {topSlot && (
+          <Collapsible open={!collapsed}>
+            <View style={slot("top", styles.top)}>{topSlot}</View>
+          </Collapsible>
+        )}
         <ScrollView
           role="navigation"
           aria-label={ariaLabel}
@@ -144,10 +169,11 @@ const Menu = ({
         >
           {sections.map((section, index) => (
             <MenuSection
-              key={section.title ?? index}
+              key={getSectionKey(section) ?? index}
               section={section}
               isFirst={index === 0}
-              activeId={activeId}
+              isOpen={openState.isOpen(section)}
+              onToggle={() => openState.toggle(section)}
               collapsed={collapsed}
               rowHeight={roomy || touch ? row.touch : row.pointer}
               slot={slot}
@@ -183,9 +209,10 @@ const Menu = ({
 };
 
 const MenuSection = ({
-  section: { title, items, collapsible = false, defaultOpen = true },
+  section: { title, collapsible = false },
   isFirst,
-  activeId,
+  isOpen: isOpenNow,
+  onToggle,
   collapsed,
   rowHeight,
   slot,
@@ -193,7 +220,8 @@ const MenuSection = ({
 }: {
   section: SideMenuSection;
   isFirst: boolean;
-  activeId: string | undefined;
+  isOpen: boolean;
+  onToggle: () => void;
   collapsed: boolean;
   rowHeight: number;
   slot: SlotResolver<"SideMenu">;
@@ -202,16 +230,8 @@ const MenuSection = ({
   const styles = useStyles();
   const { spacing } = useTheme();
   const contentId = useId();
-  const holdsActive = items.some(({ id }) => id === activeId);
-  const [state, setState] = useState({
-    isOpen: defaultOpen || holdsActive,
-    holdsActive,
-  });
-  // The place someone just went to must not stay hidden.
-  if (state.holdsActive !== holdsActive)
-    setState({ isOpen: state.isOpen || holdsActive, holdsActive });
   const canClose = collapsible && title !== undefined;
-  const isOpen = !canClose || state.isOpen;
+  const isOpen = !canClose || isOpenNow;
   return (
     <View
       role="group"
@@ -232,7 +252,7 @@ const MenuSection = ({
               contentId={contentId}
               height={rowHeight}
               slot={slot}
-              onPress={() => setState({ isOpen: !isOpen, holdsActive })}
+              onPress={onToggle}
             />
           ) : (
             <Text
@@ -507,6 +527,7 @@ const useStyles = createThemedStyles(
           Math.round(typography.section.fontSize * 1.25),
         ),
       },
+      top: { paddingBottom: spacing.sm, paddingHorizontal: spacing.md },
       scroll: { flex: 1 },
       sections: {
         gap: space(spacing.lg),

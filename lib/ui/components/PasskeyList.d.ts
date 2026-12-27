@@ -17,6 +17,11 @@ export type PasskeyListProps = SlotProps<"PasskeyList"> & {
     onAdd?: PasskeyAction;
     /** Runs after a person confirms. A rejected promise keeps the dialog open. */
     onRemove?: (passkey: Passkey) => void | Promise<void>;
+    /**
+     * Saves a new name, already trimmed. Adds a rename button to each passkey. A rejected
+     * promise keeps the dialog open with its message.
+     */
+    onRename?: (id: string, nextName: string) => void | Promise<void>;
     title?: string;
     description?: string;
     /** Why the list did not load. */
@@ -24,4 +29,4 @@ export type PasskeyListProps = SlotProps<"PasskeyList"> & {
     onRetry?: () => void;
 };
 /** The passkeys of one account, with a way to add and remove them. */
-export declare const PasskeyList: ({ passkeys, onAdd, onRemove, title, description, error, onRetry, styles: slotStyles, style, }: PasskeyListProps) => import("react").JSX.Element;
+export declare const PasskeyList: ({ passkeys, onAdd, onRemove, onRename, title, description, error, onRetry, styles: slotStyles, style, }: PasskeyListProps) => import("react").JSX.Element;

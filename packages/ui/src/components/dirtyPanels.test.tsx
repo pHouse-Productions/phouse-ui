@@ -1,11 +1,18 @@
 // @vitest-environment happy-dom
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { BottomSheet, Dialog, Drawer, UIProvider } from "../index";
+import {
+  BottomSheet,
+  Dialog,
+  Drawer,
+  UIProvider,
+  type DialogProps,
+} from "../index";
 import { getRole, getTestId, queryRole, wait } from "../testing/queries";
 import { press, pressKey, render } from "../testing/render";
 
-const panels = { BottomSheet, Dialog, Drawer };
+const FullDialog = (props: DialogProps) => <Dialog {...props} size="full" />;
+const panels = { BottomSheet, Dialog, Drawer, FullDialog };
 type Extra = {
   dirty?: boolean;
   dirtyMessage?: string;

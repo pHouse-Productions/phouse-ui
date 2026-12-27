@@ -13,9 +13,10 @@ import {
   movingKeyboardFrame,
 } from "../keyboard/KeyboardFrame";
 import { Portal } from "../platform/PortalProvider";
-import { useInsets } from "../platform/useInsets";
+import { padForInsets, useInsets } from "../platform/useInsets";
 import { OverlayLayer } from "../platform/OverlayLayer";
 import { usePresence } from "../platform/usePresence";
+import { useResponsive } from "../platform/useResponsive";
 import { isWeb, noOutline } from "../platform/web";
 import { useDisclosure } from "../hooks/useDisclosure";
 import { useSlots, type SlotProps } from "../theme/slots";
@@ -38,7 +39,11 @@ export type DialogPanelProps = SlotProps<"Dialog"> & {
   children?: ReactNode;
   /** Actions in reading order: secondary first, primary last. */
   footer?: ReactNode;
-  size?: "sm" | "md" | "lg";
+  /**
+   * `full` covers the whole screen on phones. On wider screens it leaves a margin
+   * around it. Its height never follows its content.
+   */
+  size?: "sm" | "md" | "lg" | "full";
   /** Blocks Escape, backdrop and close-button dismissal while work runs. */
   busy?: boolean;
   /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
@@ -48,7 +53,7 @@ export type DialogPanelProps = SlotProps<"Dialog"> & {
   id?: string;
 };
 
-const maxWidths = { sm: 440, md: 560, lg: 720 } as const;
+const maxWidths = { sm: 440, md: 560, lg: 720, full: 1440 } as const;
 
 /** A dialog that never asks before it closes. `Dialog` adds that. */
 export const DialogPanel = (props: DialogPanelProps) => (
@@ -76,6 +81,9 @@ const Panel = ({
   const slot = useSlots("Dialog", slotStyles);
   const { motion, spacing } = useTheme();
   const insets = useInsets();
+  const { isWide } = useResponsive();
+  const isFull = size === "full";
+  const coversScreen = isFull && !isWide;
   const isKeyboardVisible = useKeyboardVisible();
   const containerRef = useRef<ViewInstance>(null);
   const { mounted, progress } = usePresence(visible);
@@ -89,6 +97,7 @@ const Panel = ({
     dismissKeyboardOnOpen,
   });
   if (!mounted) return null;
+  const bottomInset = isKeyboardVisible ? 0 : insets.bottom;
   return (
     <Portal>
       <Backdrop
@@ -101,17 +110,26 @@ const Panel = ({
         behavior={isWeb ? undefined : "padding"}
         style={[
           styles.frame,
-          {
-            paddingTop: insets.top + spacing.lg,
-            paddingBottom: (isKeyboardVisible ? 0 : insets.bottom) + spacing.lg,
-          },
+          coversScreen
+            ? styles.frameCovering
+            : !isFull && {
+                paddingTop: insets.top + spacing.lg,
+                paddingBottom: bottomInset + spacing.lg,
+              },
         ]}
       >
         <Animated.View
           style={[
             styles.motion,
+            isFull && styles.motionFull,
+            // A margin, because the keyboard takes over the padding of the frame.
+            isFull &&
+              !coversScreen && {
+                marginTop: insets.top + spacing.xl,
+                marginBottom: bottomInset + spacing.xl,
+              },
             {
-              maxWidth: maxWidths[size],
+              maxWidth: coversScreen ? undefined : maxWidths[size],
               opacity: progress,
               transform: [
                 {
@@ -139,7 +157,14 @@ const Panel = ({
           <View
             {...getOverlayProps({ role, modal: true, "aria-label": title })}
             ref={containerRef}
-            style={slot("root", styles.panel, style)}
+            style={
+              coversScreen
+                ? padForInsets(
+                    slot("root", [styles.panel, styles.panelCovering], style),
+                    { ...insets, bottom: bottomInset },
+                  )
+                : slot("root", [styles.panel, isFull && styles.fill], style)
+            }
           >
             <OverlayHeader
               title={title}
@@ -148,11 +173,14 @@ const Panel = ({
               closeDisabled={busy}
               slot={slot}
             />
-            {children && (
+            {(children || isFull) && (
               <KeyboardFrameContext.Provider value={movingKeyboardFrame}>
                 <ScrollView
-                  style={styles.body}
-                  contentContainerStyle={slot("body", styles.bodyContent)}
+                  style={isFull ? styles.bodyFull : styles.body}
+                  contentContainerStyle={slot("body", [
+                    styles.bodyContent,
+                    isFull && styles.bodyContentFull,
+                  ])}
                   {...keyboardScrollProps}
                 >
                   {children}
@@ -176,7 +204,18 @@ const useStyles = createThemedStyles(
       paddingHorizontal: spacing.lg,
       pointerEvents: "box-none",
     },
+    frameCovering: { paddingHorizontal: 0 },
     motion: { flexShrink: 1, width: "100%" },
+    motionFull: { flexGrow: 1, minHeight: 0 },
+    fill: { flex: 1, minHeight: 0 },
+    // The screen's own edges are the frame here.
+    panelCovering: {
+      borderRadius: 0,
+      borderWidth: 0,
+      flex: 1,
+      minHeight: 0,
+      ...getShadowStyle(shadows.none),
+    },
     panel: {
       backgroundColor: colors.surfaceRaised,
       borderColor: colors.border,
@@ -188,6 +227,9 @@ const useStyles = createThemedStyles(
       overflow: "hidden",
     },
     body: { flexGrow: 0, flexShrink: 1 },
+    // Takes what the header and footer leave, so the footer stays at the bottom.
+    bodyFull: { flexBasis: 0, flexGrow: 1, flexShrink: 1, minHeight: 0 },
+    bodyContentFull: { flexGrow: 1 },
     bodyContent: {
       paddingBottom: getDensityScale(density).space(spacing.xl),
       paddingHorizontal: getDensityScale(density).space(spacing.xl),

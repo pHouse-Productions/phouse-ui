@@ -15,9 +15,10 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import { useAutoGrow } from "../hooks/useAutoGrow";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useResponsive } from "../platform/useResponsive";
-import { isWeb, webProps, noOutline } from "../platform/web";
+import { isWeb, noOutline, webProps, webStyle } from "../platform/web";
 import {
   splitIconStyle,
   useSlots,
@@ -54,7 +55,14 @@ export type InputProps = BaseInputProps &
   };
 
 export type TextAreaProps = BaseInputProps &
-  SlotProps<"TextArea"> & { rows?: number };
+  SlotProps<"TextArea"> & {
+    /** The lines it has room for. With `autoGrow`, when it is empty. Defaults to 4. */
+    rows?: number;
+    /** Gets taller with its text instead of scrolling. */
+    autoGrow?: boolean;
+    /** From this height in pixels it scrolls after all. */
+    maxAutoGrowHeight?: number;
+  };
 
 export const Input = (props: InputProps) => (
   <TextControl {...props} component="Input" />
@@ -81,6 +89,8 @@ const TextControl = ({
   clearable = false,
   tabular = false,
   minHeightRows,
+  autoGrow = false,
+  maxAutoGrowHeight = Infinity,
   component,
   styles: slotStyles,
   style,
@@ -89,7 +99,7 @@ const TextControl = ({
 }: InputProps & {
   component: "Input" | "TextArea";
   minHeightRows?: number;
-}) => {
+} & Pick<TextAreaProps, "autoGrow" | "maxAutoGrowHeight">) => {
   const { theme, borders, colors, density, spacing, typeScale } = useTheme();
   const styles = useStyles();
   const slot = useSlots(component, slotStyles);
@@ -108,6 +118,25 @@ const TextControl = ({
   const { fontSize, lineHeight } = typeScale.control;
   const inputSize = touch ? Math.max(16, fontSize) : fontSize;
   const face = pickFace(theme, typeScale.control.face ?? "sans", tabular);
+  const edges = borders.width * 2;
+  const minHeight = (minHeightRows ?? 0) * lineHeight + spacing.sm * 2 + edges;
+  const grown = useAutoGrow({
+    inputRef,
+    enabled: autoGrow,
+    text: value,
+    lineHeight,
+  });
+  const maxInputHeight = maxAutoGrowHeight - edges;
+  const growStyle = autoGrow && [
+    {
+      minHeight: Math.min(minHeight - edges, maxInputHeight),
+      maxHeight: Number.isFinite(maxInputHeight) ? maxInputHeight : undefined,
+    },
+    grown.height !== null && { height: grown.height },
+    webStyle({
+      overflowY: (grown.height ?? 0) > maxInputHeight ? "auto" : "hidden",
+    }),
+  ];
   const focus = () => inputRef.current?.focus();
 
   return (
@@ -125,6 +154,7 @@ const TextControl = ({
       }}
     >
       <View
+        onLayout={autoGrow ? grown.onLayout : undefined}
         style={slot(
           [
             "control",
@@ -136,10 +166,9 @@ const TextControl = ({
             styles.frame,
             multiline
               ? {
-                  minHeight:
-                    minHeightRows * lineHeight +
-                    spacing.sm * 2 +
-                    borders.width * 2,
+                  minHeight: autoGrow
+                    ? Math.min(minHeight, maxAutoGrowHeight)
+                    : minHeight,
                 }
               : { height },
             focused && styles.focused,
@@ -189,7 +218,7 @@ const TextControl = ({
                 styles.input,
                 { fontSize: inputSize },
                 tabular && { fontVariant: ["tabular-nums"] },
-                multiline && [styles.multiline, { lineHeight }],
+                multiline && [styles.multiline, { lineHeight }, growStyle],
                 disabled && styles.disabledText,
               ],
             ),

@@ -239,6 +239,31 @@ describe("DateRangeFilter", () => {
     expect(seen.at(-1)).toEqual({ start: "2026-03-13", end: "2026-03-19" });
   });
 
+  it("steps by the days you say, also with an open side", () => {
+    const seen = mount({
+      stepDays: 7,
+      value: { start: "2026-03-01", end: null },
+    });
+    press(getRole("button", "Next 7 days"));
+    expect(seen.at(-1)).toEqual({ start: "2026-03-08", end: null });
+    press(getRole("button", "Previous 7 days"));
+    expect(seen.at(-1)).toEqual({ start: "2026-03-01", end: null });
+  });
+
+  it("steps an open start, and a single day, by the days you say", () => {
+    const seen = mount({ stepDays: 7, value: { start: null, end: today } });
+    press(getRole("button", "Next 7 days"));
+    expect(seen.at(-1)).toEqual({ start: null, end: "2026-03-19" });
+    const days = mount({
+      label: "Day",
+      stepDays: 2,
+      mode: "day",
+      value: { start: today, end: today },
+    });
+    press(getRole("button", "Next 2 days"));
+    expect(days.at(-1)).toEqual({ start: "2026-03-14", end: "2026-03-14" });
+  });
+
   it.each([
     ["day", { start: "2026-03-13", end: "2026-03-13" }],
     ["anchor", { start: "2026-03-13", end: null }],

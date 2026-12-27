@@ -27,7 +27,7 @@ import { Button } from "./Button";
 import type { ButtonVariant } from "./buttonColors";
 import type { IconComponent } from "./icon";
 import { IconButton } from "./IconButton";
-import { Popover } from "./Popover";
+import { PopoverPanel } from "./PopoverPanel";
 import { SlotIcon } from "./SlotIcon";
 import { Text } from "./Text";
 
@@ -125,7 +125,7 @@ export const ActionMenu = ({
           {menu}
         </BottomSheet>
       ) : (
-        <Popover
+        <PopoverPanel
           visible={isOpen}
           onClose={close}
           name={ariaLabel}
@@ -140,7 +140,7 @@ export const ActionMenu = ({
           >
             {menu}
           </ScrollView>
-        </Popover>
+        </PopoverPanel>
       )}
     </>
   );

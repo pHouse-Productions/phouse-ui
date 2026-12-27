@@ -8,7 +8,11 @@ export type DialogPanelProps = SlotProps<"Dialog"> & {
     children?: ReactNode;
     /** Actions in reading order: secondary first, primary last. */
     footer?: ReactNode;
-    size?: "sm" | "md" | "lg";
+    /**
+     * `full` covers the whole screen on phones. On wider screens it leaves a margin
+     * around it. Its height never follows its content.
+     */
+    size?: "sm" | "md" | "lg" | "full";
     /** Blocks Escape, backdrop and close-button dismissal while work runs. */
     busy?: boolean;
     /** Closes the phone keyboard on open. Turn it off to keep someone typing. */

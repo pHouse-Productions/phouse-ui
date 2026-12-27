@@ -232,3 +232,37 @@ describe("the toolbar around the table", () => {
     expect(getTestId("record-cards").textContent).not.toContain("Mill");
   });
 });
+
+describe("the end of the list", () => {
+  const all = (id: string) =>
+    document.querySelectorAll(`[data-testid="${id}"]`).length;
+
+  it.each([1280, 390])(
+    "has one count and one button at %ipx",
+    async (width) => {
+      setWindowWidth(width);
+      renderApp(<Screen />);
+      await server.answer({ rows: jobs, totalCount: 5, nextCursor: "2" });
+      expect(all("record-summary")).toBe(1);
+      expect(getTestId("record-summary").textContent).toBe(
+        "Showing 2 of 5 records",
+      );
+      expect(all("record-load-more")).toBe(1);
+      expect(all("load-more")).toBe(0);
+      press(getTestId("record-load-more"));
+      await server.fail("Timed out");
+      expect(getTestId("record-load-more-error").textContent).toContain(
+        "Timed out",
+      );
+      expect(all("record-load-more") + all("record-retry")).toBe(0);
+      press(getTestId("record-load-more-retry"));
+      await server.answer({
+        rows: [{ id: "J-3", site: "Yard" }],
+        totalCount: 3,
+        nextCursor: null,
+      });
+      expect(getTestId("record-summary").textContent).toBe("3 records");
+      expect(all("record-load-more") + all("record-load-more-error")).toBe(0);
+    },
+  );
+});

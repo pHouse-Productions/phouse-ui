@@ -8,13 +8,13 @@ import {
   ConfirmDialog,
   Dialog,
   Drawer,
+  Popover,
   Presence,
   Text,
   UIProvider,
   useToast,
   type ToastApi,
 } from "../index";
-import { Popover } from "../components/Popover";
 import { render } from "../testing/render";
 
 // React Native Web swaps in an Animated that jumps when it sees a test. These
@@ -88,9 +88,8 @@ const AnchoredPopover = ({ visible }: { visible: boolean }) => {
       <Popover
         visible={visible}
         onClose={() => {}}
-        name="Crew"
+        aria-label="Crew"
         anchor={anchor}
-        slot={(base) => base}
       >
         <Text>Six people</Text>
       </Popover>

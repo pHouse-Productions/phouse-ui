@@ -1,10 +1,13 @@
 import {
   AppShell,
+  AppShellMenuButton,
   Button,
   createThemedStyles,
   findSideMenuItem,
   Heading,
+  Input,
   PortalProvider,
+  ScreenHeader,
   SideMenuBrand,
   Switch,
   Text,
@@ -18,6 +21,7 @@ import ClipboardList from "lucide-react-native/icons/clipboard-list";
 import HardHat from "lucide-react-native/icons/hard-hat";
 import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
 import ReceiptText from "lucide-react-native/icons/receipt-text";
+import Search from "lucide-react-native/icons/search";
 import Truck from "lucide-react-native/icons/truck";
 import Users from "lucide-react-native/icons/users";
 import { useState, type ReactNode } from "react";
@@ -101,6 +105,16 @@ const NavigationAndSideMenu = () => {
         </Preview>
       </Section>
 
+      <Section
+        stacked
+        title="One bar for the screen"
+        description="The shell leaves out its top bar, and the menu button sits in the screen's own header. The menu has a search and sections that close."
+      >
+        <Preview label="Screen header preview" testID="header-shell-preview">
+          <SearchableApp />
+        </Preview>
+      </Section>
+
       <Section title="Modes" description="Set mode on AppShell.">
         <DetailList
           details={[
@@ -175,6 +189,75 @@ const SampleApp = (
           {active?.label ?? ""}
         </Heading>
         <Text tone="muted">Pick another item to change this view.</Text>
+      </View>
+    </AppShell>
+  );
+};
+
+const closableSections = sections.map((section) => ({
+  ...section,
+  collapsible: true,
+}));
+
+/** The shell of an app whose screens bring their own header. */
+const SearchableApp = () => {
+  const styles = useStyles();
+  const [activeId, setActiveId] = useState("requests");
+  const [query, setQuery] = useState("");
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    Office: false,
+  });
+  const wanted = query.trim().toLowerCase();
+  const found = closableSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter(({ label }) =>
+        label.toLowerCase().includes(wanted),
+      ),
+    }))
+    .filter(({ items }) => items.length > 0);
+  return (
+    <AppShell
+      mode="drawer"
+      hideTopBar
+      aria-label="Searchable navigation"
+      brand={
+        <SideMenuBrand mark={<Monogram>H</Monogram>} name="Harbor Point" />
+      }
+      topSlot={
+        <Input
+          aria-label="Find a page"
+          placeholder="Find a page"
+          size="toolbar"
+          leftIcon={Search}
+          clearable
+          value={query}
+          onChangeText={setQuery}
+        />
+      }
+      sections={found}
+      // A search shows what it finds, also in a closed section.
+      openSections={
+        wanted === ""
+          ? openSections
+          : Object.fromEntries(found.map(({ title = "" }) => [title, true]))
+      }
+      onOpenSectionsChange={wanted === "" ? setOpenSections : undefined}
+      activeId={activeId}
+      onSelectItem={({ id }) => setActiveId(id)}
+      chromeDataSet={{ print: "hide" }}
+    >
+      <View style={styles.sample}>
+        <ScreenHeader
+          level={2}
+          leading={<AppShellMenuButton />}
+          breadcrumbs={[
+            { label: "Harbor Point", onPress: () => setActiveId("today") },
+            { label: "Tower B", onPress: () => setActiveId("today") },
+          ]}
+          title={findSideMenuItem(sections, activeId)?.label ?? ""}
+        />
+        <Text tone="muted">Open the menu with the button in this header.</Text>
       </View>
     </AppShell>
   );

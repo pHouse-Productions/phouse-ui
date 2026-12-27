@@ -17,6 +17,21 @@ export type SideMenuProps = SlotProps<"SideMenu"> & {
     onSelectItem?: (item: SideMenuItem) => void;
     /** Logo and app name. `SideMenuBrand` also handles the collapsed rail. */
     brand?: ReactNode;
+    /**
+     * Between the brand and the items, such as a search field. It does not scroll. The
+     * icon rail hides it, and what someone typed stays.
+     */
+    topSlot?: ReactNode;
+    /**
+     * Controls which `collapsible` sections are open, by section `id` or else `title`. A
+     * section you leave out follows its `defaultOpen`.
+     */
+    openSections?: Readonly<Record<string, boolean>>;
+    /**
+     * Gets every collapsible section when a person opens or closes one, and when the
+     * active item moves into a closed one.
+     */
+    onOpenSectionsChange?: (next: Record<string, boolean>) => void;
     /** Account, workspace or theme summary, pinned to the bottom. */
     footer?: ReactNode;
     /** Shows icons only. */

@@ -62,6 +62,12 @@ export type DateRangeFilterProps = SlotProps<"DateRangeFilter"> &
     mode?: "range" | "day" | "anchor";
     /** Buttons that move to the range before and after. Defaults to true. */
     stepper?: boolean;
+    /**
+     * Days each of those buttons moves by, such as 7. Defaults to one day for `day` and
+     * `anchor`, and for `range` to its own length or a whole month. With it, a range with
+     * one open side can move too.
+     */
+    stepDays?: number;
   };
 
 export const DateRangeFilter = ({
@@ -74,6 +80,7 @@ export const DateRangeFilter = ({
   today = getToday(),
   weekStartsOn,
   stepper = true,
+  stepDays,
   styles: slotStyles,
   style,
   ...field
@@ -93,17 +100,27 @@ export const DateRangeFilter = ({
     start: date,
     end: mode === "day" ? date : null,
   });
+  const days =
+    stepDays === undefined ? undefined : Math.max(1, Math.round(stepDays));
   const shift = (direction: 1 | -1): DateRangeValue | null => {
-    if (isRange) return shiftDateRange(value, direction);
+    if (isRange) return shiftDateRange(value, direction, days);
     return toValue(
-      value.start === null ? today : addDays(value.start, direction),
+      value.start === null
+        ? today
+        : addDays(value.start, direction * (days ?? 1)),
     );
   };
   const step = (direction: 1 | -1) => {
     const target = shift(direction);
     const [edge, unit] = [
-      direction === 1 ? target?.start : (target?.end ?? target?.start),
-      isRange ? "range" : "day",
+      direction === 1
+        ? (target?.start ?? target?.end)
+        : (target?.end ?? target?.start),
+      days !== undefined && days > 1
+        ? `${days} days`
+        : isRange && days === undefined
+          ? "range"
+          : "day",
     ];
     return {
       label: `${direction === 1 ? "Next" : "Previous"} ${unit}`,

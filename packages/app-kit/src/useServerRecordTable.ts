@@ -89,9 +89,10 @@ export type ServerTableProps<Row> = Required<
     | "refreshing"
     | "onRefresh"
     | "onRetry"
+    | "onRetryLoadMore"
   >
 > &
-  Pick<RecordTableProps<Row>, "totalCount" | "error">;
+  Pick<RecordTableProps<Row>, "totalCount" | "error" | "loadMoreError">;
 
 type PageParam = { cursor: string | null; page: number };
 type Pages<Row> = InfiniteData<ServerTablePage<Row>, PageParam>;
@@ -229,12 +230,18 @@ export const useServerRecordTable = <Row>({
     refreshing: data !== undefined && isUpdating,
     error: query.isPaused
       ? "You are offline. The list loads when you are back online."
-      : query.error,
+      : query.isFetchNextPageError
+        ? null
+        : query.error,
+    // A failed page belongs to the end of the list. The rows above it are fine.
+    loadMoreError:
+      query.isFetchNextPageError && !query.isPaused ? query.error : null,
     onRefresh: () => void refetch(),
     onRetry: () => {
       if (query.isFetchNextPageError) loadMore();
       else void refetch();
     },
+    onRetryLoadMore: loadMore,
   };
 
   return {

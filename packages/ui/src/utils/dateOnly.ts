@@ -294,18 +294,27 @@ const isWholeMonth = (start: string, end: string) =>
 /**
  * The range just before (-1) or after (1). A calendar month moves to the next
  * month, and any other range by its own length. Null when a side is open.
+ *
+ * With `days` it moves by that many days instead, and an open side stays open.
  */
 export const shiftDateRange = (
   { start, end }: DateRangeValue,
   direction: 1 | -1,
+  days?: number,
 ): DateRangeValue | null => {
+  if (days !== undefined) {
+    if (start === null && end === null) return null;
+    const move = (date: string | null) =>
+      date === null ? null : addDays(date, days * direction);
+    return { start: move(start), end: move(end) };
+  }
   if (start === null || end === null) return null;
   if (isWholeMonth(start, end)) {
     const next = addMonths(start, direction);
     return { start: next, end: endOfMonth(next) };
   }
-  const days = (getDaysBetween(start, end) + 1) * direction;
-  return { start: addDays(start, days), end: addDays(end, days) };
+  const length = (getDaysBetween(start, end) + 1) * direction;
+  return { start: addDays(start, length), end: addDays(end, length) };
 };
 
 /** Such as "Mar 1 – Mar 31, 2026", "From Mar 1, 2026" or "Any date". */

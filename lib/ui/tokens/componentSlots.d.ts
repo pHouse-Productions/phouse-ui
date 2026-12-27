@@ -399,6 +399,10 @@ export type ComponentSlots = {
     PasskeyList: {
         root: ViewStyle;
     };
+    /** The panel only. It has no padding of its own. */
+    Popover: {
+        root: ViewStyle;
+    };
     RecordDetailView: {
         root: ViewStyle;
         header: ViewStyle;
@@ -468,9 +472,18 @@ export type ComponentSlots = {
         errorBanner: ViewStyle;
         /** Shown while there are no rows yet. */
         loading: ViewStyle;
+        /** The totals, on top of `row` in a table and `card` on a phone. */
+        summaryRow: ViewStyle;
+        summaryText: TextStyle;
+        /** Around your own `footer`. */
+        footerContent: ViewStyle;
+        /** The bar with the count and "Load more", under the rows or the cards. */
         footer: ViewStyle;
+        /** The count itself. */
         summary: TextStyle;
+        /** The "Load more" or "Retry" button. */
         loadMore: ViewStyle;
+        loadMoreError: TextStyle;
     };
     ResponsiveGrid: {
         root: ViewStyle;
@@ -478,7 +491,11 @@ export type ComponentSlots = {
     };
     ScreenHeader: {
         root: ViewStyle;
-        /** Back button, title and actions. */
+        /** The way to this screen, above the title. */
+        breadcrumbs: ViewStyle;
+        breadcrumb: TextStyle;
+        breadcrumbCurrent: TextStyle;
+        /** Menu and back button, title and actions. */
         bar: ViewStyle;
         backButton: ViewStyle;
         title: TextStyle;
@@ -559,6 +576,8 @@ export type ComponentSlots = {
     SideMenu: {
         root: ViewStyle;
         header: ViewStyle;
+        /** Around `topSlot`, between the brand and the items. */
+        top: ViewStyle;
         section: ViewStyle;
         sectionTitle: TextStyle;
         /** The arrow of a section that opens and closes. */
