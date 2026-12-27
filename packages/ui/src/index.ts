@@ -308,6 +308,17 @@ export {
   type DateRangeFilterProps,
 } from "./components/DateRangeFilter";
 export * from "./utils/dateOnly";
+export { CopyField, type CopyFieldProps } from "./components/CopyField";
+export {
+  RadioGroup,
+  type RadioGroupProps,
+  type RadioOption,
+} from "./components/RadioGroup";
+export {
+  StatStrip,
+  type StatItem,
+  type StatStripProps,
+} from "./components/StatStrip";
 export { Switch, type SwitchProps } from "./components/Switch";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { CheckMark, type CheckMarkProps } from "./components/CheckMark";
@@ -348,6 +359,12 @@ export {
 export type { RecordNoun } from "./components/recordNoun";
 export type { RecordColumnKind } from "./components/recordColumn";
 export type { RecordBulkAction } from "./components/recordTableParts";
+export {
+  columnFloors,
+  getColumnFloor,
+  getTableLayout,
+  type TableLayout,
+} from "./components/tableLayout";
 export {
   filterRows,
   queryRows,
@@ -408,6 +425,7 @@ export {
 export {
   RecordDetailView,
   type DetailAction,
+  type DetailBadge,
   type DetailMetadata,
   type DetailTab,
   type RecordDetailViewProps,
@@ -434,6 +452,8 @@ export { AiChatPanel, type AiChatPanelProps } from "./components/AiChatPanel";
 export {
   HitlActionCard,
   type HitlActionCardProps,
+  type HitlActionDiff,
+  type HitlResultLink,
 } from "./components/HitlActionCard";
 export type {
   AiAction,

@@ -131,6 +131,7 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
   ConfirmDialog: (props) => (
     <ui.ConfirmDialog {...panel} onConfirm={noop} {...props} />
   ),
+  CopyField: (props) => <ui.CopyField value="sk-demo-1234" {...props} />,
   DateField: (props) => (
     <ui.DateField value={null} onValueChange={noop} {...props} />
   ),
@@ -209,6 +210,15 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
   OtpInput: (props) => <ui.OtpInput value="" onValueChange={noop} {...props} />,
   PasskeyList: (props) => <ui.PasskeyList passkeys={[]} {...props} />,
   Popover: (props) => <OpenPopover {...props} />,
+  RadioGroup: (props) => (
+    <ui.RadioGroup
+      aria-label="Choice"
+      options={[{ value: "a", label: "Alpha" }]}
+      value="a"
+      onValueChange={noop}
+      {...props}
+    />
+  ),
   RecordDetailView: (props) => <ui.RecordDetailView title="Job" {...props} />,
   RecordForm: (props) => (
     <ui.RecordForm
@@ -259,6 +269,9 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
   Skeleton: (props) => <ui.Skeleton {...props} />,
   SideMenuBrand: (props) => (
     <ui.SideMenuBrand mark={null} name="Acme" {...props} />
+  ),
+  StatStrip: (props) => (
+    <ui.StatStrip items={[{ label: "Open", value: 4 }]} {...props} />
   ),
   Switch: (props) => (
     <ui.Switch label="On" value onValueChange={noop} {...props} />

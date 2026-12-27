@@ -1,0 +1,261 @@
+// @vitest-environment happy-dom
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  columnFloors,
+  CopyField,
+  FilterPills,
+  getColumnFloor,
+  getTableLayout,
+  RadioGroup,
+  StatStrip,
+  UIProvider,
+} from "../index";
+import { getRole, getTestId, queryTestId, wait } from "../testing/queries";
+import { focus, press, pressKey, render, reportWidth } from "../testing/render";
+
+const app = (node: ReactNode) => <UIProvider reducedMotion>{node}</UIProvider>;
+const originalClipboard = navigator.clipboard;
+afterEach(() =>
+  Object.defineProperty(navigator, "clipboard", {
+    value: originalClipboard,
+    configurable: true,
+  }),
+);
+
+describe("RadioGroup", () => {
+  const options = [
+    { value: "standard", label: "Standard", description: "Five days" },
+    { value: "locked", label: "Locked", disabled: true },
+    { value: "urgent", label: "Urgent", description: "One day" },
+    { value: "overnight", label: "Overnight" },
+  ] as const;
+
+  it("renders roles, descriptions, horizontal layout, and fires onChange + onValueChange", () => {
+    const onValueChange = vi.fn();
+    const onChange = vi.fn();
+    render(
+      app(
+        <RadioGroup
+          label="Priority"
+          options={options}
+          value="standard"
+          orientation="horizontal"
+          onValueChange={onValueChange}
+          onChange={onChange}
+        />,
+      ),
+    );
+    const group = getRole("radiogroup", "Priority");
+    expect(getComputedStyle(group).flexDirection).toBe("row");
+    expect(group.textContent).toContain("Five days");
+    press(getRole("radio", "Locked"));
+    expect(onValueChange).not.toHaveBeenCalled();
+    press(getRole("radio", "Urgent"));
+    expect(onValueChange).toHaveBeenCalledWith("urgent");
+    expect(onChange).toHaveBeenCalledWith("urgent");
+  });
+
+  it("supports roving tabIndex and arrow/Home/End/Space keys skipping disabled items", () => {
+    const onValueChange = vi.fn();
+    render(
+      app(
+        <RadioGroup
+          aria-label="Priority"
+          options={options}
+          value={null}
+          onValueChange={onValueChange}
+        />,
+      ),
+    );
+    const [std, locked, urg, ovn] = [
+      "Standard",
+      "Locked",
+      "Urgent",
+      "Overnight",
+    ].map((n) => getRole("radio", n));
+    expect(std!.tabIndex).toBe(0);
+    expect(urg!.tabIndex).toBe(-1);
+    expect(locked!.getAttribute("aria-disabled")).toBe("true");
+    focus(std!);
+    for (const [k, el, val] of [
+      ["ArrowDown", std, "urgent"],
+      ["ArrowRight", urg, "overnight"],
+      ["ArrowUp", ovn, "urgent"],
+      ["Home", urg, "standard"],
+      ["End", std, "overnight"],
+      ["ArrowLeft", ovn, "urgent"],
+      [" ", urg, "urgent"],
+    ] as const) {
+      pressKey(k, el!);
+      expect(onValueChange).toHaveBeenLastCalledWith(val);
+    }
+    expect(document.activeElement).toBe(urg);
+  });
+});
+
+describe("CopyField", () => {
+  it("copies value, shows Copied temporarily, and resets", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(
+      app(
+        <CopyField
+          label="Endpoint"
+          value="https://api.example.com"
+          monospace
+          copiedDurationMs={30}
+          testID="ep"
+        />,
+      ),
+    );
+    press(getTestId("ep-copy"));
+    await wait(5);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(
+      "https://api.example.com",
+    );
+    expect(getTestId("ep-copy").textContent).toBe("Copied");
+    await wait(45);
+    expect(getTestId("ep-copy").textContent).toBe("Copy");
+  });
+
+  it("masks/reveals while copying the real value and falls back on error", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const { rerender } = render(
+      app(
+        <CopyField
+          label="API key"
+          value="sk_live_987"
+          masked
+          revealable
+          testID="k"
+        />,
+      ),
+    );
+    expect(getTestId("k-value").textContent).toBe("••••••••••••");
+    press(getTestId("k-copy"));
+    await wait(5);
+    expect(writeText).toHaveBeenCalledWith("sk_live_987");
+    press(getTestId("k-reveal"));
+    expect(getTestId("k-value").textContent).toBe("sk_live_987");
+    press(getTestId("k-reveal"));
+    expect(getTestId("k-value").textContent).toBe("••••••••••••");
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("Denied")) },
+      configurable: true,
+    });
+    rerender(app(<CopyField value="ABC-123" testID="c" />));
+    press(getTestId("c-copy"));
+    await wait(5);
+    expect(
+      getRole(
+        "status",
+        "Copying does not work here. Select the value and copy it yourself.",
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe("StatStrip", () => {
+  it("renders items, hides when empty, and adapts columns to width", () => {
+    const { rerender } = render(app(<StatStrip items={[]} testID="empty" />));
+    expect(queryTestId("empty")).toBeNull();
+    rerender(
+      app(
+        <StatStrip
+          aria-label="Summary"
+          testID="stats"
+          items={[
+            { label: "Open", value: 12 },
+            { label: "Late", value: 3, tone: "warning", hint: "2 urgent" },
+            { label: "Quoted", value: "$42,800", tone: "accent" },
+            { label: "Done", value: 8, tone: "success" },
+          ]}
+        />,
+      ),
+    );
+    const root = getTestId("stats");
+    expect(root.textContent).toContain("2 urgent");
+    reportWidth(root, 480);
+    expect((root.children[0] as HTMLElement).style.width).toBe("50%");
+    reportWidth(root, 960);
+    expect((root.children[0] as HTMLElement).style.width).toBe("25%");
+  });
+});
+
+describe("FilterPills clearable", () => {
+  const options = [
+    { value: "open", label: "Open" },
+    { value: "done", label: "Done" },
+  ] as const;
+  it("keeps active selection by default and clears when clearable is true", () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(
+      app(
+        <FilterPills
+          aria-label="Status"
+          options={options}
+          value="open"
+          onValueChange={onValueChange}
+        />,
+      ),
+    );
+    press(getRole("button", "Open"));
+    expect(onValueChange).toHaveBeenLastCalledWith("open");
+    rerender(
+      app(
+        <FilterPills
+          aria-label="Status"
+          options={options}
+          clearable
+          value="open"
+          onValueChange={onValueChange}
+        />,
+      ),
+    );
+    press(getRole("button", "Open"));
+    expect(onValueChange).toHaveBeenLastCalledWith(null);
+    rerender(
+      app(
+        <FilterPills
+          aria-label="Status"
+          options={options}
+          clearable
+          value={undefined}
+          onValueChange={onValueChange}
+        />,
+      ),
+    );
+    expect(getRole("button", "All").getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("tableLayout public export", () => {
+  it("exports columnFloors, getColumnFloor, and getTableLayout from the package root", () => {
+    const columns = [
+      {
+        key: "title",
+        header: "Job",
+        value: (row: { title: string }) => row.title,
+      },
+      { key: "cost", header: "Cost", kind: "money" as const, value: () => 400 },
+    ];
+    expect(columnFloors.title).toBe(200);
+    expect(getColumnFloor(columns[1]!, {})).toBe(columnFloors.money);
+    const layout = getTableLayout({
+      columns,
+      rows: [{ title: "Pump" }],
+      gap: 12,
+      padding: 24,
+    });
+    expect(layout.minWidth).toBeGreaterThan(columnFloors.title);
+    expect(layout.columns.get("cost")?.floor).toBe(columnFloors.money);
+  });
+});

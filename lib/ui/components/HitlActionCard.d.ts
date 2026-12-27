@@ -1,5 +1,6 @@
 import { type SlotProps } from "../theme/slots.js";
-import { type AiAction } from "./aiChatModel.js";
+import { type AiAction, type HitlActionDiff, type HitlResultLink } from "./aiChatModel.js";
+export type { HitlActionDiff, HitlResultLink };
 export type HitlActionCardProps = SlotProps<"HitlActionCard"> & {
     /** With a `status`, you own the state. Without one, the card keeps it. */
     action: AiAction;
@@ -13,9 +14,14 @@ export type HitlActionCardProps = SlotProps<"HitlActionCard"> & {
      * by itself once someone has decided.
      */
     collapseDetails?: boolean;
+    diffs?: readonly HitlActionDiff[];
+    onEdit?: () => void;
+    editLabel?: string;
+    warnings?: readonly string[];
+    resultLink?: HitlResultLink;
 };
 /**
  * An action an assistant proposes, for a person to approve or cancel. A
  * destructive one stays locked until they tick its acknowledgement.
  */
-export declare const HitlActionCard: ({ action, onApprove, onReject, collapseDetails, styles: slotStyles, style, }: HitlActionCardProps) => import("react").JSX.Element;
+export declare const HitlActionCard: ({ action, onApprove, onReject, collapseDetails, diffs: propDiffs, onEdit, editLabel, warnings: propWarnings, resultLink: propResultLink, styles: slotStyles, style, }: HitlActionCardProps) => import("react").JSX.Element;

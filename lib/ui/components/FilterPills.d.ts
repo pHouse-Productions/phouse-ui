@@ -7,10 +7,12 @@ export type FilterPillsProps<Value extends string> = SlotProps<"FilterPills"> & 
         count?: number;
     }[];
     allLabel?: string;
+    /** Clicking the active pill clears the selection back to `null`. Defaults to false. */
+    clearable?: boolean;
 } & ({
     multiple?: false;
-    /** `null` selects the leading "All" pill. */
-    value: Value | null;
+    /** `null` or `undefined` selects the leading "All" pill. */
+    value: Value | null | undefined;
     onValueChange: (value: Value | null) => void;
 } | {
     /** Several pills at once. An empty list selects "All". */
