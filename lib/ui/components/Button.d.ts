@@ -16,6 +16,11 @@ export type ButtonProps = SlotProps<"Button"> & {
     stopPropagation?: boolean;
     /** The browser's tooltip on hover. Phones have none. */
     title?: string;
+    /**
+     * Makes it a real link on the web. A plain click still runs `onPress` when there is
+     * one. iOS and Android need `onPress`.
+     */
+    href?: string;
     variant?: ButtonVariant;
     /**
      * `danger` makes an `outline`, `ghost` or `secondary` button red without filling it.
@@ -44,4 +49,4 @@ export type ButtonProps = SlotProps<"Button"> & {
 };
 /** Lets stacked action rows stretch their buttons without a prop on each. */
 export declare const FillButtonsContext: import("react").Context<boolean>;
-export declare const Button: ({ children, onPress, stopPropagation, title, variant, tone, size, leftIcon, rightIcon, loading, disabled, fullWidth, "aria-label": ariaLabel, "aria-expanded": ariaExpanded, "aria-controls": ariaControls, "aria-haspopup": ariaHasPopup, pressed: isOn, "aria-pressed": ariaPressed, styles: slotStyles, style, testID, ref, }: ButtonProps) => import("react").JSX.Element;
+export declare const Button: ({ children, onPress, stopPropagation, title, href, variant, tone, size, leftIcon, rightIcon, loading, disabled, fullWidth, "aria-label": ariaLabel, "aria-expanded": ariaExpanded, "aria-controls": ariaControls, "aria-haspopup": ariaHasPopup, pressed: isOn, "aria-pressed": ariaPressed, styles: slotStyles, style, testID, ref, }: ButtonProps) => import("react").JSX.Element;

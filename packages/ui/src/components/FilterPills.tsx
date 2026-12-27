@@ -15,11 +15,13 @@ export type FilterPillsProps<Value extends string> =
     "aria-label": string;
     options: readonly { value: Value; label: string; count?: number }[];
     allLabel?: string;
+    /** Clicking the active pill clears the selection back to `null`. Defaults to false. */
+    clearable?: boolean;
   } & (
       | {
           multiple?: false;
-          /** `null` selects the leading "All" pill. */
-          value: Value | null;
+          /** `null` or `undefined` selects the leading "All" pill. */
+          value: Value | null | undefined;
           onValueChange: (value: Value | null) => void;
         }
       | {
@@ -38,14 +40,17 @@ export const FilterPills = <Value extends string>(
     "aria-label": ariaLabel,
     options,
     allLabel = "All",
+    clearable = false,
     styles: slotStyles,
     style,
   } = props;
   const styles = useStyles();
+  const singleValue = !props.multiple ? (props.value ?? null) : null;
   const isSelected = (value: Value) =>
-    props.multiple ? props.value.includes(value) : props.value === value;
+    props.multiple ? props.value.includes(value) : singleValue === value;
   const press = (value: Value) => {
-    if (!props.multiple) props.onValueChange(value);
+    if (!props.multiple)
+      props.onValueChange(clearable && singleValue === value ? null : value);
     else if (props.value.includes(value))
       props.onValueChange(props.value.filter((item) => item !== value));
     else props.onValueChange([...props.value, value]);
@@ -63,7 +68,7 @@ export const FilterPills = <Value extends string>(
           slot={slot}
           label={allLabel}
           selected={
-            props.multiple ? props.value.length === 0 : props.value === null
+            props.multiple ? props.value.length === 0 : singleValue === null
           }
           onPress={() =>
             props.multiple ? props.onValueChange([]) : props.onValueChange(null)

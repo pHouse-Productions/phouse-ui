@@ -1,19 +1,31 @@
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
+import Pencil from "lucide-react-native/icons/pencil";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useHitlConfirm } from "../hooks/useHitlConfirm";
 import { describeError } from "../hooks/useLatestState";
-import { useSlots, type SlotProps } from "../theme/slots";
+import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { textSize } from "../tokens/scales";
 import { getDensityScale } from "../tokens/density";
 import type { StatusTone } from "../tokens/theme";
-import { canDecide, type AiAction, type AiActionStatus } from "./aiChatModel";
+import {
+  canDecide,
+  type AiAction,
+  type AiActionStatus,
+  type HitlActionDiff,
+  type HitlResultLink,
+} from "./aiChatModel";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
 import { Collapsible } from "./Collapsible";
 import { Heading, Text } from "./Text";
+
+export type { HitlActionDiff, HitlResultLink };
 
 const statusBadges: Record<
   AiActionStatus,
@@ -40,6 +52,11 @@ export type HitlActionCardProps = SlotProps<"HitlActionCard"> & {
    * by itself once someone has decided.
    */
   collapseDetails?: boolean;
+  diffs?: readonly HitlActionDiff[];
+  onEdit?: () => void;
+  editLabel?: string;
+  warnings?: readonly string[];
+  resultLink?: HitlResultLink;
 };
 
 /**
@@ -51,6 +68,11 @@ export const HitlActionCard = ({
   onApprove,
   onReject,
   collapseDetails = false,
+  diffs: propDiffs,
+  onEdit,
+  editLabel = "Edit in form",
+  warnings: propWarnings,
+  resultLink: propResultLink,
   styles: slotStyles,
   style,
 }: HitlActionCardProps) => {
@@ -59,6 +81,10 @@ export const HitlActionCard = ({
   const styles = useStyles();
   const slot = useSlots("HitlActionCard", slotStyles);
   const isDestructive = action.risk === "destructive";
+  const diffs = propDiffs ?? action.diffs ?? [];
+  const warnings = propWarnings ?? action.warnings ?? [];
+  const resultLink = propResultLink ?? action.resultLink;
+  const hasPayload = Boolean(action.payload && action.payload.length > 0);
   const [own, setOwn] = useState<{ status: AiActionStatus; error?: string }>({
     status: "pending",
   });
@@ -85,6 +111,8 @@ export const HitlActionCard = ({
     action.title,
     action.description,
     action.payload,
+    diffs,
+    warnings,
     action.risk,
     action.acknowledgement,
   ]);
@@ -163,7 +191,10 @@ export const HitlActionCard = ({
             {action.description}
           </Text>
         )}
-        {action.payload && action.payload.length > 0 && (
+        {warnings.length > 0 && (
+          <HitlWarnings id={action.id} warnings={warnings} slot={slot} />
+        )}
+        {(hasPayload || diffs.length > 0) && (
           <View>
             {collapseDetails && (
               <Button
@@ -178,28 +209,40 @@ export const HitlActionCard = ({
               </Button>
             )}
             <Collapsible open={showsDetails}>
-              <View style={slot("payload", styles.payload)}>
-                {action.payload.map(({ label, value }) => (
-                  <View
-                    key={label}
-                    style={slot("payloadRow", styles.payloadRow)}
-                  >
-                    <Text
-                      variant="label"
-                      tone="muted"
-                      style={slot("payloadLabel", styles.payloadLabel)}
-                    >
-                      {label}
-                    </Text>
-                    <Text
-                      variant="label"
-                      tabular
-                      style={slot("payloadValue", styles.payloadValue)}
-                    >
-                      {value}
-                    </Text>
+              <View>
+                {hasPayload && (
+                  <View style={slot("payload", styles.payload)}>
+                    {action.payload?.map(({ label, value }) => (
+                      <View
+                        key={label}
+                        style={slot("payloadRow", styles.payloadRow)}
+                      >
+                        <Text
+                          variant="label"
+                          tone="muted"
+                          style={slot("payloadLabel", styles.payloadLabel)}
+                        >
+                          {label}
+                        </Text>
+                        <Text
+                          variant="label"
+                          tabular
+                          style={slot("payloadValue", styles.payloadValue)}
+                        >
+                          {value}
+                        </Text>
+                      </View>
+                    ))}
                   </View>
-                ))}
+                )}
+                {diffs.length > 0 && (
+                  <HitlDiffs
+                    id={action.id}
+                    diffs={diffs}
+                    topBorder={!hasPayload}
+                    slot={slot}
+                  />
+                )}
               </View>
             </Collapsible>
           </View>
@@ -241,6 +284,19 @@ export const HitlActionCard = ({
         <Collapsible open={isOpen} gap={gap} unmountOnCollapse>
           {isOpen && (
             <View style={slot("actions", styles.actions)}>
+              {onEdit && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leftIcon={Pencil}
+                  onPress={onEdit}
+                  disabled={isBusy}
+                  style={slot("editButton", styles.editButton)}
+                  testID={`edit-${action.id}`}
+                >
+                  {editLabel}
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="outline"
@@ -265,7 +321,113 @@ export const HitlActionCard = ({
             </View>
           )}
         </Collapsible>
+        <Collapsible
+          open={status === "approved" && Boolean(resultLink)}
+          gap={gap}
+          unmountOnCollapse
+        >
+          {status === "approved" && resultLink && (
+            <View style={slot("resultLink", styles.resultLink)}>
+              <Button
+                size="sm"
+                variant="outline"
+                rightIcon={ArrowUpRight}
+                href={resultLink.href}
+                onPress={resultLink.onPress}
+                testID={`result-link-${action.id}`}
+              >
+                {resultLink.label}
+              </Button>
+            </View>
+          )}
+        </Collapsible>
       </View>
+    </View>
+  );
+};
+
+const HitlDiffs = ({
+  id,
+  diffs,
+  topBorder,
+  slot,
+}: {
+  id: string;
+  diffs: readonly HitlActionDiff[];
+  topBorder: boolean;
+  slot: SlotResolver<"HitlActionCard">;
+}) => {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <View
+      style={slot("diffs", topBorder ? styles.payload : undefined)}
+      testID={`diffs-${id}`}
+    >
+      {diffs.map(({ label, before, after }, i) => (
+        <View
+          key={`${i}-${label}`}
+          style={slot("payloadRow", styles.payloadRow)}
+        >
+          <Text
+            variant="label"
+            tone="muted"
+            style={slot("payloadLabel", styles.payloadLabel)}
+          >
+            {label}
+          </Text>
+          <View style={styles.diffValues}>
+            {before !== undefined && (
+              <Text
+                variant="label"
+                tabular
+                tone={after === undefined ? "danger" : "muted"}
+                style={styles.diffBefore}
+              >
+                {before}
+              </Text>
+            )}
+            {before !== undefined && after !== undefined && (
+              <ArrowRight size={12} color={colors.textSubtle} strokeWidth={2} />
+            )}
+            {after !== undefined && (
+              <Text
+                variant="label"
+                tabular
+                tone={before === undefined ? "success" : "default"}
+                style={styles.diffAfter}
+              >
+                {after}
+              </Text>
+            )}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+};
+
+const HitlWarnings = ({
+  id,
+  warnings,
+  slot,
+}: {
+  id: string;
+  warnings: readonly string[];
+  slot: SlotResolver<"HitlActionCard">;
+}) => {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <View style={slot("warnings", styles.warnings)} testID={`warnings-${id}`}>
+      {warnings.map((warning, i) => (
+        <View key={`${i}-${warning}`} style={styles.warningRow}>
+          <TriangleAlert size={14} color={colors.warningText} strokeWidth={2} />
+          <Text variant="caption" tone="warning" style={styles.warningText}>
+            {warning}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 };
@@ -320,14 +482,38 @@ const useStyles = createThemedStyles(
       },
       payloadLabel: { flexShrink: 0, fontWeight: "400" },
       payloadValue: { flex: 1, textAlign: "right" },
+      diffValues: {
+        alignItems: "center",
+        flex: 1,
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: spacing.xs,
+        justifyContent: "flex-end",
+      },
+      diffBefore: { textDecorationLine: "line-through" },
+      diffAfter: { fontWeight: "600" },
+      warnings: { gap: spacing.xs },
+      warningRow: {
+        alignItems: "flex-start",
+        backgroundColor: colors.warningSoft,
+        borderRadius: radii.md,
+        flexDirection: "row",
+        gap: spacing.sm,
+        paddingHorizontal: spacing.sm,
+        paddingVertical: spacing.xs,
+      },
+      warningText: { flex: 1, fontWeight: "500" },
       error: { flexDirection: "row", gap: spacing.sm },
       errorText: { flex: 1 },
       actions: {
+        alignItems: "center",
         flexDirection: "row",
         flexWrap: "wrap",
         gap: spacing.sm,
         justifyContent: "flex-end",
       },
+      editButton: { marginRight: "auto" },
+      resultLink: { flexDirection: "row", justifyContent: "flex-start" },
     };
   },
 );

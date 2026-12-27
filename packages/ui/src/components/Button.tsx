@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   StyleSheet,
   View,
+  type GestureResponderEvent,
   type ViewInstance,
 } from "react-native";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
@@ -21,6 +22,7 @@ import {
 } from "./buttonColors";
 import { AnimatedPressable } from "./AnimatedPressable";
 import type { IconComponent } from "./icon";
+import { opensElsewhere } from "./sideMenuModel";
 import { SlotIcon } from "./SlotIcon";
 import { Text } from "./Text";
 
@@ -35,6 +37,11 @@ export type ButtonProps = SlotProps<"Button"> & {
   stopPropagation?: boolean;
   /** The browser's tooltip on hover. Phones have none. */
   title?: string;
+  /**
+   * Makes it a real link on the web. A plain click still runs `onPress` when there is
+   * one. iOS and Android need `onPress`.
+   */
+  href?: string;
   variant?: ButtonVariant;
   /**
    * `danger` makes an `outline`, `ghost` or `secondary` button red without filling it.
@@ -70,6 +77,7 @@ export const Button = ({
   onPress,
   stopPropagation = false,
   title,
+  href,
   variant = "primary",
   tone = "default",
   size = "md",
@@ -144,6 +152,14 @@ export const Button = ({
     isHeld,
     StyleSheet.flatten(frame)?.transform,
   );
+  const isLink = isWeb && Boolean(href) && !disabled && !loading;
+  const press = (event?: GestureResponderEvent) => {
+    if (isLink && event) {
+      if (!onPress || opensElsewhere(event as object)) return;
+      event.preventDefault();
+    }
+    onPress?.(event);
+  };
   return (
     <View style={styles.hug}>
       <AnimatedPressable
@@ -154,13 +170,14 @@ export const Button = ({
           "aria-pressed": ariaPressed,
         })}
         {...targetProps}
-        role="button"
+        {...(isLink ? { href } : {})}
+        role={isLink ? "link" : "button"}
         aria-label={ariaLabel ?? children}
         aria-busy={loading}
         aria-expanded={ariaExpanded}
         // Phones have no "pressed" state, so they say "selected".
         aria-selected={isWeb ? undefined : ariaPressed}
-        onPress={handlePress(onPress)}
+        onPress={handlePress(press)}
         testID={testID}
         style={[frame, pressScale]}
       >

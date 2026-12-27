@@ -1,7 +1,10 @@
 import {
   Checkbox,
+  CopyField,
   createThemedStyles,
+  FilterPills,
   Input,
+  RadioGroup,
   Select,
   Switch,
   Text,
@@ -40,6 +43,9 @@ const InputsAndControls = () => {
   const [digest, setDigest] = useState(false);
   const [photos, setPhotos] = useState(true);
   const [signoff, setSignoff] = useState(false);
+  const [mode, setMode] = useState("auto");
+  const [unit, setUnit] = useState("days");
+  const [stage, setStage] = useState<string | null>("open");
   return (
     <Page
       title="Inputs & controls"
@@ -213,6 +219,69 @@ const InputsAndControls = () => {
             disabled
           />
         </View>
+      </Section>
+      <Section
+        title="Radio group"
+        description="Single choice with arrow-key focus and descriptions."
+      >
+        <View style={styles.rows}>
+          <RadioGroup
+            label="Dispatch mode"
+            options={[
+              {
+                value: "auto",
+                label: "Auto-assign nearest crew",
+                description: "Matches trade and travel time.",
+              },
+              { value: "manual", label: "Hold for review" },
+              { value: "vendor", label: "External vendor", disabled: true },
+            ]}
+            value={mode}
+            onValueChange={setMode}
+          />
+          <RadioGroup
+            label="Lead window"
+            orientation="horizontal"
+            options={[
+              { value: "hours", label: "Hours" },
+              { value: "days", label: "Days" },
+              { value: "weeks", label: "Weeks" },
+            ]}
+            value={unit}
+            onValueChange={setUnit}
+          />
+        </View>
+      </Section>
+
+      <Section
+        title="Copy field & clearable pills"
+        description="One-click copy with optional mask reveal, plus clearable FilterPills."
+      >
+        <Grid>
+          <CopyField
+            label="Webhook URL"
+            monospace
+            value="https://api.example.com/hooks/field-ledger"
+          />
+          <CopyField
+            label="API key"
+            monospace
+            masked
+            revealable
+            value="fl_live_8c7d2f9e1a4b6c0d"
+          />
+        </Grid>
+        <FilterPills
+          aria-label="Job stage"
+          clearable
+          options={[
+            { value: "open", label: "Open", count: 8 },
+            { value: "waiting", label: "Waiting", count: 3 },
+            { value: "done", label: "Done", count: 14 },
+          ]}
+          value={stage}
+          onValueChange={setStage}
+        />
       </Section>
     </Page>
   );

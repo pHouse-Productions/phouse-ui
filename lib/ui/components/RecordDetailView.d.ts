@@ -1,13 +1,23 @@
-import { type ReactNode } from "react";
+import { type ReactNode, type Ref } from "react";
+import { type ScrollViewInstance } from "react-native";
 import type { DrawerExpandProps } from "../platform/DrawerFrame.js";
 import { type SlotProps } from "../theme/slots.js";
 import type { StatusTone } from "../tokens/theme.js";
+import { type BadgeProps } from "./Badge.js";
 import { type ButtonProps } from "./Button.js";
 import type { IconComponent } from "./icon.js";
 import { type GridColumns } from "./ResponsiveGrid.js";
+export type DetailBadge = {
+    label: string;
+    tone?: StatusTone;
+    dot?: boolean;
+    variant?: BadgeProps["variant"];
+    icon?: IconComponent;
+};
 export type DetailAction = {
     label: string;
-    onPress: () => void;
+    onPress?: () => void;
+    href?: string;
     icon?: IconComponent;
     variant?: ButtonProps["variant"];
     loading?: boolean;
@@ -16,8 +26,8 @@ export type DetailAction = {
 };
 export type DetailMetadata = {
     label: string;
-    /** Text uses fixed-width digits. Pass a node for a badge or a link. */
     value: ReactNode;
+    fullWidth?: boolean;
 };
 export type DetailTab<Value extends string = string> = {
     value: Value;
@@ -26,17 +36,17 @@ export type DetailTab<Value extends string = string> = {
     content: ReactNode;
 };
 export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"RecordDetailView"> & DrawerExpandProps & {
-    title: string;
+    title?: string;
     subtitle?: string;
-    status?: {
-        label: string;
-        tone?: StatusTone;
-    };
+    status?: DetailBadge;
+    badge?: DetailBadge;
+    badges?: readonly DetailBadge[];
     /** The one main action. */
     primaryAction?: DetailAction;
     secondaryActions?: readonly DetailAction[];
     /** Rare or risky actions, behind a "More actions" button. */
     overflowActions?: readonly DetailAction[];
+    headerExtra?: ReactNode;
     onBack?: () => void;
     onClose?: () => void;
     metadata?: readonly DetailMetadata[];
@@ -47,6 +57,12 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
     tab?: Tab;
     defaultTab?: Tab;
     onTabChange?: (tab: Tab) => void;
+    loading?: boolean;
+    missing?: boolean;
+    missingMessage?: string;
+    error?: string;
+    scrollRef?: Ref<ScrollViewInstance>;
+    scrollEnabled?: boolean;
     /** Content above the tabs, or all of it when there are none. */
     children?: ReactNode;
     /** Stays at the bottom, above the phone keyboard. */
@@ -57,4 +73,4 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
  * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`. There it
  * also has a button that widens the drawer to the whole window.
  */
-export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, status, primaryAction, secondaryActions, overflowActions, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;
+export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, status, badge, badges, primaryAction, secondaryActions, overflowActions, headerExtra, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, loading, missing, missingMessage, error, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;

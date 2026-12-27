@@ -256,6 +256,12 @@ export type ComponentSlots = {
         cancelButton: ViewStyle;
         confirmButton: ViewStyle;
     };
+    CopyField: FieldSlots & {
+        control: ViewStyle;
+        value: TextStyle;
+        actions: ViewStyle;
+        copyButton: ViewStyle;
+    };
     DateField: PickerSlots;
     DateRangeFilter: PickerSlots & {
         presets: ViewStyle;
@@ -340,10 +346,14 @@ export type ComponentSlots = {
         payloadRow: ViewStyle;
         payloadLabel: TextStyle;
         payloadValue: TextStyle;
+        diffs: ViewStyle;
+        warnings: ViewStyle;
         acknowledgement: ViewStyle;
         actions: ViewStyle;
+        editButton: ViewStyle;
         cancelButton: ViewStyle;
         confirmButton: ViewStyle;
+        resultLink: ViewStyle;
     };
     IconButton: ButtonSlots & {
         icon: IconStyle;
@@ -411,6 +421,17 @@ export type ComponentSlots = {
     /** The panel only. It has no padding of its own. */
     Popover: {
         root: ViewStyle;
+    };
+    RadioGroup: FieldSlots & {
+        group: ViewStyle;
+        option: ViewStyle;
+        optionSelected: ViewStyle;
+        optionDisabled: ViewStyle;
+        indicator: ViewStyle;
+        indicatorSelected: ViewStyle;
+        dot: ViewStyle;
+        optionLabel: TextStyle;
+        optionDescription: TextStyle;
     };
     RecordDetailView: {
         root: ViewStyle;
@@ -616,6 +637,13 @@ export type ComponentSlots = {
         root: ViewStyle;
         name: TextStyle;
         subtitle: TextStyle;
+    };
+    StatStrip: {
+        root: ViewStyle;
+        item: ViewStyle;
+        label: TextStyle;
+        value: TextStyle;
+        hint: TextStyle;
     };
     Switch: {
         root: ViewStyle;

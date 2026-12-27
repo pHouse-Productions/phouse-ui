@@ -3,7 +3,12 @@ import { act, type ReactNode } from "react";
 import { Keyboard } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "../testing/render";
+import { Button } from "../components/Button";
+import { Drawer } from "../components/Drawer";
+import { RecordDetailView } from "../components/RecordDetailView";
+import { Text } from "../components/Text";
+import { getTestId } from "../testing/queries";
+import { render, setWindowWidth } from "../testing/render";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { movingKeyboardFrame, KeyboardFrameContext } from "./KeyboardFrame";
 import { KeyboardSafeView } from "./KeyboardSafeView";
@@ -143,6 +148,91 @@ describe("with an iPhone keyboard", () => {
     expect([paddingOf(1), paddingOf(2)]).toEqual(["0px", "0px"]);
     await emit("keyboardWillShow");
     expect([paddingOf(1), paddingOf(2)]).toEqual(["0px", "0px"]);
+  });
+});
+
+describe("docked Drawer on a tablet", () => {
+  beforeEach(() => {
+    setWindowWidth(1024);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 1024, 844),
+    );
+  });
+
+  const drawerPadding = () =>
+    getComputedStyle(getTestId("docked-drawer")).paddingBottom;
+
+  it("handles safe area and keyboard lift for RecordDetailView without doubling", async () => {
+    mount(
+      <Drawer
+        visible
+        docked
+        hideHeader
+        scrollable={false}
+        onClose={() => undefined}
+        title="Job"
+      >
+        <RecordDetailView
+          title="Job"
+          footer={<Button>Save</Button>}
+          styles={{
+            root: { zIndex: 1 },
+            footer: { paddingBottom: 0, zIndex: 2 },
+          }}
+        />
+      </Drawer>,
+    );
+    expect([drawerPadding(), paddingOf(1), paddingOf(2)]).toEqual([
+      "34px",
+      "0px",
+      "0px",
+    ]);
+    await emit("keyboardWillShow");
+    expect([drawerPadding(), paddingOf(1), paddingOf(2)]).toEqual([
+      "344px",
+      "0px",
+      "0px",
+    ]);
+    await emit("keyboardWillHide");
+    expect([drawerPadding(), paddingOf(1), paddingOf(2)]).toEqual([
+      "34px",
+      "0px",
+      "0px",
+    ]);
+  });
+
+  it("handles safe area and keyboard lift for its own footer", async () => {
+    mount(
+      <Drawer
+        visible
+        docked
+        onClose={() => undefined}
+        title="Edit"
+        footer={<Button>Save</Button>}
+      >
+        <Text>Field</Text>
+      </Drawer>,
+    );
+    expect(drawerPadding()).toBe("34px");
+    await emit("keyboardWillShow");
+    expect(drawerPadding()).toBe("344px");
+    await emit("keyboardWillHide");
+    expect(drawerPadding()).toBe("34px");
+  });
+
+  it("defers to an outer KeyboardSafeView without doubling padding", async () => {
+    mount(
+      <KeyboardSafeView scrollable={false} style={{ zIndex: 1 }}>
+        <Drawer visible docked onClose={() => undefined} title="Inspector">
+          <Text>Field</Text>
+        </Drawer>
+      </KeyboardSafeView>,
+    );
+    expect([paddingOf(1), drawerPadding()]).toEqual(["34px", "0px"]);
+    await emit("keyboardWillShow");
+    expect([paddingOf(1), drawerPadding()]).toEqual(["344px", "0px"]);
+    await emit("keyboardWillHide");
+    expect([paddingOf(1), drawerPadding()]).toEqual(["34px", "0px"]);
   });
 });
 

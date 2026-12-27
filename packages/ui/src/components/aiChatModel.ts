@@ -8,6 +8,18 @@ export type AiToolCall = {
 export type AiActionStatus =
   "pending" | "submitting" | "approved" | "rejected" | "failed";
 
+export type HitlActionDiff = {
+  label: string;
+  before?: string;
+  after?: string;
+};
+
+export type HitlResultLink = {
+  label: string;
+  href?: string;
+  onPress?: () => void;
+};
+
 /** Something the assistant wants to do. A person decides. */
 export type AiAction = {
   id: string;
@@ -21,6 +33,12 @@ export type AiAction = {
   description?: string;
   /** What will be written or sent. Show all that matters to the decision. */
   payload?: readonly { label: string; value: string }[];
+  /** Structured before/after preview rows shown with the details. */
+  diffs?: readonly HitlActionDiff[];
+  /** Notice lines calling out caveats before approval. */
+  warnings?: readonly string[];
+  /** Link shown after confirmed execution. */
+  resultLink?: HitlResultLink;
   /** What a person confirms before a destructive action unlocks. */
   acknowledgement?: string;
   confirmLabel?: string;

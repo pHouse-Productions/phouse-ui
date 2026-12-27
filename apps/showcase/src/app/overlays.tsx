@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  createThemedStyles,
   Dialog,
   DoubleConfirmDialog,
   Drawer,
@@ -20,7 +21,8 @@ import { View } from "react-native";
 import { DetailList } from "../components/DetailList";
 import { Cluster, Page, Section } from "../components/Page";
 
-type Overlay = "dialog" | "confirm" | "refused" | "hitl" | "drawer" | "sheet";
+type Overlay =
+  "dialog" | "confirm" | "refused" | "hitl" | "drawer" | "wideDrawer" | "sheet";
 
 const toasts: Record<
   FeedbackTone,
@@ -55,9 +57,11 @@ const wait = (milliseconds: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 const OverlaysAndFeedback = () => {
+  const styles = useStyles();
   const toast = useToast();
   const { spacing } = useTheme();
   const [open, setOpen] = useState<Overlay | null>(null);
+  const [dockedOpen, setDockedOpen] = useState(true);
   const [siteName, setSiteName] = useState("Mill Row Clinic");
   const [bannerVisible, setBannerVisible] = useState(true);
   const close = () => setOpen(null);
@@ -123,12 +127,43 @@ const OverlaysAndFeedback = () => {
           </Button>
           <Button
             variant="outline"
+            onPress={() => setOpen("wideDrawer")}
+            testID="open-wide-drawer"
+          >
+            Open 560px drawer
+          </Button>
+          <Button variant="ghost" onPress={() => setDockedOpen((v) => !v)}>
+            {dockedOpen ? "Hide docked" : "Show docked"}
+          </Button>
+          <Button
+            variant="outline"
             onPress={() => setOpen("sheet")}
             testID="open-sheet"
           >
             Open bottom sheet
           </Button>
         </Cluster>
+        <View style={styles.dockedFrame}>
+          <View style={styles.dockedMain}>
+            <Text variant="label" tone="muted">
+              Side-by-side workspace
+            </Text>
+            <Text variant="caption" tone="subtle">
+              Non-modal docked drawer on desktop; bottom sheet on phones.
+            </Text>
+          </View>
+          <Drawer
+            visible={dockedOpen}
+            docked
+            width={360}
+            expandable
+            onClose={() => setDockedOpen(false)}
+            title="Docked inspector"
+            description="360px side panel"
+          >
+            <DetailList details={liftDetails} />
+          </Drawer>
+        </View>
       </Section>
 
       <Section
@@ -288,6 +323,18 @@ const OverlaysAndFeedback = () => {
         <DetailList details={liftDetails} />
       </Drawer>
 
+      <Drawer
+        visible={open === "wideDrawer"}
+        onClose={close}
+        width={560}
+        title="Lift plan, east pad"
+        description="Custom 560px width"
+        footer={<Button onPress={close}>Done</Button>}
+        expandable
+      >
+        <DetailList details={liftDetails} />
+      </Drawer>
+
       <BottomSheet
         visible={open === "sheet"}
         onClose={close}
@@ -306,5 +353,20 @@ const OverlaysAndFeedback = () => {
     </Page>
   );
 };
+
+const useStyles = createThemedStyles(({ borders, colors, radii, spacing }) => ({
+  dockedFrame: {
+    backgroundColor: colors.surfaceSubtle,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    borderWidth: borders.width,
+    flexDirection: "row",
+    marginTop: spacing.md,
+    minHeight: 220,
+    overflow: "hidden",
+    position: "relative",
+  },
+  dockedMain: { flex: 1, gap: spacing.xs, padding: spacing.lg },
+}));
 
 export default OverlaysAndFeedback;

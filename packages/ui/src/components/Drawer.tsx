@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -6,7 +6,11 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
-import { keyboardScrollProps, useKeyboardVisible } from "../keyboard/keyboard";
+import {
+  keyboardScrollProps,
+  useKeyboardLift,
+  useKeyboardVisible,
+} from "../keyboard/keyboard";
 import {
   KeyboardFrameContext,
   movingKeyboardFrame,
@@ -25,9 +29,9 @@ import { usePresence } from "../platform/usePresence";
 import { useResponsive } from "../platform/useResponsive";
 import { isWeb, noOutline } from "../platform/web";
 import { useDisclosure } from "../hooks/useDisclosure";
-import { useSlots } from "../theme/slots";
+import { useSlots, type SlotResolver } from "../theme/slots";
 import { getShadowStyle } from "../theme/shadowStyle";
-import { createThemedStyles } from "../theme/ThemeProvider";
+import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { PageTheme } from "../theme/ThemeRegion";
 import { getDensityScale } from "../tokens/density";
 import {
@@ -43,13 +47,20 @@ import {
   OverlayFooter,
   OverlayHeader,
 } from "./overlayParts";
+import { Presence } from "./Presence";
 
 const drawerWidth = 460;
 
-export type DrawerProps = PanelProps & DrawerExpandProps;
+export type DrawerProps = PanelProps &
+  DrawerExpandProps & {
+    width?: number;
+    docked?: boolean;
+  };
 
 /** Slides over from the right on wide screens; a bottom sheet on phones. */
 export const Drawer = ({
+  width = drawerWidth,
+  docked = false,
   expandable = false,
   expanded,
   defaultExpanded = false,
@@ -61,26 +72,28 @@ export const Drawer = ({
   ...props
 }: DrawerProps) => {
   const { isWide } = useResponsive();
+  const expand = {
+    expandable,
+    expanded,
+    defaultExpanded,
+    onExpandedChange,
+    onExpand,
+    expandHref,
+    expandLabel,
+    collapseLabel,
+  };
   return (
     <GuardedPanel
       {...props}
       render={(plain) =>
         isWide ? (
-          <PageTheme>
-            <SidePanel
-              {...plain}
-              expand={{
-                expandable,
-                expanded,
-                defaultExpanded,
-                onExpandedChange,
-                onExpand,
-                expandHref,
-                expandLabel,
-                collapseLabel,
-              }}
-            />
-          </PageTheme>
+          docked ? (
+            <DockedPanel {...plain} width={width} expand={expand} />
+          ) : (
+            <PageTheme>
+              <SidePanel {...plain} width={width} expand={expand} />
+            </PageTheme>
+          )
         ) : (
           <PlainSheet {...plain} />
         )
@@ -89,7 +102,83 @@ export const Drawer = ({
   );
 };
 
-type SidePanelProps = PlainPanelProps & { expand: DrawerExpandProps };
+type SidePanelProps = PlainPanelProps & {
+  width: number;
+  expand: DrawerExpandProps;
+};
+
+const useDrawerExpand = ({
+  expandable = false,
+  expanded,
+  defaultExpanded = false,
+  onExpandedChange,
+  ...expandAction
+}: DrawerExpandProps) => {
+  const [ownExpanded, setOwnExpanded] = useControllableState(
+    expanded,
+    defaultExpanded,
+    onExpandedChange,
+  );
+  const [claimed, claim] = useState<DrawerWidth | null>(null);
+  return {
+    expandable,
+    expandAction,
+    width: claimed ?? { expanded: ownExpanded, setExpanded: setOwnExpanded },
+    claim,
+  };
+};
+
+const DrawerBody = ({
+  plain,
+  onClose,
+  slot,
+  frame,
+}: {
+  plain: PlainPanelProps;
+  onClose: () => void;
+  slot: SlotResolver<"Drawer">;
+  frame: ReturnType<typeof useDrawerExpand>;
+}) => {
+  const styles = useStyles();
+  const { expandable, expandAction, width, claim } = frame;
+  const hasButton = expandable && !plain.hideHeader;
+  return (
+    <>
+      {!plain.hideHeader && (
+        <OverlayHeader
+          title={plain.title}
+          description={plain.description}
+          accessory={plain.headerAccessory}
+          expandButton={
+            hasButton && <ExpandButton {...expandAction} {...width} />
+          }
+          onClose={onClose}
+          slot={slot}
+        />
+      )}
+      <DrawerFrameContext.Provider
+        value={{ ...expandAction, ...width, hasButton, claim }}
+      >
+        <KeyboardFrameContext.Provider value={movingKeyboardFrame}>
+          {plain.scrollable !== false ? (
+            <ScrollView
+              style={styles.body}
+              contentContainerStyle={slot("body", styles.bodyContent)}
+              {...keyboardScrollProps}
+            >
+              {plain.children}
+            </ScrollView>
+          ) : (
+            <View style={slot("body", styles.body)}>{plain.children}</View>
+          )}
+        </KeyboardFrameContext.Provider>
+      </DrawerFrameContext.Provider>
+      {plain.footer && (
+        <OverlayFooter slot={slot}>{plain.footer}</OverlayFooter>
+      )}
+    </>
+  );
+};
 
 const SidePanel = (props: SidePanelProps) => {
   const { visible, onClose, dismissKeyboardOnOpen, id } = props;
@@ -119,50 +208,31 @@ const SidePanel = (props: SidePanelProps) => {
 };
 
 /** Goes away with the closed drawer, so the next opening starts at its first width. */
-const OpenPanel = ({
-  visible,
-  title,
-  description,
-  headerAccessory,
-  children,
-  footer,
-  scrollable = true,
-  hideHeader = false,
-  styles: slotStyles,
-  style,
-  expand: {
-    expandable = false,
-    expanded,
-    defaultExpanded = false,
-    onExpandedChange,
-    ...expandAction
+const OpenPanel = (
+  props: SidePanelProps & {
+    insets: Insets;
+    disclosure: ReturnType<typeof useDisclosure>;
+    progress: Animated.Value;
   },
-  disclosure: { close, getOverlayProps },
-  insets,
-  progress,
-}: SidePanelProps & {
-  insets: Insets;
-  disclosure: ReturnType<typeof useDisclosure>;
-  progress: Animated.Value;
-}) => {
+) => {
+  const {
+    visible,
+    width: panelWidth,
+    title,
+    styles: slotStyles,
+    style,
+    expand,
+    disclosure: { close, getOverlayProps },
+    insets,
+    progress,
+  } = props;
   const styles = useStyles();
   const slot = useSlots("Drawer", slotStyles);
   const { width: windowWidth } = useResponsive();
   const isKeyboardVisible = useKeyboardVisible();
   const containerRef = useRef<ViewInstance>(null);
-  const [ownExpanded, setOwnExpanded] = useControllableState(
-    expanded,
-    defaultExpanded,
-    onExpandedChange,
-  );
-  // Content with its own header, such as a RecordDetailView, may decide instead.
-  const [claimed, claim] = useState<DrawerWidth | null>(null);
-  const width = claimed ?? {
-    expanded: ownExpanded,
-    setExpanded: setOwnExpanded,
-  };
-  const isExpanded = width.expanded;
-  const hasButton = expandable && !hideHeader;
+  const frame = useDrawerExpand(expand);
+  const isExpanded = frame.width.expanded;
   const widthTransition = useCssTransition("width", "normal");
   return (
     <>
@@ -175,6 +245,7 @@ const OpenPanel = ({
       <Animated.View
         style={[
           styles.motion,
+          { width: panelWidth },
           widthTransition,
           isExpanded && styles.motionExpanded,
           {
@@ -182,7 +253,7 @@ const OpenPanel = ({
               {
                 translateX: progress.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [isExpanded ? windowWidth : drawerWidth, 0],
+                  outputRange: [isExpanded ? windowWidth : panelWidth, 0],
                   // Past its place it would leave a gap at the edge.
                   extrapolateRight: "clamp",
                 }),
@@ -222,40 +293,82 @@ const OpenPanel = ({
               },
             )}
           >
-            {!hideHeader && (
-              <OverlayHeader
-                title={title}
-                description={description}
-                accessory={headerAccessory}
-                expandButton={
-                  hasButton && <ExpandButton {...expandAction} {...width} />
-                }
-                onClose={close}
-                slot={slot}
-              />
-            )}
-            <DrawerFrameContext.Provider
-              value={{ ...expandAction, ...width, hasButton, claim }}
-            >
-              <KeyboardFrameContext.Provider value={movingKeyboardFrame}>
-                {scrollable ? (
-                  <ScrollView
-                    style={styles.body}
-                    contentContainerStyle={slot("body", styles.bodyContent)}
-                    {...keyboardScrollProps}
-                  >
-                    {children}
-                  </ScrollView>
-                ) : (
-                  <View style={slot("body", styles.body)}>{children}</View>
-                )}
-              </KeyboardFrameContext.Provider>
-            </DrawerFrameContext.Provider>
-            {footer && <OverlayFooter slot={slot}>{footer}</OverlayFooter>}
+            <DrawerBody
+              plain={props}
+              onClose={close}
+              slot={slot}
+              frame={frame}
+            />
           </View>
         </KeyboardAvoidingView>
       </Animated.View>
     </>
+  );
+};
+
+const DockedPanel = (props: SidePanelProps) => {
+  const styles = useStyles();
+  const { motion } = useTheme();
+  const [frameExpanded, setFrameExpanded] = useState(false);
+  const widthTransition = useCssTransition("width", "normal");
+  return (
+    <Presence
+      visible={props.visible}
+      duration="slow"
+      from={{
+        opacity: 0,
+        translateX: Math.min(props.width, motion.distance.slide * 6),
+      }}
+      style={[
+        styles.dockedMotion,
+        widthTransition,
+        { width: props.width },
+        frameExpanded && styles.dockedExpanded,
+        !props.visible && styles.dockedLeaving,
+      ]}
+    >
+      <DockedContent {...props} onFrameExpanded={setFrameExpanded} />
+    </Presence>
+  );
+};
+
+const DockedContent = (
+  props: SidePanelProps & { onFrameExpanded: (expanded: boolean) => void },
+) => {
+  const styles = useStyles();
+  const slot = useSlots("Drawer", props.styles);
+  const frame = useDrawerExpand(props.expand);
+  const isExpanded = frame.width.expanded;
+  const insets = useInsets();
+  const containerRef = useRef<ViewInstance>(null);
+  const { isVisible, lift } = useKeyboardLift(containerRef);
+  const outer = useContext(KeyboardFrameContext);
+  const bottom = outer ? 0 : isVisible ? lift : insets.bottom;
+  useLayoutEffect(() => {
+    props.onFrameExpanded(isExpanded);
+    return () => props.onFrameExpanded(false);
+  }, [isExpanded, props.onFrameExpanded]);
+  return (
+    <View
+      ref={containerRef}
+      role="complementary"
+      aria-label={props.title}
+      testID="docked-drawer"
+      style={padForInsets(
+        [
+          slot("root", styles.dockedPanel, props.style),
+          isExpanded && styles.panelExpanded,
+        ],
+        { bottom },
+      )}
+    >
+      <DrawerBody
+        plain={props}
+        onClose={props.onClose}
+        slot={slot}
+        frame={frame}
+      />
+    </View>
   );
 };
 
@@ -270,6 +383,25 @@ const useStyles = createThemedStyles(
       width: drawerWidth,
     },
     motionExpanded: { width: "100%" },
+    dockedMotion: { flexShrink: 0, maxWidth: "100%", minHeight: 0 },
+    dockedLeaving: { bottom: 0, position: "absolute", right: 0, top: 0 },
+    dockedExpanded: {
+      bottom: 0,
+      left: 0,
+      position: "absolute",
+      right: 0,
+      top: 0,
+      width: "100%",
+      zIndex: 10,
+    },
+    dockedPanel: {
+      backgroundColor: colors.surfaceRaised,
+      borderLeftColor: colors.border,
+      borderLeftWidth: borders.width,
+      flex: 1,
+      minHeight: 0,
+      ...noOutline,
+    },
     // It touches every edge of the window, so it needs no edge of its own.
     panelExpanded: {
       borderLeftWidth: 0,
