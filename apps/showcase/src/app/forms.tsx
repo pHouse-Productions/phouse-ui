@@ -5,6 +5,7 @@ import {
   CardContent,
   CardHeader,
   createThemedStyles,
+  Drawer,
   RadioGroup,
   RecordForm,
   Text,
@@ -15,6 +16,12 @@ import { useRef, useState } from "react";
 import { View, type ScrollViewInstance } from "react-native";
 import { z } from "zod";
 import { Page, Section } from "../components/Page";
+import {
+  quoteDefaults,
+  getQuoteFields,
+  QuoteSchema,
+  type QuoteInput,
+} from "../features/quotes/quote";
 import { crewFields, CrewSchema } from "../features/crews/crew";
 
 const SignOffSchema = z.object({
@@ -34,6 +41,23 @@ const Forms = () => {
   const [signOffPayload, setSignOffPayload] = useState<z.output<
     typeof SignOffSchema
   > | null>(null);
+  const [quote, setQuote] = useState<string | null>(null);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [sites, setSites] = useState<"failed" | "loading" | "ready">("failed");
+  const loadSites = () => {
+    setSites("loading");
+    setTimeout(() => setSites("ready"), 600);
+  };
+  const quoteForm = {
+    schema: QuoteSchema,
+    fields: getQuoteFields({ sites, loadSites }),
+    initialValues: { billing: "card" as const },
+    // Arrives with the sites, and leaves a deposit someone typed alone.
+    defaultDraft: sites === "ready" ? quoteDefaults : undefined,
+    submitLabel: "Save quote",
+  };
+  const saveQuote = (values: z.output<typeof QuoteSchema>) =>
+    setQuote(JSON.stringify(values));
   const [padLocked, setPadLocked] = useState(false);
   const sideBySide = width >= 1100;
 
@@ -186,6 +210,70 @@ const Forms = () => {
           </CardContent>
         </Card>
       </Section>
+
+      <Section
+        title="Conditional fields, money and rows"
+        description="Load the sites, pay by purchase order, and add lines. The buttons stay below the fields."
+        stacked
+      >
+        <Card padding="lg">
+          <CardHeader
+            title="New quote"
+            action={
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => setQuoteOpen(true)}
+                testID="open-quote-drawer"
+              >
+                Edit in a drawer
+              </Button>
+            }
+          />
+          <CardContent>
+            <View style={styles.quoteFrame} testID="quote-form">
+              <RecordForm<typeof QuoteSchema, QuoteInput>
+                {...quoteForm}
+                onSubmit={saveQuote}
+                columns={{ sm: 1, md: 2 }}
+                pinnedFooter
+              />
+            </View>
+            {quote && (
+              <Text variant="mono" selectable testID="quote-payload">
+                {quote}
+              </Text>
+            )}
+          </CardContent>
+        </Card>
+        <RecordForm<typeof QuoteSchema, QuoteInput>
+          {...quoteForm}
+          mode="edit"
+          initialValues={{
+            site: "harbor",
+            billing: "po",
+            poNumber: "PO-884",
+            deposit: 50000,
+            lines: [{ text: "Dock seal", amount: 420000 }],
+          }}
+          onSubmit={(values) => {
+            saveQuote(values);
+            setQuoteOpen(false);
+          }}
+          onCancel={() => setQuoteOpen(false)}
+          renderLayout={({ body, footer, isDirty }) => (
+            <Drawer
+              visible={quoteOpen}
+              onClose={() => setQuoteOpen(false)}
+              title="Edit quote"
+              dirty={isDirty}
+              footerDock={footer}
+            >
+              {body}
+            </Drawer>
+          )}
+        />
+      </Section>
     </Page>
   );
 };
@@ -195,6 +283,7 @@ const useStyles = createThemedStyles(({ borders, colors, radii, spacing }) => ({
   columns: { alignItems: "flex-start", flexDirection: "row", gap: spacing.xl },
   column: { flex: 1, minWidth: 0 },
   richFrame: { maxHeight: 340 },
+  quoteFrame: { height: 440 },
   padBox: {
     backgroundColor: colors.surfaceSubtle,
     borderColor: colors.border,

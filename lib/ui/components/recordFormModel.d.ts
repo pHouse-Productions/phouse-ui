@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { SearchFn } from "../hooks/useLatestSearch.js";
 import type { SelectOption } from "./selectOptions.js";
 /** The parts of a problem that Zod 3 and Zod 4 both report. */
 type SchemaIssue = {
@@ -33,6 +34,7 @@ type FieldSchema = {
         success: boolean;
     };
 };
+type Shape = Readonly<Record<string, FieldSchema>>;
 type SchemaBase = {
     readonly _input: Readonly<Record<string, unknown>>;
     readonly _output: unknown;
@@ -47,7 +49,7 @@ type SchemaBase = {
     };
 };
 type ObjectSchema = SchemaBase & {
-    readonly shape: Readonly<Record<string, FieldSchema>>;
+    readonly shape: Shape;
 };
 /** What `.refine()` on an object returns in Zod 3. Zod 4 keeps the object. */
 type RefinedSchema = SchemaBase & {
@@ -62,7 +64,14 @@ export type RecordFormSchema = ObjectSchema | RefinedSchema;
 export type RecordFormInput<Schema extends RecordFormSchema> = Schema["_input"];
 /** What the schema returns. The same as `z.output`. */
 export type RecordFormOutput<Schema extends RecordFormSchema> = Schema["_output"];
-type FieldBase<Name extends string> = {
+/** Whether a form adds a record or changes one. */
+export type RecordFormMode = "create" | "edit";
+type FormValues = Readonly<Record<string, unknown>>;
+/** Lets a field name its own value types and still fit a list of any fields. */
+type FromValues<TValues, Args extends unknown[], Result> = {
+    bivariant(values: TValues, ...args: Args): Result;
+}["bivariant"];
+type FieldBase<Name extends string, TValues = FormValues> = {
     name: Name;
     label: string;
     helperText?: string;
@@ -72,13 +81,33 @@ type FieldBase<Name extends string> = {
     disabled?: boolean;
     /** Spans all columns when `RecordForm` renders in a responsive grid. */
     fullWidth?: boolean;
-    /** Fields this one depends on. AI fill writes those first. */
+    /**
+     * Fields this one depends on. When one of them changes, this one is cleared. AI
+     * fill writes those first.
+     */
     after?: string | readonly string[];
+    /**
+     * Leaves the field out while this is false. It gets what the controls hold. A
+     * hidden field is not checked, and saves as blank.
+     */
+    when?: FromValues<TValues, [], boolean>;
+    /** A remark that stays under the field, also beside an error. */
+    note?: string | FromValues<TValues, [mode: RecordFormMode], string | undefined>;
+    /** Shows the value but locks it when the form's `mode` is `edit`. */
+    disabledOnEdit?: boolean;
+};
+/** Choices that load. Until they do, a select waits and a combobox says so. */
+type AsyncOptions = {
+    loading?: boolean;
+    /** Why the choices did not load. */
+    optionsError?: string | null;
+    /** Adds a "Try again" button next to `optionsError`. */
+    onRetryOptions?: () => void;
 };
 export type RecordFormDraftValue<TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = [keyof TValues & string] extends [never] ? string | boolean : string | boolean | TValues[keyof TValues & string];
 /** What controls hold while someone edits. Defaults to `Record<string, string | boolean>`; pass `TValues` for richer custom field values. */
 export type RecordFormDraft<TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = Readonly<Record<string, RecordFormDraftValue<TValues>>>;
-type RecordFormCustomFieldBase<Name extends string = string> = FieldBase<Name> & {
+type RecordFormCustomFieldBase<Name extends string = string, TValues = FormValues> = FieldBase<Name, TValues> & {
     kind: "custom";
     type?: "custom";
     /** Initial value used when `initialValues[name]` is undefined. */
@@ -95,11 +124,22 @@ export type RecordFormFieldRenderProps<Name extends string = string, TValues ext
     disabled: boolean;
     draft: RecordFormDraft<TValues>;
 };
-export type RecordFormCustomField<Name extends string = string> = RecordFormCustomFieldBase<Name> & {
+export type RecordFormCustomField<Name extends string = string, TValues = FormValues> = RecordFormCustomFieldBase<Name, TValues> & {
     /** Renders this field. Falls back to `RecordForm`'s `renderField` when omitted. */
     renderField?: (props: RecordFormFieldRenderProps<string, Record<string, unknown>>) => ReactNode;
 };
-export type RecordFormField<Name extends string = string> = (FieldBase<Name> & {
+/**
+ * Money typed as "1,250.50" and kept as whole cents, so it never rounds. Check it
+ * with `z.number().int()`. `initialValues` and a number from AI are cents too.
+ */
+export type RecordFormMoneyField<Name extends string = string, TValues = FormValues> = FieldBase<Name, TValues> & {
+    kind: "money";
+    type?: "money";
+    placeholder?: string;
+    /** Defaults to "$". */
+    prefix?: string;
+};
+type RecordFormInputField<Name extends string = string, TValues = FormValues> = FieldBase<Name, TValues> & {
     kind?: undefined;
 } & ({
     type: "text" | "email";
@@ -112,12 +152,22 @@ export type RecordFormField<Name extends string = string> = (FieldBase<Name> & {
     type: "textarea";
     placeholder?: string;
     rows?: number;
-} | {
+} | ({
     type: "select";
     options: readonly SelectOption[];
     placeholder?: string;
     searchable?: boolean;
-} | {
+} & AsyncOptions)
+/** For long lists. Holds one value, and searches with `searchFn`. */
+ | ({
+    type: "combobox";
+    options?: readonly SelectOption[];
+    searchFn?: SearchFn<SelectOption>;
+    /** Names a saved value that the choices may not have yet. */
+    selectedOptions?: readonly SelectOption[];
+    placeholder?: string;
+    emptyText?: string;
+} & AsyncOptions) | {
     type: "switch";
 }
 /** Holds `YYYY-MM-DD`. Check it with `z.iso.date()`. */
@@ -137,7 +187,31 @@ export type RecordFormField<Name extends string = string> = (FieldBase<Name> & {
     min?: string;
     max?: string;
     stepMinutes?: number;
-})) | RecordFormCustomField<Name>;
+});
+/** A field inside a row. It cannot hold rows or depend on other fields. */
+export type RecordFormRowField<Name extends string = string> = (RecordFormInputField<Name> | RecordFormMoneyField<Name> | RecordFormCustomField<Name>) & {
+    when?: undefined;
+    after?: undefined;
+};
+/** Rows someone adds and removes. Check it with `z.array(z.object({ … }))`. */
+export type RecordFormRowsField<Name extends string = string, TValues = FormValues> = FieldBase<Name, TValues> & {
+    kind: "rows";
+    type?: "rows";
+    fields: readonly RecordFormRowField[];
+    /** What one row is called, such as "Line". Defaults to "Row". */
+    rowLabel?: string;
+    /** Defaults to "Add line", from `rowLabel`. */
+    addLabel?: string;
+    /** What a new row starts with, in the schema's own values. */
+    newRow?: FormValues;
+    /** Keeps at least this many. A new form starts with them. */
+    minRows?: number;
+    maxRows?: number;
+    /** Adds buttons that move a row up or down. */
+    reorderable?: boolean;
+};
+export type RecordFormField<Name extends string = string, TValues = FormValues> = RecordFormInputField<Name, TValues> | RecordFormMoneyField<Name, TValues> | RecordFormRowsField<Name, TValues> | RecordFormCustomField<Name, TValues>;
+/** Messages by field name. One in a row has a path, such as "lines.0.amount". */
 export type RecordFormErrors = Readonly<Record<string, string>>;
 export type RecordFormResult<Output> = {
     success: true;
@@ -147,15 +221,24 @@ export type RecordFormResult<Output> = {
     errors: RecordFormErrors;
     formError: string | null;
 };
+export declare const isPlainObject: (value: unknown) => value is Record<string, unknown>;
 /** Cycle-safe structural equality for primitives, Dates, arrays and plain objects. */
 export declare const areValuesEqual: (a: unknown, b: unknown, seen?: WeakMap<object, WeakSet<object>>) => boolean;
+export declare const isFieldVisible: (field: RecordFormField, values: FormValues) => boolean;
+/** Locks the fields that may not change once the record exists. */
+export declare const applyFormMode: <Field extends RecordFormField>(fields: readonly Field[], mode: RecordFormMode) => readonly Field[];
+/** The rows a draft holds. */
+export declare const getRows: (value: unknown) => readonly FormValues[];
+/** One row as its controls hold it. It keeps what they do not show, such as an id. */
+export declare const createRow: ({ fields }: RecordFormRowsField, values?: FormValues) => FormValues;
 export declare function createDraft<TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>>(fields: readonly RecordFormField[], initialValues?: Readonly<Record<string, unknown>>): RecordFormDraft<TValues>;
 /** Reads "1,250.50" as 1250.5. Returns undefined when blank, NaN when invalid. */
 export declare const parseNumber: (text: string) => number | undefined;
 /**
  * Turns the draft into schema input. A blank optional field becomes undefined,
  * so `z.email().optional()` accepts it and `.default()` applies. A blank date or
- * time becomes null when the schema only allows that. Custom fields pass through.
+ * time becomes null when the schema only allows that, and so does a hidden field.
+ * Custom fields pass through.
  */
 export declare const coerceDraft: (schema: RecordFormSchema, fields: readonly RecordFormField[], draft: Readonly<Record<string, unknown>>) => Record<string, unknown>;
 export declare const validateDraft: <Schema extends RecordFormSchema>(schema: Schema, fields: readonly RecordFormField[], draft: Readonly<Record<string, unknown>>) => RecordFormResult<RecordFormOutput<Schema>>;

@@ -2,7 +2,7 @@ import { type RecordFormInput, type RecordFormOutput, type RecordFormSchema, typ
 import { type QueryKey } from "@tanstack/react-query";
 import { type ServerFormErrors } from "./queryErrors.js";
 import { type UnsavedChangesGuardOptions } from "./useUnsavedChangesGuard.js";
-export type UseOperationFormOptions<Schema extends RecordFormSchema, Result> = Pick<UseRecordFormOptions<Schema>, "schema" | "fields" | "initialValues"> & {
+export type UseOperationFormOptions<Schema extends RecordFormSchema, Result> = Pick<UseRecordFormOptions<Schema>, "schema" | "fields" | "initialValues" | "defaultDraft" | "mode"> & {
     /** Your server call. It gets parsed, typed values. */
     mutationFn: (values: RecordFormOutput<Schema>) => Promise<Result>;
     /** Runs after a save, when leaving no longer asks. Close or navigate here. */
@@ -30,7 +30,7 @@ export type UseOperationFormOptions<Schema extends RecordFormSchema, Result> = P
  * A form that saves with a mutation. It waits for files, shows the server's
  * messages on their fields, and knows what is unsaved.
  */
-export declare const useOperationForm: <Schema extends RecordFormSchema, Result>({ schema, fields, initialValues, mutationFn, onSuccess, invalidateKeys, resetOnSuccess, isExtraDirty, mapServerErrors, guard: guardOptions, busyMessage, }: UseOperationFormOptions<Schema, Result>) => {
+export declare const useOperationForm: <Schema extends RecordFormSchema, Result>({ schema, fields, initialValues, defaultDraft, mode, mutationFn, onSuccess, invalidateKeys, resetOnSuccess, isExtraDirty, mapServerErrors, guard: guardOptions, busyMessage, }: UseOperationFormOptions<Schema, Result>) => {
     /** Everything from `useRecordForm`, with the server's messages mixed in. */
     form: RecordFormState<Schema>;
     /** Spread on a `RecordForm`. For your own markup, use `form`. */

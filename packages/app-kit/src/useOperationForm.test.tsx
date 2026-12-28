@@ -86,6 +86,28 @@ const alerts = () =>
   );
 
 describe("useOperationForm", () => {
+  it("passes defaults and the mode on to the form", () => {
+    const locked: typeof fields = [
+      { name: "site", label: "Site", type: "text", disabledOnEdit: true },
+    ];
+    renderApp(<Screen fields={locked} defaultDraft={{ site: "Harbor" }} />);
+    expect(field().value).toBe("Harbor");
+    expect(field().hasAttribute("readonly")).toBe(false);
+    renderApp(
+      <Screen
+        fields={locked}
+        mode="edit"
+        initialValues={{ site: "Alder" }}
+        defaultDraft={{ site: "Harbor" }}
+      />,
+    );
+    const [, edited] = document.querySelectorAll<HTMLInputElement>(
+      '[data-testid="field-site"]',
+    );
+    expect(edited?.value).toBe("Alder");
+    expect(edited?.hasAttribute("readonly")).toBe(true);
+  });
+
   it("checks, saves once, starts over and tells the screen", async () => {
     const onSuccess = vi.fn();
     const { client } = renderApp(

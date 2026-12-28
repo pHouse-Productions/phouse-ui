@@ -27,7 +27,7 @@ export type UseOperationFormOptions<
   Result,
 > = Pick<
   UseRecordFormOptions<Schema>,
-  "schema" | "fields" | "initialValues"
+  "schema" | "fields" | "initialValues" | "defaultDraft" | "mode"
 > & {
   /** Your server call. It gets parsed, typed values. */
   mutationFn: (values: RecordFormOutput<Schema>) => Promise<Result>;
@@ -63,6 +63,8 @@ export const useOperationForm = <Schema extends RecordFormSchema, Result>({
   schema,
   fields,
   initialValues,
+  defaultDraft,
+  mode,
   mutationFn,
   onSuccess,
   invalidateKeys = [],
@@ -116,6 +118,8 @@ export const useOperationForm = <Schema extends RecordFormSchema, Result>({
     schema,
     fields,
     initialValues,
+    defaultDraft,
+    mode,
     resetOnSubmit: resetOnSuccess,
     onSubmit: async (values) => {
       setServerErrors(noErrors);

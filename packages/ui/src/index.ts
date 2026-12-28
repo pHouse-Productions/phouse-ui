@@ -380,7 +380,12 @@ export {
   type SortDirection,
   type SortState,
 } from "./components/recordQuery";
-export { RecordForm, type RecordFormProps } from "./components/RecordForm";
+export {
+  RecordForm,
+  type RecordFormLayout,
+  type RecordFormProps,
+} from "./components/RecordForm";
+export { formatCents, parseCents } from "./components/money";
 export {
   areValuesEqual,
   createDraft,
@@ -391,6 +396,10 @@ export {
   type RecordFormErrors,
   type RecordFormField,
   type RecordFormFieldRenderProps,
+  type RecordFormMode,
+  type RecordFormMoneyField,
+  type RecordFormRowField,
+  type RecordFormRowsField,
   type RecordFormResult,
   type RecordFormInput,
   type RecordFormOutput,

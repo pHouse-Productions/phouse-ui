@@ -336,7 +336,7 @@ These hold the behavior of our own components and draw nothing. Import them from
 | `useCombobox`       | `Combobox`                          | `value`, `onValueChange`, `multiple`, `options` or `searchFn`, `selectedOptions`, `onSearchChange`, `searchDebounceMs`, `loading`, `error`, `onRetry`, `onCreate`, `validValues`, `onPruneInvalid`, `pinSelected`, `isOpen`, `defaultOpen`, `onOpenChange`                                                                      | `values`, `selectedOptions`, `options`, `pinnedCount`, `query`, `setQuery`, `isSearching`, `error`, `retry`, `toggleOption`, `removeValue`, `clear`, `canCreate`, `create`, `isCreating`, `createError`, `highlightedIndex`, `isOpen`, `open`, `close`, `toggle`, `handleKey`, `activeId`, `getTriggerProps`, `getSearchProps`, `getListProps`, `getOptionProps(index)`, `getCreateProps`                                                                                                                                  |
 | `useRowSelection`   | `RecordTable`                       | `visibleIds`, `knownIds`, `selectedIds`, `onSelectedIdsChange`                                                                                                                                                                                                                                                                  | `selectedIds`, `isSelected`, `toggle`, `allState` true, false or "mixed", `toggleAll`, `hiddenCount`, `clear`                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `useRecordTable`    | `RecordTable`                       | `rows`, `columns`, `filters`, `filterState`, `predicate`, `initialSearch`, `initialSort`, `initialSelection`, `pageSize`, `mode`, `search`, `onSearchChange`, `sort`, `onSortChange`, `allowSortReset`, `filterValues`, `onFiltersChange`, `isFiltered`, `onResetFilters`, `totalCount`, `hasMore`, `loadingMore`, `onLoadMore` | `visibleRows`, `rows`, `search`, `setSearch`, `sort`, `setSort`, `toggleSort`, `selection`, `setFilter`, `getFilterOptions`, `isFiltered`, `resetFilters`, `loadMore`, `nextPageSize`, `hasMore`, `remainingCount`, `filteredCount`, `totalCount`                                                                                                                                                                                                                                                                          |
-| `useRecordForm`     | `RecordForm`                        | `schema`, `fields`, `initialValues`, `onSubmit`, `onInvalid`, `resetOnSubmit`                                                                                                                                                                                                                                                   | `draft`, `setValue`, `blurField`, `errors`, `submitError`, `isValid`, `isDirty`, `isSubmitting`, `handleSubmit`, `reset`                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `useRecordForm`     | `RecordForm`                        | `schema`, `fields`, `initialValues`, `defaultDraft`, `mode`, `onSubmit`, `onInvalid`, `resetOnSubmit`                                                                                                                                                                                                                           | `draft`, `setValue`, `blurField`, `errors`, `submitError`, `isValid`, `isDirty`, `isSubmitting`, `handleSubmit`, `reset`                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `useHitlConfirm`    | `ConfirmDialog`                     | `onConfirm`, `requiresAcknowledgement`                                                                                                                                                                                                                                                                                          | `acknowledged`, `setAcknowledged`, `canConfirm`, `confirm`, `reset`, `isPending`, `hasFailed`, `error`                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `useTableDisplay`   | `RecordTable`                       | `columns`, `storageKey`, `storage`, `defaultView`                                                                                                                                                                                                                                                                               | `columnOptions`, `hiddenColumns`, `toggleColumn(key)`, `view`, `setView(view)`, `isCustomized`, `reset`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `useFilterBar`      | `FilterBar`                         | `facets`, `searchText`, `search`, `defaultSearch`, `onSearchChange`, `selection`, `defaultSelection`, `onSelectionChange`                                                                                                                                                                                                       | `search`, `setSearch`, `selection`, `isSelected`, `setFacet(key, value, options?)`, `getSelectedOptions(key)`, `toggleFacetValue`, `isToggled(key)`, `setToggle(key, isOn)`, `getDateRange`, `setDateRange`, `chips`, `removeFilter`, `activeCount`, `isActive`, `clearAll`, `clearCount`, `matchesFilters`, `matches`, `filterRows`, `controls` (joins the table to the bar)                                                                                                                                              |
@@ -490,7 +490,7 @@ Presets: `executiveLight` (default), `executiveDark`, `warmLight`, `warmDark`,
 | `Banner`                                          | A message tied to nearby content                      | `tone`, `title`, `action`, `onDismiss`                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `EmptyState`                                      | Nothing to show yet                                   | `icon`, `title`, `description`, `action`                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `RecordTable`                                     | Lists of records. Cards below 768px                   | `rows`, `columns`, `filters`, `filterState`, `onRowPress`, `getRowHref`, `getRowLabel`, `getRowDepth`, `summaryRow`, `footerLabel`, `footer`, `loadMoreError`, `onRetryLoadMore`, `pageSize`, `mode`, `selectable`, `bulkActions`, `activeRowId`, `rowActions`, `rowActionsPlacement`, `display`, `onRefresh`, `refreshing`, `hideFooter`, `allowSortReset`, `responsiveBy`, `recordNoun`                                                                                                       |
-| `RecordForm`                                      | Create and edit forms                                 | `schema`, `fields`, `onSubmit` or `form`, `waitingFor`, `children`, `onAiFill`, `aiFill`, `keyboardToolbar`                                                                                                                                                                                                                                                                                                                                                                                     |
+| `RecordForm`                                      | Create and edit forms                                 | `schema`, `fields`, `onSubmit` or `form`, `initialValues`, `defaultDraft`, `mode` create, edit; `pinnedFooter`, `renderLayout`, `waitingFor`, `children`, `onAiFill`, `aiFill`, `keyboardToolbar`                                                                                                                                                                                                                                                                                               |
 | `ResponsiveGrid`                                  | Cards in 1 to 4 columns                               | `columns` by `sm`, `md`, `lg`, `xl`; `gap`; `measure` window, container                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `FilterBar`                                       | Search, filter chips and "Clear all" above a list     | `facets` or `filters` (from `useFilterBar`), `presentation`, `activeFilters`, `searchDebounceMs`, `resultCount`, `searchable`, `searchPlaceholder`, `chipLayout`, `trayLabel`, `actions`                                                                                                                                                                                                                                                                                                        |
 | `SearchableFilter`                                | One toolbar chip that opens a list to search and tick | `label`, `value`, `onValueChange`, `options` or `searchFn`, `selectAll`, `onCreate`, `multiple` (on by default)                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -1037,6 +1037,97 @@ Reject its promise to show a save error.
 - Set `fullWidth: true` on fields that should span all columns when `columns` is set.
 - Pass `scrollRef` and `scrollEnabled={false}` when embedding a drawing or signature pad.
 - Pass `footerSlot` to place extra status or actions beside Save/Cancel.
+
+Fields can depend on each other, on the mode and on your server:
+
+```tsx
+type Values = z.input<typeof QuoteSchema>;
+const fields: RecordFormField<keyof Values & string, Values>[] = [
+  {
+    name: "clientId",
+    label: "Client",
+    type: "select",
+    options: clients.data ?? [],
+    loading: clients.isFetching,
+    optionsError: clients.error && "Clients did not load.",
+    onRetryOptions: clients.refetch,
+    disabledOnEdit: true,
+  },
+  {
+    name: "siteId",
+    label: "Site",
+    type: "select",
+    options: sites,
+    after: "clientId",
+  },
+  {
+    name: "poNumber",
+    label: "PO number",
+    type: "text",
+    when: ({ billing }) => billing === "po",
+  },
+  {
+    name: "deposit",
+    label: "Deposit",
+    kind: "money",
+    note: "Due when they sign.",
+  },
+  {
+    name: "lines",
+    label: "Line items",
+    kind: "rows",
+    rowLabel: "Line",
+    minRows: 1,
+    reorderable: true,
+    fields: [
+      { name: "text", label: "Description", type: "text" },
+      { name: "amount", label: "Amount", kind: "money" },
+    ],
+  },
+];
+
+<RecordForm
+  schema={QuoteSchema}
+  fields={fields}
+  mode={quote ? "edit" : "create"}
+  initialValues={quote}
+  defaultDraft={{ deposit: settings.data?.depositCents }}
+  onSubmit={save}
+  renderLayout={({ body, footer, isDirty }) => (
+    <Drawer
+      visible={open}
+      onClose={close}
+      title="Quote"
+      dirty={isDirty}
+      footerDock={footer}
+    >
+      {body}
+    </Drawer>
+  )}
+/>;
+```
+
+- `when` hides a field while it is false. A hidden field is not checked and saves as
+  `undefined`, or as `null` when the schema only allows that. Make it `.optional()`, so its
+  type says so and a `.refine()` expects it. What someone typed comes back with the field.
+- `after` clears a field when one it depends on changes. AI fill keeps what a person typed.
+- `kind: "money"` holds whole cents without rounding. Check it with `z.number().int()`.
+  `initialValues`, `defaultDraft` and a number from AI are cents too. Use `parseCents` and
+  `formatCents` in your own controls.
+- `loading`, `optionsError` and `onRetryOptions` work on `type: "select"` and
+  `type: "combobox"`. For a long list, use `combobox` with `searchFn`, and name the saved
+  choice in `selectedOptions`.
+- `note` stays under the field, also beside an error. As a function it gets the values and
+  the mode. `helperText` makes way for an error.
+- `defaultDraft` may arrive late. It fills in fields that neither a person nor AI has set,
+  and does not count as unsaved. It is not used with `mode="edit"` or after a save.
+- `kind: "rows"` needs `z.array(z.object({ … }))`. Errors go to the right row. A row keeps
+  values that it has no field for, such as an `id`. Its fields cannot use `when`, `after` or
+  more rows.
+- `renderLayout` puts the footer in the `footerDock` of a `Drawer`, `Dialog` or
+  `BottomSheet`. On a page, `pinnedFooter` keeps the buttons below fields that scroll, and
+  the form then needs a parent with a height.
+- `useOperationForm` in app-kit takes `mode` and `defaultDraft` too.
 
 ### Responsive layout
 

@@ -5,7 +5,14 @@ import {
   isTimeOnly,
 } from "../utils/dateOnly";
 import { orderFieldsByDependency } from "./fieldOrder";
-import { areValuesEqual, type RecordFormField } from "./recordFormModel";
+import { formatCents, parseCents } from "./money";
+import {
+  areValuesEqual,
+  createDraft,
+  getRows,
+  isFieldVisible,
+  type RecordFormField,
+} from "./recordFormModel";
 
 /** A file or image the app passes along. The UI only shows its name. */
 export type AiAttachment = {
@@ -143,6 +150,19 @@ export const isBlankValue = (value: unknown): boolean =>
 const toDraftValue = (field: RecordFormField, value: AiFieldValue): unknown => {
   if (value === undefined) return undefined;
   if (field.kind === "custom") return value;
+  if (field.kind === "rows")
+    return Array.isArray(value)
+      ? getRows(value).map((row) => ({
+          ...row,
+          ...createDraft<Record<string, unknown>>(field.fields),
+          ...Object.fromEntries(
+            field.fields.flatMap((inner) => {
+              const fitting = toDraftValue(inner, row[inner.name]);
+              return fitting === undefined ? [] : [[inner.name, fitting]];
+            }),
+          ),
+        }))
+      : undefined;
   if (field.type === "switch")
     return typeof value === "boolean" ? value : undefined;
   if (
@@ -153,6 +173,20 @@ const toDraftValue = (field: RecordFormField, value: AiFieldValue): unknown => {
   )
     return undefined;
   const text = value === null ? "" : String(value);
+  if (field.kind === "money") {
+    // A number is cents, as in the schema. Text is read as someone would type it.
+    const cents = typeof value === "number" ? value : parseCents(text);
+    if (cents === undefined) return "";
+    return Number.isSafeInteger(cents) ? formatCents(cents) : undefined;
+  }
+  if (field.type === "combobox")
+    // Only a list that is complete can say that a value does not exist.
+    return text === "" ||
+      field.searchFn ||
+      field.loading ||
+      field.options?.some((item) => item.value === text && !item.disabled)
+      ? text
+      : undefined;
   if (field.type === "select") {
     const option = field.options.find((item) => item.value === text);
     return option && !option.disabled ? text : undefined;
@@ -183,10 +217,19 @@ export const getProposals = (
   const proposals: Record<string, AiProposal<unknown>> = {};
   const unchanged = new Set<string>();
   const values = { ...draft };
-  for (const field of orderFieldsByDependency(fields)) {
+  const queue = orderFieldsByDependency(fields);
+  const waiting = new Set<string>();
+  // Hidden fields join the end once, for an answer further on that shows them.
+  for (const field of queue) {
     const { name } = field;
     if (skipKeys?.has(name)) continue;
     const suggestion = result.fields[name];
+    // A suggestion nobody can see could never be checked.
+    if (!isFieldVisible(field, values)) {
+      if (!waiting.has(name)) queue.push(field);
+      waiting.add(name);
+      continue;
+    }
     if (!suggestion || field.disabled || suggestion.value === undefined)
       continue;
     const accepted = mapValue
@@ -195,13 +238,10 @@ export const getProposals = (
     if (!accepted) continue;
     const value = toDraftValue(field, accepted.value);
     if (value === undefined) continue;
-    const fallback =
-      field.kind === "custom"
-        ? field.defaultValue
-        : field.type === "switch"
-          ? false
-          : "";
-    const previousValue = draft[name] !== undefined ? draft[name] : fallback;
+    const previousValue =
+      draft[name] !== undefined
+        ? draft[name]
+        : createDraft<Record<string, unknown>>([field])[name];
     values[name] = value;
     if (areValuesEqual(value, previousValue)) {
       unchanged.add(name);
@@ -226,8 +266,24 @@ export const describeDraftValue = (
     if (typeof value === "object") return JSON.stringify(value);
     return String(value);
   }
+  if (field.kind === "rows") {
+    const { length } = getRows(value);
+    return `${length} ${length === 1 ? "row" : "rows"}`;
+  }
   if (typeof value === "boolean") return value ? "On" : "Off";
   const text = value === null || value === undefined ? "" : String(value);
+  if (field.kind === "money") {
+    const cents = parseCents(text);
+    return cents === undefined || Number.isNaN(cents)
+      ? text
+      : `${cents < 0 ? "-" : ""}${field.prefix ?? "$"}${formatCents(Math.abs(cents), { grouped: true })}`;
+  }
+  if (field.type === "combobox")
+    return (
+      [...(field.options ?? []), ...(field.selectedOptions ?? [])].find(
+        (item) => item.value === text,
+      )?.label ?? text
+    );
   if (field.type === "select")
     return field.options.find((item) => item.value === text)?.label ?? text;
   if (field.type === "date") return formatDateOnly(text);
