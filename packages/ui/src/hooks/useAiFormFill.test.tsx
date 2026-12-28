@@ -89,7 +89,10 @@ describe("useAiFormFill", () => {
     const onAiFill = vi.fn<Fill>(async () => result);
     const { hook, run } = setup(onAiFill);
     await run();
-    expect(onAiFill).toHaveBeenCalledWith({ prompt: "Invoice text" });
+    expect(onAiFill).toHaveBeenCalledWith(
+      { prompt: "Invoice text", currentValues: start, userEditedKeys: [] },
+      { signal: expect.any(AbortSignal) },
+    );
     expect(hook.current.values).toEqual({
       vendor: "Tidewater",
       amount: "1250",
@@ -189,7 +192,11 @@ describe("useAiFormFill", () => {
     expect(hook.current.values).toEqual(start);
     act(() => hook.current.fill.setPrompt("changed since"));
     await act(async () => void (await hook.current.fill.retry()));
-    expect(onAiFill).toHaveBeenLastCalledWith({ prompt: "Invoice text" });
+    expect(onAiFill.mock.lastCall?.[0]).toEqual({
+      prompt: "Invoice text",
+      currentValues: start,
+      userEditedKeys: [],
+    });
     expect(hook.current.fill).toMatchObject({ error: null, pendingCount: 4 });
   });
 
@@ -202,7 +209,7 @@ describe("useAiFormFill", () => {
     act(() => hook.current.fill.addAttachment({ id: "2", name: "b.pdf" }));
     act(() => hook.current.fill.removeAttachment("1"));
     await act(async () => void (await hook.current.fill.fill()));
-    expect(onAiFill).toHaveBeenCalledWith({
+    expect(onAiFill.mock.calls[0]?.[0]).toMatchObject({
       prompt: "",
       attachments: [{ id: "2", name: "b.pdf" }],
     });
@@ -336,7 +343,17 @@ describe("useAiFormFill", () => {
       })),
     );
     await run("Turn 1");
-    expect(onAiFill.mock.calls[0]?.[0]).toEqual({ prompt: "Turn 1" });
+    expect(onAiFill.mock.calls[0]?.[0]).toEqual({
+      prompt: "Turn 1",
+      currentValues: {
+        vendor: "Loaded Vendor",
+        amount: "",
+        site: "north",
+        urgent: false,
+        owner: "Lee",
+      },
+      userEditedKeys: [],
+    });
     expect(hook.current.values).toMatchObject({
       vendor: "Apex Ltd",
       amount: "400",
@@ -587,7 +604,11 @@ describe("RecordForm with onAiFill", () => {
 
       type(byTestId("ai-fill-prompt"), "second record");
       await act(async () => press(byTestId("ai-fill-submit")));
-      expect(onAiFill.mock.calls[1]?.[0]).toEqual({ prompt: "second record" });
+      expect(onAiFill.mock.calls[1]?.[0]).toEqual({
+        prompt: "second record",
+        currentValues: { vendor: "", amount: "" },
+        userEditedKeys: [],
+      });
       expect((byTestId("field-vendor") as HTMLInputElement).value).toBe(
         "Beacon",
       );
@@ -637,7 +658,11 @@ describe("RecordForm with onAiFill", () => {
     expect(byTestId("ai-fill-undo-bar")).toBeNull();
     type(byTestId("ai-fill-prompt"), "second");
     await act(async () => press(byTestId("ai-fill-submit")));
-    expect(onAiFill.mock.calls[1]?.[0]).toEqual({ prompt: "second" });
+    expect(onAiFill.mock.calls[1]?.[0]).toEqual({
+      prompt: "second",
+      currentValues: { vendor: "" },
+      userEditedKeys: [],
+    });
     expect((byTestId("field-vendor") as HTMLInputElement).value).toBe("Beacon");
   });
 

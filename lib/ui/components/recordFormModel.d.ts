@@ -72,6 +72,8 @@ type FieldBase<Name extends string> = {
     disabled?: boolean;
     /** Spans all columns when `RecordForm` renders in a responsive grid. */
     fullWidth?: boolean;
+    /** Fields this one depends on. AI fill writes those first. */
+    after?: string | readonly string[];
 };
 export type RecordFormDraftValue<TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = [keyof TValues & string] extends [never] ? string | boolean : string | boolean | TValues[keyof TValues & string];
 /** What controls hold while someone edits. Defaults to `Record<string, string | boolean>`; pass `TValues` for richer custom field values. */

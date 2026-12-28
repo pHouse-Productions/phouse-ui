@@ -5,8 +5,27 @@ export type AiToolCall = {
   status: "running" | "done" | "error";
 };
 
+/**
+ * `expired`, `conflict` (the record changed since) and `unknown` (nobody can say
+ * whether it ran) are final. A person asks again instead of repeating the action.
+ */
 export type AiActionStatus =
-  "pending" | "submitting" | "approved" | "rejected" | "failed";
+  | "pending"
+  | "submitting"
+  | "approved"
+  | "rejected"
+  | "failed"
+  | "expired"
+  | "conflict"
+  | "unknown";
+
+/** How an approved action ended, when it did not simply go through. */
+export type AiActionOutcome = {
+  status: Exclude<AiActionStatus, "pending" | "submitting">;
+  error?: string;
+  retryable?: boolean;
+  outcomeDetail?: string;
+};
 
 export type HitlActionDiff = {
   label: string;
@@ -46,7 +65,16 @@ export type AiAction = {
   status?: AiActionStatus;
   /** Why it failed. */
   error?: string;
+  /** Set false for a failure that a second try cannot fix. */
+  retryable?: boolean;
+  /** What happened, shown once the action is settled. */
+  outcomeDetail?: string;
+  /** Wording of the button that turns the action down. Defaults to "Cancel". */
+  dismissLabel?: string;
 };
+
+export type AiChatMessageStatus =
+  "streaming" | "complete" | "failed" | "stopped" | "partial";
 
 export type AiChatMessage = {
   id: string;
@@ -54,6 +82,10 @@ export type AiChatMessage = {
   text?: string;
   toolCalls?: readonly AiToolCall[];
   actions?: readonly AiAction[];
+  /** How far the message got. Shown below it unless it is `complete`. */
+  status?: AiChatMessageStatus;
+  /** A few words with the status, such as "The connection dropped". */
+  statusNote?: string;
 };
 
 /** Replaces the message with the same id, or adds it at the end. */
@@ -73,9 +105,40 @@ export const findAction = (
     .flatMap(({ actions = [] }) => actions)
     .find((item) => item.id === id);
 
-/** Only an open or failed action may run. */
-export const canDecide = (status: AiActionStatus): boolean =>
-  status === "pending" || status === "failed";
+/** Only an open action, or a failed one that can be tried again, may run. */
+export const canDecide = (
+  status: AiActionStatus,
+  retryable: boolean = true,
+): boolean => status === "pending" || (status === "failed" && retryable);
+
+/** Ended without a clear yes or no, so a person can only ask for a new proposal. */
+export const needsNewProposal = (
+  status: AiActionStatus,
+  retryable: boolean = true,
+): boolean =>
+  ["expired", "conflict", "unknown"].includes(status) ||
+  (status === "failed" && !retryable);
+
+const outcomeStatuses: readonly unknown[] = [
+  "approved",
+  "rejected",
+  "failed",
+  "expired",
+  "conflict",
+  "unknown",
+] satisfies AiActionOutcome["status"][];
+
+/**
+ * What an approval handler returned. Anything but an outcome, such as a web
+ * `Response` with its own `status`, means the action went through.
+ */
+export const toOutcome = (returned: unknown): AiActionOutcome =>
+  typeof returned === "object" &&
+  returned !== null &&
+  "status" in returned &&
+  outcomeStatuses.includes(returned.status)
+    ? (returned as AiActionOutcome)
+    : { status: "approved" };
 
 /** Closer to the end than this still counts as reading the newest message. */
 const nearEnd = 48;

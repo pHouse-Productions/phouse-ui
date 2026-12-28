@@ -27,7 +27,7 @@ export { useFocusChain, type UseFocusChainOptions, } from "./keyboard/useFocusCh
 export { KeyboardSafeView, type KeyboardSafeViewProps, } from "./keyboard/KeyboardSafeView.js";
 export { KeyboardStickyFooter, type KeyboardStickyFooterProps, } from "./keyboard/KeyboardStickyFooter.js";
 export { KeyboardToolbar, type KeyboardToolbarProps, } from "./keyboard/KeyboardToolbar.js";
-export { useAiChat, type AiChat, type AiChatSendInput, type UseAiChatOptions, } from "./hooks/useAiChat.js";
+export { useAiChat, type AiChat, type AiChatSendContext, type AiChatSendInput, type UseAiChatOptions, } from "./hooks/useAiChat.js";
 export { useAiFormFill, type AiFormFill, type AiFormFillMode, type UseAiFormFillOptions, } from "./hooks/useAiFormFill.js";
 export { pruneValues, useCombobox, type ComboboxBehavior, type ComboboxOption, type ComboboxSelection, type ComboboxState, type UseComboboxOptions, } from "./hooks/useCombobox.js";
 export { useFileField, type FileFieldState, type UseFileFieldOptions, } from "./hooks/useFileField.js";
@@ -108,10 +108,10 @@ export { getFacetRange, getFilterChips, matchesFacets, getDefaultSelection, matc
 export { RecordDetailView, type DetailAction, type DetailBadge, type DetailMetadata, type DetailTab, type RecordDetailViewProps, } from "./components/RecordDetailView.js";
 export { ActivityTimeline, type ActivityItem, type ActivityTimelineProps, } from "./components/ActivityTimeline.js";
 export { AiFillBar, type AiFillBarOptions, type AiFillBarProps, } from "./components/AiFillBar.js";
-export type { AiAttachment, AiFieldValue, AiFillInput, AiFillNotice, AiFillNoticeItem, AiFillNoticeKind, AiFillResult, AiFillSnapshot, AiFillTurn, AiProposal, AiProposals, } from "./components/aiFillModel.js";
+export type { AiAttachment, AiFieldValue, AiFillAmbiguity, AiFillAmbiguityItem, AiFillCandidate, AiFillContext, AiFillInput, AiFillNotice, AiFillNoticeItem, AiFillNoticeKind, AiFillResult, AiFillSnapshot, AiFillTurn, AiFillValueMapper, AiProposal, AiProposals, } from "./components/aiFillModel.js";
 export { AiChatPanel, type AiChatActionRenderProps, type AiChatComposerRenderProps, type AiChatPanelProps, } from "./components/AiChatPanel.js";
 export { HitlActionCard, type HitlActionCardProps, type HitlActionDiff, type HitlResultLink, } from "./components/HitlActionCard.js";
-export type { AiAction, AiActionStatus, AiChatMessage, AiToolCall, } from "./components/aiChatModel.js";
+export type { AiAction, AiActionOutcome, AiActionStatus, AiChatMessage, AiChatMessageStatus, AiToolCall, } from "./components/aiChatModel.js";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton.js";
 export { LoadMore, type LoadMoreProps } from "./components/LoadMore.js";
 export { SettingsGroup, type SettingsGroupProps, } from "./components/SettingsGroup.js";

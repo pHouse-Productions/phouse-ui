@@ -1,6 +1,7 @@
 import Check from "lucide-react-native/icons/check";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import SendHorizontal from "lucide-react-native/icons/send-horizontal";
+import Square from "lucide-react-native/icons/square";
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -27,6 +28,7 @@ import {
   shouldFollowEnd,
   type AiAction,
   type AiChatMessage,
+  type AiChatMessageStatus,
   type AiToolCall,
 } from "./aiChatModel";
 import { Banner } from "./Banner";
@@ -59,6 +61,9 @@ export type AiChatComposerRenderProps = {
   isStreaming: boolean;
   placeholder: string;
   extras?: ReactNode;
+  maxLength?: number;
+  /** Stops the reply. Set when the panel has `onStop`. */
+  stop?: () => void;
 };
 
 export type AiChatPanelProps = SlotProps<"AiChatPanel"> &
@@ -80,6 +85,8 @@ export type AiChatPanelProps = SlotProps<"AiChatPanel"> &
     renderComposer?: (props: AiChatComposerRenderProps) => ReactNode;
     /** Customizes or wraps HITL action cards inside assistant messages. */
     renderActionCard?: (props: AiChatActionRenderProps) => ReactNode;
+    /** Asks for a new proposal, for an action that can no longer run. */
+    onAskAgainAction?: (action: AiAction) => void;
   } & (
     | {
         /** Fills its parent, which needs a height. */
@@ -112,6 +119,9 @@ export const AiChatPanel = (props: AiChatPanelProps) => {
     renderComposer,
     renderActionCard,
     onEditAction,
+    onAskAgainAction,
+    onStop,
+    maxLength,
     styles: slotStyles,
     style,
   } = props;
@@ -133,6 +143,9 @@ export const AiChatPanel = (props: AiChatPanelProps) => {
       renderComposer={renderComposer}
       renderActionCard={renderActionCard}
       onEditAction={onEditAction}
+      onAskAgainAction={onAskAgainAction}
+      canStop={onStop !== undefined}
+      maxLength={maxLength}
       slot={slot}
     />
   );
@@ -209,6 +222,9 @@ const ChatContent = ({
   renderComposer,
   renderActionCard,
   onEditAction,
+  onAskAgainAction,
+  canStop,
+  maxLength,
   slot,
 }: {
   chat: AiChat;
@@ -223,6 +239,10 @@ const ChatContent = ({
   renderComposer?: (props: AiChatComposerRenderProps) => ReactNode;
   renderActionCard?: (props: AiChatActionRenderProps) => ReactNode;
   onEditAction?: (action: AiAction) => void;
+  onAskAgainAction?: (action: AiAction) => void;
+  /** Offers a Stop button while a reply comes in. */
+  canStop: boolean;
+  maxLength?: number;
   slot: SlotResolver<"AiChatPanel">;
 }) => {
   const styles = useStyles();
@@ -297,6 +317,7 @@ const ChatContent = ({
                 renderMessageContent={renderMessageContent}
                 renderActionCard={renderActionCard}
                 onEditAction={onEditAction}
+                onAskAgainAction={onAskAgainAction}
                 slot={slot}
               />
             </Presence>
@@ -360,6 +381,8 @@ const ChatContent = ({
             isStreaming: chat.isStreaming,
             placeholder,
             extras: composerExtras,
+            maxLength,
+            stop: canStop ? chat.stop : undefined,
           })
         ) : (
           <View style={styles.composerStack}>
@@ -370,6 +393,7 @@ const ChatContent = ({
                 value={chat.draft}
                 onChangeText={chat.setDraft}
                 rows={2}
+                maxLength={maxLength}
                 style={styles.composerInput}
                 testID="chat-input"
                 onKeyPress={(event) => {
@@ -379,15 +403,36 @@ const ChatContent = ({
                   if (chat.canSend) send();
                 }}
               />
-              <IconButton
-                icon={SendHorizontal}
-                variant="primary"
-                aria-label="Send message"
-                onPress={() => send()}
-                disabled={!chat.canSend}
-                testID="chat-send"
-              />
+              {canStop && chat.isStreaming ? (
+                <IconButton
+                  icon={Square}
+                  variant="outline"
+                  aria-label="Stop the reply"
+                  onPress={chat.stop}
+                  testID="chat-stop"
+                />
+              ) : (
+                <IconButton
+                  icon={SendHorizontal}
+                  variant="primary"
+                  aria-label="Send message"
+                  onPress={() => send()}
+                  disabled={!chat.canSend}
+                  testID="chat-send"
+                />
+              )}
             </View>
+            {maxLength !== undefined &&
+              chat.draft.length >= maxLength * showsCountFrom && (
+                <Text
+                  variant="caption"
+                  tone={chat.draft.length > maxLength ? "danger" : "muted"}
+                  style={slot("characterCount")}
+                  testID="chat-character-count"
+                >
+                  {`${chat.draft.length} of ${maxLength} characters`}
+                </Text>
+              )}
             {composerExtras && (
               <View
                 style={slot("composerExtras", styles.composerExtras)}
@@ -403,12 +448,52 @@ const ChatContent = ({
   );
 };
 
+/** The part of `maxLength` from where the count helps someone finish. */
+const showsCountFrom = 0.8;
+
+const statusWords: Record<AiChatMessageStatus, string | undefined> = {
+  streaming: "Writing…",
+  complete: undefined,
+  failed: "Failed",
+  stopped: "Stopped",
+  partial: "Incomplete",
+};
+
+const MessageStatus = ({
+  message: { status = "complete", statusNote },
+  slot,
+}: {
+  message: AiChatMessage;
+  slot: SlotResolver<"AiChatPanel">;
+}) => {
+  const words = [statusWords[status], statusNote].filter(Boolean).join(" · ");
+  if (words === "") return null;
+  return (
+    <Text
+      variant="caption"
+      role="status"
+      tone={
+        status === "failed"
+          ? "danger"
+          : status === "partial"
+            ? "warning"
+            : "muted"
+      }
+      style={slot("messageStatus")}
+      testID={`message-status-${status}`}
+    >
+      {words}
+    </Text>
+  );
+};
+
 const ChatMessage = ({
   message,
   chat,
   renderMessageContent,
   renderActionCard,
   onEditAction,
+  onAskAgainAction,
   slot,
 }: {
   message: AiChatMessage;
@@ -416,11 +501,14 @@ const ChatMessage = ({
   renderMessageContent?: (message: AiChatMessage) => ReactNode;
   renderActionCard?: (props: AiChatActionRenderProps) => ReactNode;
   onEditAction?: (action: AiAction) => void;
+  onAskAgainAction?: (action: AiAction) => void;
   slot: SlotResolver<"AiChatPanel">;
 }) => {
   const styles = useStyles();
   const { role, text, toolCalls = [], actions = [] } = message;
   const customContent = renderMessageContent?.(message);
+  const hasEnded =
+    message.status !== undefined && message.status !== "streaming";
   if (role === "user")
     return (
       <View
@@ -432,6 +520,7 @@ const ChatMessage = ({
         ) : (
           <Text style={slot("userText", styles.messageText)}>{text}</Text>
         )}
+        <MessageStatus message={message} slot={slot} />
       </View>
     );
   return (
@@ -439,7 +528,12 @@ const ChatMessage = ({
       {toolCalls.length > 0 && (
         <View style={styles.toolCalls}>
           {toolCalls.map((toolCall) => (
-            <ToolCallPill key={toolCall.id} toolCall={toolCall} slot={slot} />
+            <ToolCallPill
+              key={toolCall.id}
+              toolCall={toolCall}
+              hasEnded={hasEnded}
+              slot={slot}
+            />
           ))}
         </View>
       )}
@@ -450,6 +544,7 @@ const ChatMessage = ({
               {text}
             </Text>
           )}
+      <MessageStatus message={message} slot={slot} />
       {actions.map((action) => {
         const handleApprove = async (
           target: AiAction,
@@ -473,6 +568,7 @@ const ChatMessage = ({
             onApprove={handleApprove}
             onReject={handleReject}
             onEdit={handleEdit}
+            onAskAgain={onAskAgainAction}
           />
         );
         return renderActionCard ? (
@@ -502,25 +598,31 @@ const toolCallWords = {
 
 const ToolCallPill = ({
   toolCall: { label, status },
+  hasEnded,
   slot,
 }: {
   toolCall: AiToolCall;
+  /** The message ended, so nothing in it can still be running. */
+  hasEnded: boolean;
   slot: SlotResolver<"AiChatPanel">;
 }) => {
   const { colors } = useTheme();
   const styles = useStyles();
   const failed = status === "error";
+  const wasCutOff = status === "running" && hasEnded;
   return (
     <View
       role="status"
-      aria-label={`${label} ${toolCallWords[status]}`}
+      aria-label={`${label} ${wasCutOff ? "stopped" : toolCallWords[status]}`}
       testID={`tool-call-${status}`}
       style={slot("toolCall", [
         styles.toolCall,
         failed && { backgroundColor: colors.dangerSoft },
       ])}
     >
-      {status === "running" ? (
+      {wasCutOff ? (
+        <Square size={12} color={colors.textMuted} strokeWidth={2} />
+      ) : status === "running" ? (
         <ActivityIndicator size={12} color={colors.textMuted} />
       ) : failed ? (
         <CircleAlert size={14} color={colors.dangerText} strokeWidth={2} />

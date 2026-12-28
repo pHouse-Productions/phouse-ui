@@ -4,6 +4,7 @@ import {
   isDateOnly,
   isTimeOnly,
 } from "../utils/dateOnly";
+import { orderFieldsByDependency } from "./fieldOrder";
 import { areValuesEqual, type RecordFormField } from "./recordFormModel";
 
 /** A file or image the app passes along. The UI only shows its name. */
@@ -27,6 +28,31 @@ export type AiFillNotice = {
 
 export type AiFillNoticeItem = AiFillNotice & { id: string };
 
+/** One of several possible values for a field. */
+export type AiFillCandidate = {
+  value: AiFieldValue;
+  label: string;
+  /** Tells similar candidates apart, such as an address. */
+  detail?: string;
+};
+
+/** A field with more than one possible value. A person picks one. */
+export type AiFillAmbiguity = {
+  id?: string;
+  /** The form field a pick fills in. */
+  field: string;
+  /** Defaults to "Which site?" for a field with the label "Site". */
+  question?: string;
+  candidates: readonly AiFillCandidate[];
+};
+
+export type AiFillAmbiguityItem = AiFillAmbiguity & {
+  id: string;
+  question: string;
+  /** Why the last pick was not used. */
+  error?: string;
+};
+
 export type AiFillTurn = {
   prompt: string;
   attachments?: readonly AiAttachment[];
@@ -48,13 +74,29 @@ export type AiFillInput = {
   turn?: number;
   /** Completed prior turns when sending a follow-up. */
   history?: readonly AiFillTurn[];
-  /** Current form values when sending a follow-up. */
+  /** What the form holds when the request starts, on every turn. */
   currentValues?: Readonly<Record<string, unknown>>;
-  /** Keys a person edited that follow-up turns must preserve. */
+  /**
+   * Keys a person edited, on every turn. Follow-up turns never change them. The
+   * first turn can still suggest a new value, which a person can undo.
+   */
   userEditedKeys?: readonly string[];
 };
 
+export type AiFillContext = {
+  /** Aborts when a person cancels, or the form goes away. Pass it to `fetch`. */
+  signal: AbortSignal;
+};
+
 export type AiFieldValue = unknown;
+
+/** Turns one suggested value into what the form holds, or rejects it. */
+export type AiFillValueMapper<Name extends string = string> = (input: {
+  name: Name;
+  value: AiFieldValue;
+  /** The form with the values accepted so far, such as the parent field. */
+  values: Readonly<Record<string, unknown>>;
+}) => { value: unknown } | null;
 
 export type AiFillResult = {
   /** Suggested values by field name. Leave out fields with no suggestion. */
@@ -73,6 +115,8 @@ export type AiFillResult = {
   >;
   /** Structured warnings, unmatched details or ambiguities for the user. */
   notices?: readonly AiFillNotice[];
+  /** Fields with several possible values, shown as buttons to pick from. */
+  ambiguous?: readonly AiFillAmbiguity[];
 };
 
 export type AiProposal<TValue = string | boolean> = {
@@ -123,34 +167,50 @@ const toDraftValue = (field: RecordFormField, value: AiFieldValue): unknown => {
 };
 
 /**
- * Suggestions worth showing. Unknown, disabled and skipped fields, values that
- * do not fit and values already there are dropped.
+ * Suggestions worth showing. Unknown, disabled and skipped fields, and values that
+ * do not fit or that `mapValue` rejects, are dropped. Accepted values that are
+ * already there end up in `unchanged`.
  */
 export const getProposals = (
   fields: readonly RecordFormField[],
   draft: Readonly<Record<string, unknown>>,
-  result: AiFillResult,
-  options?: { skipKeys?: ReadonlySet<string> },
-): AiProposals<unknown> => {
+  result: Pick<AiFillResult, "fields">,
+  {
+    skipKeys,
+    mapValue,
+  }: { skipKeys?: ReadonlySet<string>; mapValue?: AiFillValueMapper } = {},
+): { proposals: AiProposals<unknown>; unchanged: ReadonlySet<string> } => {
   const proposals: Record<string, AiProposal<unknown>> = {};
-  for (const field of fields) {
-    if (options?.skipKeys?.has(field.name)) continue;
-    const suggestion = result.fields[field.name];
-    if (!suggestion || field.disabled) continue;
-    const value = toDraftValue(field, suggestion.value);
+  const unchanged = new Set<string>();
+  const values = { ...draft };
+  for (const field of orderFieldsByDependency(fields)) {
+    const { name } = field;
+    if (skipKeys?.has(name)) continue;
+    const suggestion = result.fields[name];
+    if (!suggestion || field.disabled || suggestion.value === undefined)
+      continue;
+    const accepted = mapValue
+      ? mapValue({ name, value: suggestion.value, values: { ...values } })
+      : suggestion;
+    if (!accepted) continue;
+    const value = toDraftValue(field, accepted.value);
+    if (value === undefined) continue;
     const fallback =
       field.kind === "custom"
         ? field.defaultValue
         : field.type === "switch"
           ? false
           : "";
-    const previousValue =
-      draft[field.name] !== undefined ? draft[field.name] : fallback;
-    if (value === undefined || areValuesEqual(value, previousValue)) continue;
+    const previousValue = draft[name] !== undefined ? draft[name] : fallback;
+    values[name] = value;
+    if (areValuesEqual(value, previousValue)) {
+      unchanged.add(name);
+      continue;
+    }
     const { confidence, reason } = suggestion;
-    proposals[field.name] = { value, previousValue, confidence, reason };
+    proposals[name] = { value, previousValue, confidence, reason };
   }
-  return proposals;
+  return { proposals, unchanged };
 };
 
 /** A draft value in the words the control uses. */

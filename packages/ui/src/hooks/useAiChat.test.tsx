@@ -10,6 +10,7 @@ import {
   Text,
   UIProvider,
 } from "../index";
+import { createDeferred } from "../testing/deferred";
 import { press, pressKey, render, renderHook, type } from "../testing/render";
 import {
   useAiChat,
@@ -380,9 +381,168 @@ describe("AiChatPanel", () => {
     );
     expect(byTestId("chat-input")).toBeNull();
     await settle("custom-send");
-    expect(onSend).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Voice note" }),
+    expect(onSend.mock.calls[0]?.[0]).toMatchObject({ text: "Voice note" });
+  });
+});
+
+describe("stop, draft, maxLength and message status", () => {
+  const byTestId = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+  it("stops a reply, keeps what arrived, and ignores the late rest", async () => {
+    const late = createDeferred<AiChatMessage>();
+    let input: AiChatSendInput | undefined;
+    let signal: AbortSignal | undefined;
+    const onStop = vi.fn();
+    const { chat } = setup({
+      onStop,
+      onSend: (given, context) => {
+        input = given;
+        signal = context.signal;
+        given.update({ id: "r", role: "assistant", text: "Three" });
+        return late.promise;
+      },
+    });
+    await act(async () => void chat.current.send("What is open?"));
+    act(() => chat.current.stop());
+    expect(signal?.aborted).toBe(true);
+    expect(onStop).toHaveBeenCalledOnce();
+    expect(chat.current).toMatchObject({ isStreaming: false, error: null });
+    act(() => input?.update({ id: "r", role: "assistant", text: "Three are" }));
+    await late.resolve({ id: "r", role: "assistant", text: "Three are open." });
+    expect(chat.current.messages[1]).toMatchObject({
+      text: "Three",
+      status: "stopped",
+    });
+    // The backend may still say how far it got.
+    act(() =>
+      input?.update({
+        id: "r",
+        role: "assistant",
+        text: "Three",
+        status: "partial",
+      }),
     );
+    expect(chat.current.messages[1]?.status).toBe("partial");
+    await act(async () => {
+      expect(await chat.current.send("Again")).toBe(true);
+    });
+  });
+
+  it("shows no error when a stopped request rejects", async () => {
+    const pending = createDeferred();
+    const { chat } = setup({ onSend: () => pending.promise });
+    await act(async () => void chat.current.send("Hi"));
+    act(() => chat.current.stop());
+    await pending.reject("Aborted");
+    expect(chat.current.error).toBeNull();
+  });
+
+  it("swaps Send for Stop only while streaming and only with onStop", () => {
+    const onStop = vi.fn();
+    const panel = (props: Partial<UseAiChatOptions>) => (
+      <UIProvider reducedMotion>
+        <AiChatPanel onSend={vi.fn()} {...props} />
+      </UIProvider>
+    );
+    const view = render(panel({ isStreaming: true }));
+    expect(byTestId("chat-stop")).toBeNull();
+    view.rerender(panel({ isStreaming: true, onStop }));
+    expect(byTestId("chat-send")).toBeNull();
+    press(byTestId("chat-stop"));
+    expect(onStop).toHaveBeenCalledOnce();
+    view.rerender(panel({ onStop }));
+    expect(byTestId("chat-stop")).toBeNull();
+    expect(byTestId("chat-send")).toBeTruthy();
+  });
+
+  it("lets the owner hold the draft, and clears it on send", async () => {
+    const onDraftChange = vi.fn();
+    const { chat, onSend } = setup({ draft: "From the owner", onDraftChange });
+    act(() => chat.current.setDraft("Typed"));
+    expect(onDraftChange).toHaveBeenLastCalledWith("Typed");
+    expect(chat.current.draft).toBe("From the owner");
+    await act(async () => void (await chat.current.send()));
+    expect(onSend.mock.calls[0]?.[0]).toMatchObject({ text: "From the owner" });
+    expect(onDraftChange).toHaveBeenLastCalledWith("");
+  });
+
+  it("does not send past maxLength, and counts near the end", async () => {
+    const onSend = vi.fn<UseAiChatOptions["onSend"]>();
+    const panel = (draft: string) => (
+      <UIProvider reducedMotion>
+        <AiChatPanel onSend={onSend} maxLength={10} draft={draft} />
+      </UIProvider>
+    );
+    const view = render(panel("Short"));
+    expect(byTestId("chat-input")?.getAttribute("maxlength")).toBe("10");
+    expect(byTestId("chat-character-count")).toBeNull();
+    view.rerender(panel("Twelve chars"));
+    expect(byTestId("chat-character-count")?.textContent).toBe(
+      "12 of 10 characters",
+    );
+    pressKey("Enter", byTestId("chat-input") ?? undefined);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("says how a message ended", () => {
+    const messages: AiChatMessage[] = [
+      { id: "1", role: "assistant", text: "Plain" },
+      { id: "2", role: "assistant", text: "Done", status: "complete" },
+      {
+        id: "3",
+        role: "assistant",
+        text: "Half",
+        toolCalls: [{ id: "t", label: "Checking", status: "running" }],
+        status: "partial",
+        statusNote: "The connection dropped",
+      },
+      { id: "4", role: "user", text: "Hi", status: "failed" },
+    ];
+    render(
+      <UIProvider reducedMotion>
+        <AiChatPanel onSend={vi.fn()} defaultMessages={messages} />
+      </UIProvider>,
+    );
+    expect(byTestId("message-status-complete")).toBeNull();
+    expect(byTestId("message-status-partial")?.textContent).toBe(
+      "Incomplete · The connection dropped",
+    );
+    expect(byTestId("tool-call-running")?.getAttribute("aria-label")).toBe(
+      "Checking stopped",
+    );
+    expect(byTestId("message-status-failed")?.textContent).toBe("Failed");
+  });
+
+  it("keeps an approval outcome, until the owner learns more", async () => {
+    const onApproveAction = vi.fn(async () => ({
+      status: "unknown" as const,
+      outcomeDetail: "The bank did not answer.",
+    }));
+    const props = { onSend: vi.fn(), onApproveAction, messages: withActions };
+    const chat = renderHook(useAiChat, props as UseAiChatOptions);
+    const run = () =>
+      act(async () => {
+        expect(await chat.current.approveAction("w")).toBe(false);
+      });
+    await run();
+    await run();
+    expect(onApproveAction).toHaveBeenCalledOnce();
+    expect(chat.current.messages[0]?.actions?.[0]).toMatchObject({
+      status: "unknown",
+      outcomeDetail: "The bank did not answer.",
+    });
+    chat.rerender({
+      ...props,
+      messages: [
+        {
+          id: "m",
+          role: "assistant",
+          actions: [{ ...write, status: "approved" }],
+        },
+      ],
+    });
+    expect(statusOf(chat.current.messages, "w")).toBe("approved");
   });
 });
 
