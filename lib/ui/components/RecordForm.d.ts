@@ -4,8 +4,17 @@ import { type UseAiFormFillOptions } from "../hooks/useAiFormFill.js";
 import { type RecordFormState, type UseRecordFormOptions } from "../hooks/useRecordForm.js";
 import { type SlotProps } from "../theme/slots.js";
 import { type AiFillBarOptions } from "./AiFillBar.js";
-import type { RecordFormFieldRenderProps, RecordFormInput, RecordFormSchema } from "./recordFormModel.js";
+import { type RecordFormFieldRenderProps, type RecordFormInput, type RecordFormSchema } from "./recordFormModel.js";
 import { type GridColumns } from "./ResponsiveGrid.js";
+/** The parts of a form, to place yourself. */
+export type RecordFormLayout = {
+    /** The fields. Put them where they scroll. */
+    body: ReactNode;
+    /** Messages about saving, `footerSlot` and the buttons. */
+    footer: ReactNode;
+    isDirty: boolean;
+    isSubmitting: boolean;
+};
 export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>> = Omit<UseRecordFormOptions<Schema>, "onInvalid" | "onSubmit"> & ({
     onSubmit: UseRecordFormOptions<Schema>["onSubmit"];
     form?: undefined;
@@ -37,6 +46,16 @@ export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Rea
     scrollEnabled?: boolean;
     /** Extra content rendered in the footer alongside the submit/cancel actions. */
     footerSlot?: ReactNode;
+    /**
+     * Keeps the buttons in view below the fields, which scroll. The form then fills
+     * its parent, which needs a height.
+     */
+    pinnedFooter?: boolean;
+    /**
+     * Places the fields and the footer yourself, such as in a `Drawer` or `Dialog`
+     * with `footerDock={footer}`.
+     */
+    renderLayout?: (layout: RecordFormLayout) => ReactNode;
     /** Set false to leave out the iOS bar with Previous, Next and Done. */
     keyboardToolbar?: boolean;
     /** Turns off saving and says why, such as "Files are still uploading." */
@@ -44,4 +63,4 @@ export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Rea
     /** More controls above the buttons, such as a `FileField`. */
     children?: ReactNode;
 };
-export declare const RecordForm: <Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>>({ onCancel, submitLabel, cancelLabel, onAiFill, aiFill, renderField, columns, scrollRef, scrollEnabled, footerSlot, keyboardToolbar, waitingFor, children, form: givenForm, onSubmit, styles: slotStyles, style, ...options }: RecordFormProps<Schema, TValues>) => import("react").JSX.Element;
+export declare const RecordForm: <Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>>({ onCancel, submitLabel, cancelLabel, onAiFill, aiFill, renderField, columns, scrollRef, scrollEnabled, footerSlot, pinnedFooter, renderLayout, keyboardToolbar, waitingFor, children, form: givenForm, onSubmit, styles: slotStyles, style, ...options }: RecordFormProps<Schema, TValues>) => string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;

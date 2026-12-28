@@ -11,6 +11,7 @@ import {
 } from "../hooks/useRecordForm";
 import { keyboardScrollProps } from "../keyboard/keyboard";
 import { KeyboardToolbar } from "../keyboard/KeyboardToolbar";
+import { KeyboardStickyFooter } from "../keyboard/KeyboardStickyFooter";
 import { useFocusChain } from "../keyboard/useFocusChain";
 import { useResponsive } from "../platform/useResponsive";
 import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
@@ -22,21 +23,33 @@ import { Badge } from "./Badge";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { Collapsible } from "./Collapsible";
-import { DateField } from "./DateField";
-import { Input, TextArea } from "./Input";
+import { getClearedNames } from "./fieldOrder";
 import { ActionRow } from "./overlayParts";
-import type {
-  RecordFormDraft,
-  RecordFormField,
-  RecordFormFieldRenderProps,
-  RecordFormInput,
-  RecordFormSchema,
+import { FormControl } from "./RecordFormControl";
+import { RecordFormRows } from "./RecordFormRows";
+import {
+  applyFormMode,
+  areValuesEqual,
+  getRows,
+  isFieldVisible,
+  type RecordFormDraft,
+  type RecordFormField,
+  type RecordFormFieldRenderProps,
+  type RecordFormInput,
+  type RecordFormSchema,
 } from "./recordFormModel";
 import { ResponsiveGrid, type GridColumns } from "./ResponsiveGrid";
-import { Select } from "./Select";
-import { Switch } from "./Switch";
 import { Text } from "./Text";
-import { TimeField } from "./TimeField";
+
+/** The parts of a form, to place yourself. */
+export type RecordFormLayout = {
+  /** The fields. Put them where they scroll. */
+  body: ReactNode;
+  /** Messages about saving, `footerSlot` and the buttons. */
+  footer: ReactNode;
+  isDirty: boolean;
+  isSubmitting: boolean;
+};
 
 export type RecordFormProps<
   Schema extends RecordFormSchema,
@@ -83,6 +96,16 @@ export type RecordFormProps<
     scrollEnabled?: boolean;
     /** Extra content rendered in the footer alongside the submit/cancel actions. */
     footerSlot?: ReactNode;
+    /**
+     * Keeps the buttons in view below the fields, which scroll. The form then fills
+     * its parent, which needs a height.
+     */
+    pinnedFooter?: boolean;
+    /**
+     * Places the fields and the footer yourself, such as in a `Drawer` or `Dialog`
+     * with `footerDock={footer}`.
+     */
+    renderLayout?: (layout: RecordFormLayout) => ReactNode;
     /** Set false to leave out the iOS bar with Previous, Next and Done. */
     keyboardToolbar?: boolean;
     /** Turns off saving and says why, such as "Files are still uploading." */
@@ -95,9 +118,18 @@ export type RecordFormProps<
 const noSubmit = () => undefined;
 
 /** Fields someone types in. Pickers, switches and custom fields skip the text chain. */
-const isTextField = <Name extends string>(field: RecordFormField<Name>) =>
-  field.kind !== "custom" &&
-  !["select", "switch", "date", "time"].includes(field.type);
+const isTextField = (field: RecordFormField) =>
+  field.kind === "money" ||
+  (field.kind === undefined &&
+    ["text", "email", "number", "textarea"].includes(field.type));
+
+/** One stop for the keyboard. A row's field is known by its path. */
+const toChainField = (field: RecordFormField, name: string) => ({
+  name,
+  disabled: field.disabled,
+  multiline: field.kind === undefined && field.type === "textarea",
+  isText: isTextField(field),
+});
 
 const hasPreviousValue = (value: unknown): boolean =>
   value !== undefined &&
@@ -119,6 +151,8 @@ export const RecordForm = <
   scrollRef,
   scrollEnabled,
   footerSlot,
+  pinnedFooter = false,
+  renderLayout,
   keyboardToolbar = true,
   waitingFor,
   children,
@@ -137,14 +171,29 @@ export const RecordForm = <
   const ownForm = useRecordForm<Schema, TValues>({ ...options, onSubmit });
   const form = givenForm ?? ownForm;
   const { mode: aiFillMode, mapValue, ...aiFillBarProps } = aiFill ?? {};
+  const mode = options.mode ?? form.mode ?? "create";
+  const fields = applyFormMode(options.fields, mode);
+  const visibleFields = fields.filter((field) =>
+    isFieldVisible(field, form.draft),
+  );
   const ai = useAiFormFill<Name, RecordFormDraft<TValues>>({
-    fields: options.fields,
+    fields,
     values: form.draft,
     onChange: form.setValue,
     onAiFill,
     mapValue,
     mode: aiFillMode,
+    defaultValues: form.seededValues,
   });
+  // Nobody can accept a suggestion on a field that another answer took away.
+  const lostSuggestion = fields.find(
+    ({ name }) =>
+      ai.proposals[name] !== undefined &&
+      !visibleFields.some((field) => field.name === name),
+  )?.name;
+  useEffect(() => {
+    if (lostSuggestion !== undefined) ai.undoField(lostSuggestion);
+  }, [lostSuggestion]);
   const prevResetCount = useRef(form.resetCount);
   useEffect(() => {
     if (form.resetCount === prevResetCount.current) return;
@@ -155,22 +204,45 @@ export const RecordForm = <
   const needsReview = ai.pendingCount > 0;
   const submit = () => {
     if (needsReview || ai.isFilling || waitingFor) return;
-    void form.handleSubmit({ onInvalid: (name) => chain.focus(name) });
+    void form.handleSubmit({
+      onInvalid: (name, path) => chain.focus(path ?? name),
+    });
   };
-  const chain = useFocusChain({
-    fields: options.fields.map((field) => ({
-      name: field.name,
-      disabled: field.disabled,
-      multiline: field.kind !== "custom" && field.type === "textarea",
-      isText: isTextField(field),
-    })),
+  const chain = useFocusChain<string>({
+    fields: visibleFields.flatMap((field) =>
+      field.kind === "rows"
+        ? getRows(form.draft[field.name]).flatMap((_row, index) =>
+            field.fields.map((inner) => ({
+              ...toChainField(inner, `${field.name}.${index}.${inner.name}`),
+              disabled: field.disabled || inner.disabled,
+            })),
+          )
+        : [toChainField(field, field.name)],
+    ),
     onDone: submit,
     // With a real keyboard, Enter submits a form and Tab moves on.
     moveOnReturn: touch,
   });
+  const change = (name: Name, value: unknown) => {
+    if (!areValuesEqual(form.draft[name], value))
+      // The form clears these, so what was in them no longer counts.
+      for (const dependent of getClearedNames(fields, name) as Name[]) {
+        ai.acceptField(dependent);
+        ai.unmarkUserEdited(dependent);
+      }
+    // Typing over a suggestion makes it the person's own value.
+    ai.markUserEdited(name);
+    ai.acceptField(name);
+    form.setValue(name, value);
+  };
 
   const renderFormField = (field: RecordFormField<Name>) => {
     const proposal = ai.proposals[field.name];
+    const isLocked = form.isSubmitting || field.disabled === true;
+    const note =
+      typeof field.note === "function"
+        ? field.note(form.draft, mode)
+        : field.note;
     return (
       <View
         key={field.name}
@@ -188,21 +260,42 @@ export const RecordForm = <
           ],
         )}
       >
-        <FormControl
-          field={field}
-          draft={form.draft}
-          error={form.errors[field.name]}
-          disabled={form.isSubmitting || field.disabled === true}
-          renderField={renderField}
-          onChange={(value) => {
-            // Typing over a suggestion makes it the person's own value.
-            ai.markUserEdited(field.name);
-            ai.acceptField(field.name);
-            form.setValue(field.name, value);
-          }}
-          onBlur={() => form.blurField(field.name)}
-          inputProps={chain.getInputProps(field.name)}
-        />
+        {field.kind === "rows" ? (
+          <RecordFormRows
+            field={field}
+            value={form.draft[field.name]}
+            errors={form.errors}
+            disabled={isLocked}
+            mode={mode}
+            renderField={renderField as RenderAnyField}
+            onChange={(rows) => change(field.name, rows)}
+            // The form keeps messages by path, such as "lines.0.amount".
+            onBlur={(path) => form.blurField(path as Name)}
+            getInputProps={chain.getInputProps}
+            slot={slot}
+          />
+        ) : (
+          <FormControl
+            field={field}
+            draft={form.draft}
+            error={form.errors[field.name]}
+            disabled={isLocked}
+            renderField={renderField}
+            onChange={(value) => change(field.name, value)}
+            onBlur={() => form.blurField(field.name)}
+            inputProps={chain.getInputProps(field.name)}
+          />
+        )}
+        {note && (
+          <Text
+            variant="caption"
+            tone="muted"
+            style={slot("note", styles.note)}
+            testID={`note-${field.name}`}
+          >
+            {note}
+          </Text>
+        )}
         <Collapsible
           open={proposal !== undefined}
           gap={proposal ? spacing.sm : 0}
@@ -223,12 +316,12 @@ export const RecordForm = <
   };
 
   const renderFields = () => {
-    if (!columns) return options.fields.map(renderFormField);
+    if (!columns) return visibleFields.map(renderFormField);
     const runs: (
       | { full: true; field: RecordFormField<Name> }
       | { full: false; fields: RecordFormField<Name>[] }
     )[] = [];
-    for (const field of options.fields) {
+    for (const field of visibleFields) {
       const prev = runs.at(-1);
       if (field.fullWidth) runs.push({ full: true, field });
       else if (prev && !prev.full) prev.fields.push(field);
@@ -276,7 +369,7 @@ export const RecordForm = <
     </ActionRow>
   );
 
-  const body = (
+  const content = (
     <>
       {onAiFill && (
         <AiFillBar {...aiFillBarProps} fill={ai} disabled={form.isSubmitting} />
@@ -284,6 +377,10 @@ export const RecordForm = <
       {renderFields()}
       {children}
       {keyboardToolbar && <KeyboardToolbar {...chain.getToolbarProps()} />}
+    </>
+  );
+  const footer = (
+    <>
       <Collapsible open={Boolean(form.submitError)} gap={gap} unmountOnCollapse>
         {form.submitError && <Banner tone="danger" title={form.submitError} />}
       </Collapsible>
@@ -317,8 +414,21 @@ export const RecordForm = <
       )}
     </>
   );
+  const plainForm = (inner: ReactNode) => (
+    <View role="form" style={slot("root", styles.form, style)}>
+      {inner}
+    </View>
+  );
 
-  if (scrollRef !== undefined || scrollEnabled !== undefined) {
+  if (renderLayout)
+    return renderLayout({
+      body: plainForm(content),
+      footer: <View style={styles.footerStack}>{footer}</View>,
+      isDirty: form.isDirty,
+      isSubmitting: form.isSubmitting,
+    });
+
+  if (pinnedFooter || scrollRef !== undefined || scrollEnabled !== undefined)
     return (
       <View role="form" style={slot("root", styles.scrollRoot, style)}>
         <ScrollView
@@ -326,20 +436,33 @@ export const RecordForm = <
           ref={scrollRef}
           scrollEnabled={scrollEnabled ?? true}
           style={styles.scrollBody}
-          contentContainerStyle={styles.form}
+          contentContainerStyle={[
+            styles.form,
+            pinnedFooter && styles.scrollPinned,
+          ]}
         >
-          {body}
+          {content}
+          {!pinnedFooter && footer}
         </ScrollView>
+        {pinnedFooter && (
+          <KeyboardStickyFooter
+            style={slot("pinnedFooter", [styles.pinned, styles.footerStack])}
+          >
+            {footer}
+          </KeyboardStickyFooter>
+        )}
       </View>
     );
-  }
 
-  return (
-    <View role="form" style={slot("root", styles.form, style)}>
-      {body}
-    </View>
+  return plainForm(
+    <>
+      {content}
+      {footer}
+    </>,
   );
 };
+
+type RenderAnyField = (props: RecordFormFieldRenderProps) => ReactNode;
 
 const SuggestionRow = <Name extends string>({
   field,
@@ -406,149 +529,6 @@ const SuggestionRow = <Name extends string>({
   );
 };
 
-const FormControl = <
-  Name extends string,
-  TValues extends Readonly<Record<string, unknown>>,
->({
-  field,
-  draft,
-  error,
-  disabled,
-  renderField,
-  onChange,
-  onBlur,
-  inputProps,
-}: {
-  field: RecordFormField<Name>;
-  draft: RecordFormDraft<TValues>;
-  error: string | undefined;
-  disabled: boolean;
-  renderField?: (props: RecordFormFieldRenderProps<Name, TValues>) => ReactNode;
-  onChange: (value: unknown) => void;
-  onBlur: () => void;
-  /** Focus order and return key, for the text controls. */
-  inputProps: ReturnType<ReturnType<typeof useFocusChain>["getInputProps"]>;
-}) => {
-  const styles = useStyles();
-  const value = draft[field.name];
-  if (field.kind === "custom") {
-    const renderer = field.renderField ?? renderField;
-    return renderer
-      ? renderer({ field, value, onChange, onBlur, error, disabled, draft })
-      : null;
-  }
-  const text = typeof value === "string" ? value : "";
-  const shared = {
-    label: field.label,
-    helperText: field.helperText,
-    required: field.required,
-    error,
-    disabled,
-  };
-  const testID = `field-${field.name}`;
-  switch (field.type) {
-    case "switch":
-      return (
-        <Switch
-          label={field.label}
-          description={field.helperText}
-          value={value === true}
-          onValueChange={onChange}
-          disabled={disabled}
-          testID={testID}
-        />
-      );
-    case "select":
-      return (
-        <Select
-          {...shared}
-          options={field.options}
-          value={text === "" ? null : text}
-          onValueChange={onChange}
-          onClose={onBlur}
-          placeholder={field.placeholder}
-          searchable={field.searchable}
-          testID={testID}
-        />
-      );
-    case "date":
-      return (
-        <DateField
-          {...shared}
-          value={text === "" ? null : text}
-          onValueChange={(next) => onChange(next ?? "")}
-          onClose={onBlur}
-          placeholder={field.placeholder}
-          min={field.min}
-          max={field.max}
-          today={field.today}
-          stepper={field.stepper}
-          clearable={!field.required}
-          testID={testID}
-        />
-      );
-    case "time":
-      return (
-        <TimeField
-          {...shared}
-          value={text === "" ? null : text}
-          onValueChange={(next) => onChange(next ?? "")}
-          onClose={onBlur}
-          placeholder={field.placeholder}
-          min={field.min}
-          max={field.max}
-          stepMinutes={field.stepMinutes}
-          clearable={!field.required}
-          testID={testID}
-        />
-      );
-    case "textarea":
-      return (
-        <TextArea
-          {...shared}
-          {...inputProps}
-          value={text}
-          onChangeText={onChange}
-          onBlur={onBlur}
-          placeholder={field.placeholder}
-          rows={field.rows}
-          testID={testID}
-        />
-      );
-    case "text":
-    case "email":
-    case "number":
-      return (
-        <Input
-          {...shared}
-          {...inputProps}
-          value={text}
-          onChangeText={onChange}
-          onBlur={onBlur}
-          placeholder={field.placeholder}
-          tabular={field.type === "number"}
-          inputMode={
-            field.type === "number"
-              ? "decimal"
-              : field.type === "email"
-                ? "email"
-                : "text"
-          }
-          autoCapitalize={field.type === "email" ? "none" : "sentences"}
-          autoComplete={field.type === "email" ? "email" : "off"}
-          leftSlot={
-            field.type === "number" && field.prefix ? (
-              <Text tone="subtle" style={styles.prefix}>
-                {field.prefix}
-              </Text>
-            ) : undefined
-          }
-          testID={testID}
-        />
-      );
-  }
-};
-
 const useStyles = createThemedStyles(({ colors, density, radii, spacing }) => ({
   scrollRoot: { alignSelf: "stretch", flex: 1, minHeight: 0 },
   scrollBody: { flex: 1, minHeight: 0 },
@@ -597,5 +577,8 @@ const useStyles = createThemedStyles(({ colors, density, radii, spacing }) => ({
   footerNarrow: { alignSelf: "stretch", gap: spacing.md },
   footerSlot: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   actionsTrailing: { marginLeft: "auto" },
-  prefix: { fontSize: 14 },
+  scrollPinned: { paddingBottom: spacing.lg },
+  note: { marginTop: spacing.xs },
+  pinned: { paddingHorizontal: 0 },
+  footerStack: { gap: getDensityScale(density).space(spacing.md) },
 }));

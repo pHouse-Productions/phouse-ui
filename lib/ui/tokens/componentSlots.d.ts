@@ -496,8 +496,13 @@ export type ComponentSlots = {
         fieldSuggested: ViewStyle;
         /** The badge, reason and buttons under a suggested field. */
         suggestion: ViewStyle;
+        note: TextStyle;
+        /** One row of a `rows` field. */
+        row: ViewStyle;
         actions: ViewStyle;
         footer: ViewStyle;
+        /** The bar around the footer with `pinnedFooter`. */
+        pinnedFooter: ViewStyle;
     };
     RecordTable: {
         root: ViewStyle;

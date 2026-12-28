@@ -27,7 +27,7 @@ export type UseOperationFormOptions<
   Result,
 > = Pick<
   UseRecordFormOptions<Schema>,
-  "schema" | "fields" | "initialValues"
+  "schema" | "fields" | "initialValues" | "defaultDraft" | "mode"
 > & {
   /** Your server call. It gets parsed, typed values. */
   mutationFn: (values: RecordFormOutput<Schema>) => Promise<Result>;
@@ -63,6 +63,8 @@ export const useOperationForm = <Schema extends RecordFormSchema, Result>({
   schema,
   fields,
   initialValues,
+  defaultDraft,
+  mode,
   mutationFn,
   onSuccess,
   invalidateKeys = [],
@@ -116,6 +118,8 @@ export const useOperationForm = <Schema extends RecordFormSchema, Result>({
     schema,
     fields,
     initialValues,
+    defaultDraft,
+    mode,
     resetOnSubmit: resetOnSuccess,
     onSubmit: async (values) => {
       setServerErrors(noErrors);
@@ -156,10 +160,15 @@ export const useOperationForm = <Schema extends RecordFormSchema, Result>({
 
   const state: RecordFormState<Schema> = {
     ...form,
-    setValue: (name: Name, value) => {
-      form.setValue(name, value);
-      setServerErrors(({ fields: { [name]: _settled, ...rest } }) => ({
-        fields: rest,
+    setValue: (name: Name, value, options) => {
+      form.setValue(name, value, options);
+      // Also what the server said about its rows, such as "lines.0.amount".
+      setServerErrors((current) => ({
+        fields: Object.fromEntries(
+          Object.entries(current.fields).filter(
+            ([key]) => key !== name && !key.startsWith(`${name}.`),
+          ),
+        ),
       }));
     },
     errors: { ...form.errors, ...serverErrors.fields },

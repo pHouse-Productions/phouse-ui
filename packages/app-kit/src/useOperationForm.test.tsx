@@ -86,6 +86,28 @@ const alerts = () =>
   );
 
 describe("useOperationForm", () => {
+  it("passes defaults and the mode on to the form", () => {
+    const locked: typeof fields = [
+      { name: "site", label: "Site", type: "text", disabledOnEdit: true },
+    ];
+    renderApp(<Screen fields={locked} defaultDraft={{ site: "Harbor" }} />);
+    expect(field().value).toBe("Harbor");
+    expect(field().hasAttribute("readonly")).toBe(false);
+    renderApp(
+      <Screen
+        fields={locked}
+        mode="edit"
+        initialValues={{ site: "Alder" }}
+        defaultDraft={{ site: "Harbor" }}
+      />,
+    );
+    const [, edited] = document.querySelectorAll<HTMLInputElement>(
+      '[data-testid="field-site"]',
+    );
+    expect(edited?.value).toBe("Alder");
+    expect(edited?.hasAttribute("readonly")).toBe(true);
+  });
+
   it("checks, saves once, starts over and tells the screen", async () => {
     const onSuccess = vi.fn();
     const { client } = renderApp(
@@ -161,6 +183,48 @@ describe("useOperationForm", () => {
     expect(alerts()).toEqual([]);
     await submit();
     expect(mutationFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears the server's messages about rows when the rows change", async () => {
+    const schema = z.object({
+      lines: z.array(z.object({ amount: z.string() })),
+      linesNote: z.string(),
+    });
+    let rows: OperationForm<typeof schema, string> | undefined;
+    const Rows = () => {
+      rows = useOperationForm<typeof schema, string>({
+        schema,
+        fields: [
+          {
+            name: "lines",
+            label: "Lines",
+            kind: "rows",
+            fields: [{ name: "amount", label: "Amount", type: "text" }],
+          },
+          { name: "linesNote", label: "Note", type: "text" },
+        ],
+        initialValues: { lines: [{ amount: "9" }] },
+        mutationFn: () =>
+          Promise.reject(
+            Object.assign(new Error("Invalid"), {
+              fieldErrors: {
+                "lines.0.amount": ["Too high"],
+                linesNote: ["Too short"],
+              },
+            }),
+          ),
+      });
+      return null;
+    };
+    renderApp(<Rows />);
+    await act(async () => void (await rows?.submit()));
+    await wait();
+    expect(rows?.form.errors).toEqual({
+      "lines.0.amount": "Too high",
+      linesNote: "Too short",
+    });
+    act(() => rows?.form.setValue("lines", [{ amount: "5" }]));
+    expect(rows?.form.errors).toEqual({ linesNote: "Too short" });
   });
 
   it("shows other server errors in their own words", async () => {

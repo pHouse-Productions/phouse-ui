@@ -1,5 +1,18 @@
 type OrderedField = { name: string; after?: string | readonly string[] };
 
+/**
+ * The fields a form clears when this one changes. A locked field keeps its value,
+ * because nobody could fill it in again, and so does what depends on it alone.
+ */
+export const getClearedNames = (
+  fields: readonly (OrderedField & { disabled?: boolean })[],
+  name: string,
+): string[] =>
+  getDependentNames(
+    fields.filter(({ disabled }) => !disabled),
+    name,
+  );
+
 const getParents = ({ after }: OrderedField): readonly string[] =>
   after === undefined ? [] : typeof after === "string" ? [after] : after;
 
