@@ -104,7 +104,7 @@ export { areValuesEqual, createDraft, validateDraft, type RecordFormCustomField,
 export { ResponsiveGrid, resolveColumns, useOwnWidth, type GridColumns, type ResponsiveGridProps, } from "./components/ResponsiveGrid.js";
 export { FilterBar, type FilterBarProps } from "./components/FilterBar.js";
 export { SearchableFilter, type SearchableFilterProps, type SearchableFilterSelection, } from "./components/SearchableFilter.js";
-export { getFacetRange, getFilterChips, matchesFacets, matchesSearch, setFacetRange, setFacetValues, toggleFacet, type FacetSelection, type FilterChip, type FilterFacet, type AsyncOptionFacet, type AsyncOptionSource, type DateRangeFacet, type ToggleFacet, type FilterOption, type KnownOptions, type OptionFacet, } from "./components/filterModel.js";
+export { getFacetRange, getFilterChips, matchesFacets, getDefaultSelection, matchesSearch, setFacetRange, setFacetValues, toggleFacet, type FacetSelection, type FilterChip, type FilterFacet, type AsyncOptionFacet, type AsyncOptionSource, type DateRangeFacet, type ToggleFacet, type FilterOption, type KnownOptions, type OptionFacet, } from "./components/filterModel.js";
 export { RecordDetailView, type DetailAction, type DetailBadge, type DetailMetadata, type DetailTab, type RecordDetailViewProps, } from "./components/RecordDetailView.js";
 export { ActivityTimeline, type ActivityItem, type ActivityTimelineProps, } from "./components/ActivityTimeline.js";
 export { AiFillBar, type AiFillBarOptions, type AiFillBarProps, } from "./components/AiFillBar.js";

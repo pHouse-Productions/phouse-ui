@@ -1,4 +1,5 @@
-import type { SlotResolver } from "../theme/slots.js";
+import { type StyleProp } from "react-native";
+import type { ComponentSlots } from "../tokens/componentSlots.js";
 export type Breadcrumb = {
     label: string;
     onPress?: () => void;
@@ -8,7 +9,9 @@ export type Breadcrumb = {
      */
     href?: string;
 };
-type Slot = SlotResolver<"ScreenHeader">;
+type CrumbSlot = "breadcrumbs" | "breadcrumb" | "breadcrumbCurrent";
+/** Any header with these slots fits: a screen's or a record's. */
+type Slot = <Name extends CrumbSlot>(slot: Name | readonly (Name | false)[], base?: StyleProp<ComponentSlots["ScreenHeader"][Name]>) => StyleProp<ComponentSlots["ScreenHeader"][Name]>;
 /** Where a screen sits, from the top. */
 export declare const Breadcrumbs: ({ items, slot, }: {
     items: readonly Breadcrumb[];

@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useDisclosure } from "../hooks/useDisclosure";
 import {
@@ -21,12 +22,13 @@ import {
   useFilterBarContext,
 } from "./filterBarContext";
 import { FilterChip, ToggleChip } from "./filterChipParts";
-import type {
-  AsyncOptionFacet,
-  DateRangeFacet,
-  FilterFacet,
-  OptionFacet,
-  ToggleFacet,
+import {
+  getDefaultValues,
+  type AsyncOptionFacet,
+  type DateRangeFacet,
+  type FilterFacet,
+  type OptionFacet,
+  type ToggleFacet,
 } from "./filterModel";
 import { FilterPills } from "./FilterPills";
 import { FilterSearch } from "./FilterSearch";
@@ -79,6 +81,11 @@ export type FilterBarProps<Row> = SlotProps<"FilterBar"> & {
   trayLabel?: string;
   /** Matching records, shown on the phone tray's button. */
   resultCount?: number;
+  /**
+   * Your own buttons at the end of the toolbar, such as "New" and an `ActionMenu`. On
+   * phones they share one line with the search, so prefer an `IconButton` there.
+   */
+  actions?: ReactNode;
 } & (
     | (UseFilterBarOptions<Row> & { filters?: undefined })
     | {
@@ -103,6 +110,7 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
     chipLayout,
     trayLabel,
     resultCount,
+    actions,
     styles: slotStyles,
     style,
   } = props;
@@ -114,6 +122,7 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
   const chipRowInset = useChipRowInset();
   const { isCompact } = useBreakpoint();
   const { width, onLayout } = useOwnWidth();
+  const [actionsWidth, setActionsWidth] = useState(0);
   const controls = useListControls(filters.controls);
   const isPills = presentation === "pills";
   const hasTray = isCompact && !isPills;
@@ -133,8 +142,11 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
     labels: chipFacets.map(({ label }) => label),
     hasDisplay: controls.display !== null,
     hasRefresh: controls.refresh !== null,
+    actionsWidth: actions ? actionsWidth : 0,
     chipLayout,
   });
+  const hasTools =
+    !hasTray && (controls.display !== null || controls.refresh !== null);
   const showsChipLine = activeFilters === "chips" || hasTray;
   const hasTrayContent =
     filters.facets.length > pinnedFacets.length ||
@@ -206,13 +218,29 @@ export const FilterBar = <Row,>(props: FilterBarProps<Row>) => {
               {clearAll}
             </Presence>
           )}
-          {!hasTray && (controls.display || controls.refresh) && (
+          {hasTools && (
             <View style={styles.tools}>
               <TableTools
                 display={controls.display}
                 refresh={isCompact ? null : controls.refresh}
                 narrow={narrowTools}
               />
+            </View>
+          )}
+          {actions && (
+            <View
+              role="group"
+              aria-label="List actions"
+              style={slot("actions", [
+                styles.actions,
+                !hasTools && styles.tools,
+              ])}
+              onLayout={({ nativeEvent }) =>
+                setActionsWidth(nativeEvent.layout.width)
+              }
+              testID="filter-actions"
+            >
+              {actions}
             </View>
           )}
         </View>
@@ -321,6 +349,7 @@ const FacetChip = <Row,>({
     type: _type,
     multiple: _many,
     pinned: _pinned,
+    defaultValue: _normal,
     ...rest
   } = facet;
   return (
@@ -415,6 +444,8 @@ const FacetPills = <Row,>({ facet }: { facet: OptionFacet<Row> }) => {
         <FilterPills
           aria-label={label}
           options={options}
+          // With a normal choice, no choice at all is not on offer.
+          allLabel={getDefaultValues(facet).length > 0 ? null : undefined}
           value={values[0] ?? null}
           onValueChange={(next) => filters.setFacet(key, next)}
         />
@@ -431,6 +462,12 @@ const useStyles = createThemedStyles(({ spacing }) => ({
   searchNarrow: { flex: 1, minWidth: 0 },
   searchWide: { flexBasis: 200, flexGrow: 1, maxWidth: 360, minWidth: 200 },
   tools: { marginLeft: "auto" },
+  actions: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexShrink: 0,
+    gap: spacing.sm,
+  },
   rangePopover: { padding: spacing.sm },
   pillRow: { alignItems: "center", flexDirection: "row", gap: spacing.md },
   chips: {

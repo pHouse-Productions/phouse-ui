@@ -30,32 +30,37 @@ import { DiscardDialog } from "./DiscardDialog";
 import {
   Backdrop,
   leaving,
-  OverlayFooter,
+  OverlayDock,
   OverlayHeader,
+  type PanelDockProps,
 } from "./overlayParts";
 import { useDiscardGuard, type DiscardGuardProps } from "./useDiscardGuard";
 
 /** What a sheet or side panel draws, once something else decides when it closes. */
-export type PlainPanelProps = SlotProps<"BottomSheet"> & {
-  visible: boolean;
-  onClose: () => void;
-  title: string;
-  description?: string;
-  /** Sits under the title, for a status badge or key figure. */
-  headerAccessory?: ReactNode;
-  children: ReactNode;
-  footer?: ReactNode;
-  /** Set false when the content brings its own scrolling list. */
-  scrollable?: boolean;
-  /** Set true when the content draws its own title and close button. */
-  hideHeader?: boolean;
-  /** `full` makes a bottom sheet fill the screen. A side panel always does. */
-  size?: "content" | "full";
-  /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
-  dismissKeyboardOnOpen?: boolean;
-  /** Links the panel to its trigger. Pass `useDisclosure().id`. */
-  id?: string;
-};
+export type PlainPanelProps = SlotProps<"BottomSheet"> &
+  PanelDockProps & {
+    visible: boolean;
+    onClose: () => void;
+    title: string;
+    description?: string;
+    /** Sits under the title, for a status badge or key figure. */
+    headerAccessory?: ReactNode;
+    children: ReactNode;
+    footer?: ReactNode;
+    /**
+     * Set false when the content brings its own scrolling list. `scrollRef` and
+     * `scrollEnabled` then have nothing to act on.
+     */
+    scrollable?: boolean;
+    /** Set true when the content draws its own title and close button. */
+    hideHeader?: boolean;
+    /** `full` makes a bottom sheet fill the screen. A side panel always does. */
+    size?: "content" | "full";
+    /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
+    dismissKeyboardOnOpen?: boolean;
+    /** Links the panel to its trigger. Pass `useDisclosure().id`. */
+    id?: string;
+  };
 export type PanelProps = PlainPanelProps & DiscardGuardProps;
 
 const dismissDistance = 96;
@@ -100,6 +105,10 @@ const Sheet = ({
   headerAccessory,
   children,
   footer,
+  noticeTray,
+  footerDock,
+  scrollRef,
+  scrollEnabled = true,
   scrollable = true,
   hideHeader = false,
   size = "content",
@@ -228,6 +237,8 @@ const Sheet = ({
             <KeyboardFrameContext.Provider value={movingKeyboardFrame}>
               {scrollable ? (
                 <ScrollView
+                  ref={scrollRef}
+                  scrollEnabled={scrollEnabled}
                   style={[styles.body, full && styles.full]}
                   contentContainerStyle={slot("body", styles.bodyContent)}
                   {...keyboardScrollProps}
@@ -240,7 +251,13 @@ const Sheet = ({
                 </View>
               )}
             </KeyboardFrameContext.Provider>
-            {footer && <OverlayFooter slot={slot}>{footer}</OverlayFooter>}
+            <OverlayDock
+              footer={footer}
+              noticeTray={noticeTray}
+              footerDock={footerDock}
+              slot={slot}
+              name="drawer"
+            />
           </View>
         </Animated.View>
       </KeyboardAvoidingView>

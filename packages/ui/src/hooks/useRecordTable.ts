@@ -207,10 +207,11 @@ export const useRecordTable = <Row>({
       filters.some((filter) => selection[filter.key] != null),
     /** Clears the search and every filter. The sort stays. */
     resetFilters: () => {
-      filterState?.clearAll();
       setOwnSearch("");
       setSelection({});
       onResetFilters?.();
+      // Last, because it knows which filters go back to a `defaultValue`.
+      filterState?.clearAll();
     },
   };
 };

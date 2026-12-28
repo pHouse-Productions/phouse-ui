@@ -41,12 +41,7 @@ import {
   type PlainPanelProps,
 } from "./BottomSheet";
 import { ExpandButton } from "./drawerExpand";
-import {
-  Backdrop,
-  leaving,
-  OverlayFooter,
-  OverlayHeader,
-} from "./overlayParts";
+import { Backdrop, leaving, OverlayDock, OverlayHeader } from "./overlayParts";
 import { Presence } from "./Presence";
 
 const drawerWidth = 460;
@@ -162,6 +157,8 @@ const DrawerBody = ({
         <KeyboardFrameContext.Provider value={movingKeyboardFrame}>
           {plain.scrollable !== false ? (
             <ScrollView
+              ref={plain.scrollRef}
+              scrollEnabled={plain.scrollEnabled ?? true}
               style={styles.body}
               contentContainerStyle={slot("body", styles.bodyContent)}
               {...keyboardScrollProps}
@@ -173,9 +170,13 @@ const DrawerBody = ({
           )}
         </KeyboardFrameContext.Provider>
       </DrawerFrameContext.Provider>
-      {plain.footer && (
-        <OverlayFooter slot={slot}>{plain.footer}</OverlayFooter>
-      )}
+      <OverlayDock
+        footer={plain.footer}
+        noticeTray={plain.noticeTray}
+        footerDock={plain.footerDock}
+        slot={slot}
+        name="drawer"
+      />
     </>
   );
 };

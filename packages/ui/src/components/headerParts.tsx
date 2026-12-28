@@ -1,12 +1,22 @@
 import Sparkles from "lucide-react-native/icons/sparkles";
 import { useEffect, useEffectEvent, useRef } from "react";
-import type { StyleProp, TextInstance, ViewStyle } from "react-native";
+import {
+  Pressable,
+  type StyleProp,
+  type TextInstance,
+  type TextStyle,
+  type ViewStyle,
+} from "react-native";
+import { useFocusRing, useInteraction } from "../platform/useInteraction";
+import { useResponsive } from "../platform/useResponsive";
 import { toElement } from "../platform/web";
+import { createThemedStyles } from "../theme/ThemeProvider";
 import type { ControlSize } from "../tokens/scales";
 import type { HeaderAction } from "./actionModel";
 import { Button } from "./Button";
 import { IconButton } from "./IconButton";
-import { Heading, type HeadingProps } from "./Text";
+import { getLinkProps, type LinkTarget } from "./linkProps";
+import { Heading, Text, type HeadingProps } from "./Text";
 
 export type AiHeaderAction = Omit<HeaderAction, "priority" | "destructive">;
 
@@ -92,3 +102,59 @@ export const HeaderTitle = ({
 
 const titleBase = { flexShrink: 1 } as const;
 const titleClamped = { minWidth: 0 } as const;
+
+/** Plain words, or a link to what they name, such as the record's client. */
+export const HeaderSubtitle = ({
+  children,
+  lines,
+  slot,
+  base,
+  testID,
+  ...target
+}: LinkTarget & {
+  children: string;
+  lines?: number;
+  slot: (
+    slot: readonly ("subtitle" | "subtitleLink" | false)[],
+    base: StyleProp<TextStyle>,
+  ) => StyleProp<TextStyle>;
+  base: StyleProp<TextStyle>;
+  testID: string;
+}) => {
+  const styles = useStyles();
+  const { touch } = useResponsive();
+  const { hovered, pressed, focusVisible, interactionProps } = useInteraction();
+  const focusRing = useFocusRing(focusVisible);
+  const link = getLinkProps(target);
+  const words = (
+    <Text
+      tone={link ? "accent" : "muted"}
+      numberOfLines={lines}
+      style={slot(
+        ["subtitle", link !== undefined && "subtitleLink"],
+        [base, link && (hovered || pressed) && styles.underlined],
+      )}
+    >
+      {children}
+    </Text>
+  );
+  if (!link) return words;
+  return (
+    <Pressable
+      {...interactionProps}
+      {...link}
+      aria-label={children}
+      style={[styles.link, touch && styles.linkTouch, focusRing]}
+      testID={testID}
+    >
+      {words}
+    </Pressable>
+  );
+};
+
+const useStyles = createThemedStyles(({ radii }) => ({
+  link: { alignSelf: "flex-start", borderRadius: radii.sm, maxWidth: "100%" },
+  // The press area reaches into the space around the words, so they stay in place.
+  linkTouch: { marginVertical: -12, paddingVertical: 12 },
+  underlined: { textDecorationLine: "underline" },
+}));

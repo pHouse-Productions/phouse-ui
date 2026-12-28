@@ -1,6 +1,8 @@
 import { useState } from "react";
 import {
   getChosenOptions,
+  getDefaultSelection,
+  getDefaultValues,
   getFacetRange,
   getFilterChips,
   matchesFacets,
@@ -27,6 +29,7 @@ export type UseFilterBarOptions<Row> = {
   onSearchChange?: (search: string) => void;
   /** Controls the chosen values, for example from the URL. */
   selection?: FacetSelection;
+  /** Wins over the `defaultValue` of a facet. */
   defaultSelection?: FacetSelection;
   onSelectionChange?: (selection: FacetSelection) => void;
   /**
@@ -43,7 +46,7 @@ export const useFilterBar = <Row = unknown>({
   defaultSearch = "",
   onSearchChange,
   selection: controlledSelection,
-  defaultSelection = {},
+  defaultSelection,
   onSelectionChange,
   searchText,
 }: UseFilterBarOptions<Row>) => {
@@ -54,9 +57,20 @@ export const useFilterBar = <Row = unknown>({
   );
   const [selection, setSelection] = useControllableState(
     controlledSelection,
-    defaultSelection,
+    { ...getDefaultSelection(facets), ...defaultSelection },
     onSelectionChange,
   );
+  /** An emptied facet goes back to its `defaultValue`, if it has one. */
+  const setValues = (key: string, values: readonly string[]) =>
+    setSelection(
+      setFacetValues(
+        selection,
+        key,
+        values.length > 0
+          ? values
+          : getDefaultValues(facets.find((facet) => facet.key === key)),
+      ),
+    );
   // An async list drops its options at the next search. Their names stay here.
   const [known, setKnown] = useState<KnownOptions>({});
   const remember = (key: string, options: readonly FilterOption[]) => {
@@ -94,12 +108,9 @@ export const useFilterBar = <Row = unknown>({
       options: readonly FilterOption[] = [],
     ) => {
       remember(key, options);
-      setSelection(
-        setFacetValues(
-          selection,
-          key,
-          value === null ? [] : typeof value === "string" ? [value] : value,
-        ),
+      setValues(
+        key,
+        value === null ? [] : typeof value === "string" ? [value] : value,
       );
     },
     /** A facet's chosen values with their names. */
@@ -119,7 +130,7 @@ export const useFilterBar = <Row = unknown>({
           key,
           (facet.options ?? []).filter((option) => option.value === value),
         );
-      setSelection(toggleFacet(selection, facet, value));
+      setValues(key, toggleFacet(selection, facet, value)[key] ?? []);
     },
     /** Whether a `toggle` facet is on. */
     isToggled: (key: string): boolean =>
@@ -135,23 +146,20 @@ export const useFilterBar = <Row = unknown>({
     /** One removable chip per chosen value. */
     chips,
     removeFilter: (chip: Pick<FilterChip, "facetKey" | "value">) =>
-      setSelection(
-        setFacetValues(
-          selection,
-          chip.facetKey,
-          (selection[chip.facetKey] ?? []).filter(
-            (value) => value !== chip.value,
-          ),
+      setValues(
+        chip.facetKey,
+        (selection[chip.facetKey] ?? []).filter(
+          (value) => value !== chip.value,
         ),
       ),
-    /** How many values are chosen. The search does not count. */
+    /** How many values are chosen. The search and a `defaultValue` do not count. */
     activeCount: chips.length,
     /** A search or a filter is on. */
     isActive: chips.length > 0 || search.trim() !== "",
-    /** Clears the search and every filter. */
+    /** Clears the search, and every filter back to its `defaultValue` or to none. */
     clearAll: () => {
       setSearch("");
-      setSelection({});
+      setSelection(getDefaultSelection(facets));
       setClearCount((count) => count + 1);
     },
     /**

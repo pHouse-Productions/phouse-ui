@@ -23,6 +23,13 @@ export type OptionFacet<Row = unknown> = FacetBase & {
     /** Several choices at once. A row then needs to match any of them. */
     multiple?: boolean;
     /**
+     * The normal choice of a single-choice filter, such as "Active". The filter starts on
+     * it and clears back to it, and while there it does not count as active. Give people
+     * who want everything an option for it, whose value every row holds. With `multiple` it
+     * does nothing.
+     */
+    defaultValue?: string;
+    /**
      * A field to search the options. By default a list with more than 7 has one.
      * Pills never do.
      */
@@ -59,6 +66,13 @@ export type AsyncOptionFacet<Row = unknown> = FacetBase & AsyncOptionSource & {
     type: "async";
     /** Several choices at once. A row then needs to match any of them. */
     multiple?: boolean;
+    /**
+     * The normal choice of a single-choice filter, such as "Active". The filter starts on
+     * it and clears back to it, and while there it does not count as active. Give people
+     * who want everything an option for it, whose value every row holds. With `multiple` it
+     * does nothing.
+     */
+    defaultValue?: string;
     /** What a row holds. A server table never calls it. */
     value: (row: Row) => string | readonly string[];
 };
@@ -107,9 +121,16 @@ export declare const getFacetRange: (selection: FacetSelection, key: string) => 
 export declare const setFacetRange: (selection: FacetSelection, key: string, range: DateRangeValue) => FacetSelection;
 /** Adds or removes a value. A single-choice facet swaps to the new value. */
 export declare const toggleFacet: (selection: FacetSelection, facet: Pick<OptionFacet, "key" | "multiple">, value: string) => FacetSelection;
+/** The value a filter clears back to, as a list. Most filters clear to nothing. */
+export declare const getDefaultValues: <Row>(facet: FilterFacet<Row> | undefined) => readonly string[];
+/** What every filter is at before anyone changes one, and after "Clear all". */
+export declare const getDefaultSelection: <Row>(facets: readonly FilterFacet<Row>[]) => FacetSelection;
+/** The filter is on its `defaultValue`, so it does not count as active. */
+export declare const isAtDefault: <Row>(facet: FilterFacet<Row>, selection: FacetSelection) => boolean;
 /**
  * Removable chips in the order the facets and options are listed. `known` names
- * the values that an async facet does not list now.
+ * the values that an async facet does not list now. A facet at its `defaultValue` has
+ * none.
  */
 export declare const getFilterChips: <Row>(facets: readonly FilterFacet<Row>[], selection: FacetSelection, known?: KnownOptions) => FilterChip[];
 /** The chosen values of one facet with their names. */

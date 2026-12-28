@@ -13,6 +13,7 @@ import {
   ScreenHeader,
   Text,
   UIProvider,
+  type RecordDetailViewProps,
 } from "../index";
 import {
   getRole,
@@ -501,5 +502,79 @@ describe("RecordDetailView compact mobile header", () => {
         configurable: true,
       });
     }
+  });
+});
+
+describe("linked subtitle and breadcrumbs", () => {
+  it("links a ScreenHeader subtitle, and leaves plain ones as text", () => {
+    const onSubtitlePress = vi.fn();
+    const header = (props: object) =>
+      app(<ScreenHeader title="Return" subtitle="Mill Row Ltd" {...props} />);
+    const { rerender } = render(header({}));
+    expect(queryTestId("header-subtitle-link")).toBeNull();
+    rerender(header({ subtitleHref: "/clients/7" }));
+    expect(getRole("link", "Mill Row Ltd").getAttribute("href")).toBe(
+      "/clients/7",
+    );
+    rerender(header({ onSubtitlePress }));
+    press(getRole("button", "Mill Row Ltd"));
+    expect(onSubtitlePress).toHaveBeenCalledOnce();
+  });
+
+  it("shows both on a RecordDetailView", () => {
+    const onSubtitlePress = vi.fn();
+    render(
+      app(
+        <RecordDetailView
+          title="Return"
+          subtitle="Mill Row Ltd"
+          subtitleHref="/clients/7"
+          onSubtitlePress={onSubtitlePress}
+          breadcrumbs={[{ label: "Work", href: "/work" }]}
+        />,
+      ),
+    );
+    press(getRole("link", "Mill Row Ltd"));
+    expect(onSubtitlePress).toHaveBeenCalledOnce();
+    expect(getRole("link", "Work").getAttribute("href")).toBe("/work");
+  });
+});
+
+describe("RecordDetailView tabs and errors", () => {
+  const view = (props: Partial<RecordDetailViewProps> = {}) =>
+    app(
+      <RecordDetailView
+        title="Return"
+        tabs={[
+          { value: "a", label: "Steps", badge: "2 of 5", content: "A body" },
+          { value: "b", label: "Files", count: 3, content: "B body" },
+        ]}
+        {...props}
+      />,
+    );
+  const panels = () => document.querySelectorAll('[role="tabpanel"]').length;
+
+  it("shows words or a number beside a tab", () => {
+    render(view());
+    expect(getRole("tab", "Steps, 2 of 5").textContent).toBe("Steps2 of 5");
+    expect(getRole("tab", "Files").textContent).toBe("Files3");
+  });
+
+  it("keeps visited tabs mounted unless told not to", () => {
+    const { rerender } = render(view());
+    press(getRole("tab", "Files"));
+    expect(panels()).toBe(2);
+    rerender(view({ unmountInactiveTabs: true }));
+    expect(panels()).toBe(1);
+    expect(document.body.textContent).toContain("B body");
+  });
+
+  it("offers another try only with onRetry", () => {
+    const onRetry = vi.fn();
+    const { rerender } = render(view({ error: "It did not load" }));
+    expect(queryTestId("detail-retry")).toBeNull();
+    rerender(view({ error: "It did not load", onRetry }));
+    press(getTestId("detail-retry"));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 });

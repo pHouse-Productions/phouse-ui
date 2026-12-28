@@ -18,6 +18,11 @@ export type FilterOptionsProps = SearchableFilterSelection & FilterListOptions &
     label: string;
     /** Adds "Select all", for a short list that needs no server. */
     selectAll?: boolean;
+    /**
+     * The choice is the filter's normal one. It shows without the look of an active
+     * filter, and there is nothing to clear.
+     */
+    atDefault?: boolean;
 };
 export type SearchableFilterProps = SlotProps<"SearchableFilter"> & FilterOptionsProps & {
     /** Shown before the label. */
@@ -275,6 +280,7 @@ export declare const useFilterOptions: (props: FilterOptionsProps) => {
         searchPlaceholder: string | undefined;
         emptyText: string | undefined;
         createLabel: ((query: string) => string) | undefined;
+        canClear: boolean;
         onSelectAll: (() => void) | undefined;
     };
 };

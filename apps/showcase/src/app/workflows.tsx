@@ -6,6 +6,7 @@ import {
   createThemedStyles,
   FilterBar,
   HitlActionCard,
+  IconButton,
   Input,
   RecordDetailView,
   RecordTable,
@@ -22,6 +23,7 @@ import {
 import Copy from "lucide-react-native/icons/copy";
 import MessageSquareText from "lucide-react-native/icons/message-square-text";
 import Pencil from "lucide-react-native/icons/pencil";
+import Plus from "lucide-react-native/icons/plus";
 import Printer from "lucide-react-native/icons/printer";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
@@ -163,7 +165,12 @@ const WorkflowsAndAi = () => {
             value: formatCurrency(jobs.reduce((s, j) => s + j.quote, 0)),
             tone: "accent",
           },
-          { label: "Shown", value: `${matchCount} / ${jobs.length}` },
+          {
+            label: "Shown",
+            value: `${matchCount} / ${jobs.length}`,
+            hint: "Show all jobs",
+            onPress: filters.clearAll,
+          },
         ]}
       />
 
@@ -172,6 +179,15 @@ const WorkflowsAndAi = () => {
           filters={filters}
           searchPlaceholder="Search jobs"
           resultCount={matchCount}
+          actions={
+            <IconButton
+              icon={Plus}
+              aria-label="New job"
+              variant="primary"
+              size="toolbar"
+              onPress={() => toast.show({ title: "New job (demo only)" })}
+            />
+          }
         />
         <RecordTable
           aria-label="Jobs"

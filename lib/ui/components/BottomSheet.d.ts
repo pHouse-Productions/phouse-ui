@@ -1,8 +1,9 @@
 import { type ReactNode } from "react";
 import { type SlotProps } from "../theme/slots.js";
+import { type PanelDockProps } from "./overlayParts.js";
 import { type DiscardGuardProps } from "./useDiscardGuard.js";
 /** What a sheet or side panel draws, once something else decides when it closes. */
-export type PlainPanelProps = SlotProps<"BottomSheet"> & {
+export type PlainPanelProps = SlotProps<"BottomSheet"> & PanelDockProps & {
     visible: boolean;
     onClose: () => void;
     title: string;
@@ -11,7 +12,10 @@ export type PlainPanelProps = SlotProps<"BottomSheet"> & {
     headerAccessory?: ReactNode;
     children: ReactNode;
     footer?: ReactNode;
-    /** Set false when the content brings its own scrolling list. */
+    /**
+     * Set false when the content brings its own scrolling list. `scrollRef` and
+     * `scrollEnabled` then have nothing to act on.
+     */
     scrollable?: boolean;
     /** Set true when the content draws its own title and close button. */
     hideHeader?: boolean;

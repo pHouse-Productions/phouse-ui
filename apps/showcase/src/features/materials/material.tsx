@@ -153,8 +153,12 @@ export const materialFacets: FilterFacet<Material>[] = [
     key: "unit",
     label: "Unit",
     icon: Ruler,
-    options: ["m", "ea", "m²"].map((value) => ({ value, label: value })),
-    value: (material) => material.unit,
+    defaultValue: "all",
+    options: [
+      { value: "all", label: "All units" },
+      ...["m", "ea", "m²"].map((value) => ({ value, label: value })),
+    ],
+    value: (material) => [material.unit, "all"],
   },
   {
     key: "needed",

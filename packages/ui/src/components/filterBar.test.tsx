@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-import { act, useState } from "react";
+import { act, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import {
   FilterBar,
+  RecordTable,
+  Text,
   UIProvider,
   useFilterBar,
   type FacetSelection,
@@ -12,7 +14,13 @@ import {
   type FilterOption,
 } from "../index";
 import { hermesMissing, removeGlobals } from "../testing/globals";
-import { getRole, getTestId, queryTestId, wait } from "../testing/queries";
+import {
+  getRole,
+  getTestId,
+  queryRole,
+  queryTestId,
+  wait,
+} from "../testing/queries";
 import {
   press,
   pressKey,
@@ -385,5 +393,133 @@ describe("the search field over slow state", () => {
     expect(field).toHaveProperty("value", "do");
     await wait(30);
     expect(field).toHaveProperty("value", "do");
+  });
+});
+
+describe("a filter with a defaultValue", () => {
+  type Item = { status: string };
+  const status: FilterFacet<Item> = {
+    key: "status",
+    label: "Status",
+    defaultValue: "active",
+    options: [
+      { value: "active", label: "Active" },
+      { value: "closed", label: "Closed" },
+      { value: "all", label: "Everything" },
+    ],
+    value: (item) => [item.status, "all"],
+  };
+  const items: Item[] = [{ status: "active" }, { status: "closed" }];
+  const show = (props: Partial<FilterBarProps<Item>> = {}) => {
+    const seen: { state?: ReturnType<typeof useFilterBar<Item>> } = {};
+    const Host = () => {
+      const filters = useFilterBar<Item>({ facets: [status] });
+      seen.state = filters;
+      return (
+        <UIProvider reducedMotion>
+          <FilterBar {...(props as object)} filters={filters} />
+        </UIProvider>
+      );
+    };
+    render(<Host />);
+    return () => {
+      if (!seen.state) throw new Error("Nothing rendered.");
+      return seen.state;
+    };
+  };
+
+  it("filters from the start without counting as active", async () => {
+    const state = show();
+    expect(state().filterRows(items)).toEqual([{ status: "active" }]);
+    expect(state().activeCount).toBe(0);
+    expect(state().isActive).toBe(false);
+    expect(getTestId("filter-status").textContent).toBe("Status: Active");
+    expect(queryTestId("filter-status-clear")).toBeNull();
+    expect(queryTestId("filter-clear")).toBeNull();
+
+    await open("filter-status");
+    press(getRole("option", "Everything"));
+    expect(state().filterRows(items)).toHaveLength(2);
+    expect(state().activeCount).toBe(1);
+    press(getTestId("filter-status-clear"));
+    expect(state().selection).toEqual({ status: ["active"] });
+  });
+
+  it("clears back to it from every way out", () => {
+    const state = show();
+    const close = () => act(() => state().setFacet("status", "closed"));
+    for (const clear of [
+      () => state().clearAll(),
+      () => state().setFacet("status", null),
+      () => state().toggleFacetValue("status", "closed"),
+      () => state().removeFilter({ facetKey: "status", value: "closed" }),
+    ]) {
+      close();
+      expect(state().activeCount).toBe(1);
+      act(clear);
+      expect(state().selection).toEqual({ status: ["active"] });
+    }
+  });
+
+  it("has no count on the phone's button, and no All pill", () => {
+    setWindowWidth(390);
+    show();
+    expect(getTestId("filter-tray-open").getAttribute("aria-label")).toBe(
+      "Filters",
+    );
+    show({ presentation: "pills" });
+    expect(getRole("button", "Active").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(queryRole("button", "All")).toBeUndefined();
+  });
+
+  it("survives a table that clears its server state too", () => {
+    const Host = () => {
+      const [selection, setSelection] = useState<FacetSelection>({
+        status: ["closed"],
+      });
+      const filters = useFilterBar<Item>({
+        facets: [status],
+        selection,
+        onSelectionChange: setSelection,
+      });
+      return (
+        <UIProvider reducedMotion>
+          <FilterBar filters={filters} />
+          <RecordTable
+            aria-label="Items"
+            mode="server"
+            rows={[] as Item[]}
+            columns={[
+              { key: "s", header: "S", value: (item: Item) => item.status },
+            ]}
+            getRowId={(item) => item.status}
+            filterState={filters}
+            onResetFilters={() => setSelection({})}
+          />
+        </UIProvider>
+      );
+    };
+    render(<Host />);
+    press(getRole("button", "Clear search and filters"));
+    expect(getTestId("filter-status").textContent).toBe("Status: Active");
+  });
+});
+
+describe("toolbar actions", () => {
+  it.each([1280, 390])("sit last in the toolbar at %ipx", (width) => {
+    setWindowWidth(width);
+    const bar = (actions?: ReactNode) => (
+      <UIProvider>
+        <FilterBar<Job> facets={facets} actions={actions} />
+      </UIProvider>
+    );
+    const { rerender } = render(bar());
+    expect(queryTestId("filter-actions")).toBeNull();
+    rerender(bar(<Text>New job</Text>));
+    expect(getTestId("filter-toolbar").lastElementChild).toBe(
+      getTestId("filter-actions"),
+    );
   });
 });

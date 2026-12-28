@@ -40,11 +40,12 @@ import {
   useFilterBarContext,
 } from "./filterBarContext";
 import { describeChoices, summarizeChoices } from "./filterChipParts";
-import type {
-  AsyncOptionFacet,
-  FilterFacet,
-  OptionFacet,
-  ToggleFacet,
+import {
+  isAtDefault,
+  type AsyncOptionFacet,
+  type FilterFacet,
+  type OptionFacet,
+  type ToggleFacet,
 } from "./filterModel";
 import { FilterOptionList, needsSearch } from "./FilterOptionList";
 import { getFacetIcon, isPinned } from "./filterToolbar";
@@ -216,7 +217,8 @@ export const FilterTray = () => {
     facet !== undefined &&
     (facet.type === "dateRange" ||
       (facet.type !== "async" && !hasOwnClear(facet))) &&
-    (filters.selection[facet.key] ?? []).length > 0;
+    (filters.selection[facet.key] ?? []).length > 0 &&
+    !isAtDefault(facet, filters.selection);
   return (
     <>
       <TrayButton
@@ -439,7 +441,7 @@ const FacetRow = <Row,>({
       value={summary?.text ?? "Any"}
       more={summary?.more}
       description={range ?? describeChoices(chosen)}
-      active={summary !== null}
+      active={summary !== null && !isAtDefault(facet, filters.selection)}
       onPress={onPress}
       testID={`filter-row-${key}`}
     />
@@ -571,6 +573,7 @@ const FacetOptions = <Row,>({
     type: _type,
     multiple: _many,
     pinned: _pinned,
+    defaultValue: _normal,
     ...rest
   } = facet;
   const { listProps } = useFilterOptions({

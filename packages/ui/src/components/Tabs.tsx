@@ -24,6 +24,8 @@ export type TabItem<Value extends string> = {
   value: Value;
   label: string;
   count?: number;
+  /** A number or short words beside the label, such as "2 of 5". Wins over `count`. */
+  badge?: number | string;
 };
 
 export type TabsProps<Value extends string> = SlotProps<"Tabs"> & {
@@ -172,6 +174,9 @@ const Tab = <Value extends string>({
   tabIndex: 0 | -1;
 }) => {
   const { colors } = useTheme();
+  const { label, count, badge } = item;
+  const badgeValue = badge === "" ? undefined : badge;
+  const extra = badgeValue ?? count;
   const { hovered, focusVisible, interactionProps } = useInteraction();
   const focusRing = useFocusRing(focusVisible, -2);
   const transition = useCssTransition("color");
@@ -187,18 +192,18 @@ const Tab = <Value extends string>({
       {...interactionProps}
       {...roving}
       role="tab"
-      aria-label={item.label}
+      aria-label={badgeValue === undefined ? label : `${label}, ${badgeValue}`}
       aria-selected={selected}
       onPress={onPress}
       onLayout={(event) => onLayout(event.nativeEvent.layout)}
       style={[frameStyle, focusRing]}
     >
       <Text variant="label" style={labelStyle}>
-        {item.label}
+        {label}
       </Text>
-      {item.count !== undefined && (
+      {extra !== undefined && (
         <Text variant="caption" tone="subtle" tabular style={slot("count")}>
-          {item.count}
+          {extra}
         </Text>
       )}
     </Pressable>

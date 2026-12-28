@@ -1,11 +1,10 @@
-import { useRef, type ReactNode, type Ref } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   View,
-  type ScrollViewInstance,
   type ViewInstance,
 } from "react-native";
 import { keyboardScrollProps, useKeyboardVisible } from "../keyboard/keyboard";
@@ -25,43 +24,36 @@ import { getShadowStyle } from "../theme/shadowStyle";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { PageTheme } from "../theme/ThemeRegion";
 import { getDensityScale } from "../tokens/density";
-import { Collapsible } from "./Collapsible";
 import {
   Backdrop,
   leaving,
-  OverlayFooter,
+  OverlayDock,
   OverlayHeader,
+  type PanelDockProps,
 } from "./overlayParts";
 
-export type DialogPanelProps = SlotProps<"Dialog"> & {
-  visible: boolean;
-  onClose: () => void;
-  title: string;
-  description?: string;
-  children?: ReactNode;
-  /** Actions in reading order: secondary first, primary last. */
-  footer?: ReactNode;
-  /** Dismissible notice tray docked cleanly above the footer. */
-  noticeTray?: ReactNode;
-  /** Swappable non-modal docked composer or bar replacing the footer slot. */
-  footerDock?: ReactNode;
-  /** Ref forwarded to the dialog body ScrollView. */
-  scrollRef?: Ref<ScrollViewInstance>;
-  /** Set false while an embedded drawing or signature pad captures gestures. */
-  scrollEnabled?: boolean;
-  /**
-   * `full` covers the whole screen on phones. On wider screens it leaves a margin
-   * around it. Its height never follows its content.
-   */
-  size?: "sm" | "md" | "lg" | "full";
-  /** Blocks Escape, backdrop and close-button dismissal while work runs. */
-  busy?: boolean;
-  /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
-  dismissKeyboardOnOpen?: boolean;
-  role?: "dialog" | "alertdialog";
-  /** Links the panel to its trigger. Pass `useDisclosure().id`. */
-  id?: string;
-};
+export type DialogPanelProps = SlotProps<"Dialog"> &
+  PanelDockProps & {
+    visible: boolean;
+    onClose: () => void;
+    title: string;
+    description?: string;
+    children?: ReactNode;
+    /** Actions in reading order: secondary first, primary last. */
+    footer?: ReactNode;
+    /**
+     * `full` covers the whole screen on phones. On wider screens it leaves a margin
+     * around it. Its height never follows its content.
+     */
+    size?: "sm" | "md" | "lg" | "full";
+    /** Blocks Escape, backdrop and close-button dismissal while work runs. */
+    busy?: boolean;
+    /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
+    dismissKeyboardOnOpen?: boolean;
+    role?: "dialog" | "alertdialog";
+    /** Links the panel to its trigger. Pass `useDisclosure().id`. */
+    id?: string;
+  };
 
 const maxWidths = { sm: 440, md: 560, lg: 720, full: 1440 } as const;
 
@@ -203,26 +195,13 @@ const Panel = ({
                 </ScrollView>
               </KeyboardFrameContext.Provider>
             )}
-            <Collapsible open={Boolean(noticeTray)} unmountOnCollapse>
-              {noticeTray && (
-                <View
-                  style={slot("noticeTray", styles.noticeTray)}
-                  testID="dialog-notice-tray"
-                >
-                  {noticeTray}
-                </View>
-              )}
-            </Collapsible>
-            {footerDock ? (
-              <View
-                style={slot(["footer", "footerDock"], styles.footerDock)}
-                testID="dialog-footer-dock"
-              >
-                {footerDock}
-              </View>
-            ) : (
-              footer && <OverlayFooter slot={slot}>{footer}</OverlayFooter>
-            )}
+            <OverlayDock
+              footer={footer}
+              noticeTray={noticeTray}
+              footerDock={footerDock}
+              slot={slot}
+              name="dialog"
+            />
           </View>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -268,22 +247,6 @@ const useStyles = createThemedStyles(
     bodyContent: {
       paddingBottom: getDensityScale(density).space(spacing.xl),
       paddingHorizontal: getDensityScale(density).space(spacing.xl),
-    },
-    noticeTray: {
-      backgroundColor: colors.surfaceSubtle,
-      borderTopColor: colors.border,
-      borderTopWidth: borders.width,
-      flexShrink: 0,
-      paddingHorizontal: getDensityScale(density).space(spacing.xl),
-      paddingVertical: getDensityScale(density).space(spacing.md),
-    },
-    footerDock: {
-      alignSelf: "stretch",
-      borderTopColor: colors.border,
-      borderTopWidth: borders.width,
-      flexShrink: 0,
-      paddingHorizontal: getDensityScale(density).space(spacing.xl),
-      paddingVertical: getDensityScale(density).space(spacing.lg),
     },
   }),
 );

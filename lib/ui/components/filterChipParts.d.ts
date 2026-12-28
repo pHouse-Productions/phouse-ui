@@ -24,6 +24,8 @@ type FilterChipProps = {
     description: string;
     isOpen: boolean;
     triggerProps: PressableProps;
+    /** Shows the choice without the look of an active filter. */
+    atDefault?: boolean;
     /** Shows the clear button. It never opens the list. */
     onClear?: () => void;
     disabled?: boolean;
@@ -51,7 +53,7 @@ type FilterChipProps = {
  * The clear button sits beside the pressable words, because a button cannot hold
  * another one.
  */
-export declare const FilterChip: ({ label, icon, summary, description, isOpen, triggerProps, onClear, disabled, slot, style, testID, children, onClose, popoverSlot, panelSize, scrollable, hasDone, compact, }: FilterChipProps) => import("react").JSX.Element;
+export declare const FilterChip: ({ label, icon, summary, description, isOpen, triggerProps, atDefault, onClear, disabled, slot, style, testID, children, onClose, popoverSlot, panelSize, scrollable, hasDone, compact, }: FilterChipProps) => import("react").JSX.Element;
 /** A toolbar chip that is on or off. It opens nothing. */
 export declare const ToggleChip: ({ label, icon, isOn, onToggle, compact, slot, testID, }: {
     label: string;

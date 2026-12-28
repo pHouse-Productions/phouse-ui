@@ -47,6 +47,7 @@ export const fitToolbar = ({
   labels,
   hasDisplay,
   hasRefresh,
+  actionsWidth = 0,
   chipLayout = "auto",
 }: {
   width: number;
@@ -55,6 +56,8 @@ export const fitToolbar = ({
   labels: readonly string[];
   hasDisplay: boolean;
   hasRefresh: boolean;
+  /** What the app's own buttons take. */
+  actionsWidth?: number;
   chipLayout?: ChipLayout;
 }): ToolbarFit => {
   const room = (columns: number) =>
@@ -63,6 +66,7 @@ export const fitToolbar = ({
       ...labels.map((label) => chipChrome + label.length * letter),
       ...(hasDisplay ? [columns, viewRoom] : []),
       ...(hasRefresh ? [buttonRoom] : []),
+      ...(actionsWidth > 0 ? [actionsWidth] : []),
     ].reduce((sum, item) => sum + item + gap, -gap);
   return {
     narrowTools: room(columnsRoom.words) > width,

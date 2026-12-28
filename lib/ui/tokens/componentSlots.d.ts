@@ -73,7 +73,13 @@ type PanelSlots = {
     body: ViewStyle;
     footer: ViewStyle;
 };
-type SheetSlots = PanelSlots & {
+type DockSlots = {
+    /** Dismissible notice tray docked cleanly above the footer. */
+    noticeTray: ViewStyle;
+    /** Non-modal docked bar swapped into the footer slot. */
+    footerDock: ViewStyle;
+};
+type SheetSlots = PanelSlots & DockSlots & {
     handle: ViewStyle;
 };
 /**
@@ -121,6 +127,15 @@ export type ComponentSlots = {
         title: TextStyle;
         description: TextStyle;
         time: TextStyle;
+        /** The words of an item with `onPress` or `href`. */
+        link: ViewStyle;
+        linkHovered: ViewStyle;
+        linkPressed: ViewStyle;
+        /** What "Show details" opens. */
+        detail: ViewStyle;
+        /** One day: its heading and its events. */
+        group: ViewStyle;
+        groupTitle: TextStyle;
     };
     AiChatPanel: {
         /** The embedded panel. An overlay takes `Drawer` or `BottomSheet` slots. */
@@ -282,12 +297,7 @@ export type ComponentSlots = {
         boundLabel: TextStyle;
         boundValue: TextStyle;
     };
-    Dialog: PanelSlots & {
-        /** Dismissible notice tray docked cleanly above the footer. */
-        noticeTray: ViewStyle;
-        /** Non-modal docked bar swapped into the footer slot. */
-        footerDock: ViewStyle;
-    };
+    Dialog: PanelSlots & DockSlots;
     /** The side panel. On phones a drawer is a `BottomSheet`. */
     Drawer: SheetSlots;
     EmptyState: {
@@ -346,6 +356,8 @@ export type ComponentSlots = {
         chips: ViewStyle;
         chip: ViewStyle;
         chipLabel: TextStyle;
+        /** Around your own `actions`, at the end of the toolbar. */
+        actions: ViewStyle;
     };
     HitlActionCard: {
         root: ViewStyle;
@@ -448,8 +460,14 @@ export type ComponentSlots = {
     RecordDetailView: {
         root: ViewStyle;
         header: ViewStyle;
+        /** The way to this record, above the title. */
+        breadcrumbs: ViewStyle;
+        breadcrumb: TextStyle;
+        breadcrumbCurrent: TextStyle;
         title: TextStyle;
         subtitle: TextStyle;
+        /** On top of `subtitle`, when it is a link. */
+        subtitleLink: TextStyle;
         actions: ViewStyle;
         aiAction: ViewStyle;
         metadata: ViewStyle;
@@ -545,6 +563,8 @@ export type ComponentSlots = {
         backButton: ViewStyle;
         title: TextStyle;
         subtitle: TextStyle;
+        /** On top of `subtitle`, when it is a link. */
+        subtitleLink: TextStyle;
         badges: ViewStyle;
         actions: ViewStyle;
         aiAction: ViewStyle;
@@ -656,6 +676,9 @@ export type ComponentSlots = {
     StatStrip: {
         root: ViewStyle;
         item: ViewStyle;
+        /** A figure with `onPress` or `href`. */
+        itemHovered: ViewStyle;
+        itemPressed: ViewStyle;
         label: TextStyle;
         value: TextStyle;
         hint: TextStyle;

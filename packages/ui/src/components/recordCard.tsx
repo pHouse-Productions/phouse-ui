@@ -125,7 +125,8 @@ export const RecordCard = <Row,>({
   depth,
   onToggle,
   rowActions,
-}: RowProps<Row>) => {
+  rowActionsPlacement,
+}: RowProps<Row> & { rowActionsPlacement: "corner" | "inline" }) => {
   const styles = useStyles();
   const { pressed, focusVisible, interactionProps } = useInteraction();
   const focusRing = useFocusRing(focusVisible, -2);
@@ -280,7 +281,14 @@ export const RecordCard = <Row,>({
             <View style={styles.press}>{content}</View>
           )}
           {rowActions && (
-            <View style={slot("rowActions", styles.actions)}>
+            <View
+              style={slot(
+                "rowActions",
+                rowActionsPlacement === "inline"
+                  ? styles.actionsInline
+                  : styles.actions,
+              )}
+            >
               {rowActions(row)}
             </View>
           )}
@@ -369,6 +377,11 @@ const useStyles = createThemedStyles(
       },
       press: { flex: 1, gap: spacing.xs, minWidth: 0 },
       actions: { marginRight: -spacing.sm, marginTop: -spacing.sm },
+      actionsInline: {
+        alignSelf: "center",
+        flexShrink: 0,
+        marginLeft: spacing.sm,
+      },
       top: {
         alignItems: "center",
         flexDirection: "row",

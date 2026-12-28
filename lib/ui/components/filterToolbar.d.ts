@@ -20,12 +20,14 @@ export type ToolbarFit = {
  * is much less than the window. Buttons lose their words before chips do, and chips only
  * where there is no room to wrap.
  */
-export declare const fitToolbar: ({ width, hasSearch, labels, hasDisplay, hasRefresh, chipLayout, }: {
+export declare const fitToolbar: ({ width, hasSearch, labels, hasDisplay, hasRefresh, actionsWidth, chipLayout, }: {
     width: number;
     hasSearch: boolean;
     /** Labels of the chips. */
     labels: readonly string[];
     hasDisplay: boolean;
     hasRefresh: boolean;
+    /** What the app's own buttons take. */
+    actionsWidth?: number;
     chipLayout?: ChipLayout;
 }) => ToolbarFit;

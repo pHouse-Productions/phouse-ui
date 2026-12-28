@@ -1,10 +1,11 @@
 import X from "lucide-react-native/icons/x";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   Animated,
   Pressable,
   StyleSheet,
   View,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -14,10 +15,23 @@ import type { ComponentSlots } from "../tokens/componentSlots";
 import { getDensityScale } from "../tokens/density";
 import { createThemedStyles } from "../theme/ThemeProvider";
 import { FillButtonsContext } from "./Button";
+import { Collapsible } from "./Collapsible";
 import { IconButton } from "./IconButton";
 import { Heading, Text } from "./Text";
 
-type PanelSharedSlot = "header" | "title" | "description" | "footer";
+type PanelSharedSlot =
+  "header" | "title" | "description" | "footer" | "noticeTray" | "footerDock";
+
+export type PanelDockProps = {
+  /** Dismissible notice tray docked cleanly above the footer. */
+  noticeTray?: ReactNode;
+  /** Swappable non-modal docked composer or bar replacing the footer slot. */
+  footerDock?: ReactNode;
+  /** Ref forwarded to the panel's body ScrollView. */
+  scrollRef?: Ref<ScrollViewInstance>;
+  /** Set false while an embedded drawing or signature pad captures gestures. */
+  scrollEnabled?: boolean;
+};
 
 /**
  * The header and footer slots every panel shares. A panel's own `slot`
@@ -151,6 +165,46 @@ export const OverlayFooter = ({
   );
 };
 
+/** The end of a panel: the notice tray, then the dock or else the footer. */
+export const OverlayDock = ({
+  footer,
+  noticeTray,
+  footerDock,
+  slot,
+  name,
+}: Pick<PanelDockProps, "noticeTray" | "footerDock"> & {
+  footer?: ReactNode;
+  slot: PanelSlotResolver;
+  /** Starts the test ids, such as "dialog". */
+  name: string;
+}) => {
+  const styles = useStyles();
+  return (
+    <>
+      <Collapsible open={Boolean(noticeTray)} unmountOnCollapse>
+        {noticeTray && (
+          <View
+            style={slot("noticeTray", styles.noticeTray)}
+            testID={`${name}-notice-tray`}
+          >
+            {noticeTray}
+          </View>
+        )}
+      </Collapsible>
+      {footerDock ? (
+        <View
+          style={slot(["footer", "footerDock"], styles.footerDock)}
+          testID={`${name}-footer-dock`}
+        >
+          {footerDock}
+        </View>
+      ) : (
+        footer && <OverlayFooter slot={slot}>{footer}</OverlayFooter>
+      )}
+    </>
+  );
+};
+
 const useStyles = createThemedStyles(
   ({ borders, colors, density, spacing }) => ({
     backdrop: {
@@ -181,6 +235,22 @@ const useStyles = createThemedStyles(
     // Center the icon on the title line and align it with the content edge.
     close: { marginRight: -spacing.sm, marginTop: -spacing.xs },
     closeTouch: { marginRight: -14, marginTop: -10 },
+    noticeTray: {
+      backgroundColor: colors.surfaceSubtle,
+      borderTopColor: colors.border,
+      borderTopWidth: borders.width,
+      flexShrink: 0,
+      paddingHorizontal: getDensityScale(density).space(spacing.xl),
+      paddingVertical: getDensityScale(density).space(spacing.md),
+    },
+    footerDock: {
+      alignSelf: "stretch",
+      borderTopColor: colors.border,
+      borderTopWidth: borders.width,
+      flexShrink: 0,
+      paddingHorizontal: getDensityScale(density).space(spacing.xl),
+      paddingVertical: getDensityScale(density).space(spacing.lg),
+    },
     footer: {
       borderTopColor: colors.border,
       borderTopWidth: borders.width,

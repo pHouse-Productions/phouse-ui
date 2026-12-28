@@ -412,6 +412,7 @@ export {
   getFacetRange,
   getFilterChips,
   matchesFacets,
+  getDefaultSelection,
   matchesSearch,
   setFacetRange,
   setFacetValues,

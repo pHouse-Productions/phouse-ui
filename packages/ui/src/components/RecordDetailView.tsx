@@ -24,11 +24,13 @@ import { ActionMenu } from "./ActionMenu";
 import { orderActions, splitActions, type MenuAction } from "./actionModel";
 import { Badge, type BadgeProps } from "./Badge";
 import { Banner } from "./Banner";
+import { Breadcrumbs, type Breadcrumb } from "./Breadcrumbs";
 import { Button, type ButtonProps } from "./Button";
 import { useContentExpand } from "./drawerExpand";
 import { EmptyState } from "./EmptyState";
 import {
   AiActionButton,
+  HeaderSubtitle,
   HeaderTitle,
   type AiHeaderAction,
 } from "./headerParts";
@@ -75,6 +77,8 @@ export type DetailTab<Value extends string = string> = {
   value: Value;
   label: string;
   count?: number;
+  /** A number or short words beside the label, such as "2 of 5". Wins over `count`. */
+  badge?: number | string;
   content: ReactNode;
 };
 
@@ -84,6 +88,15 @@ export type RecordDetailViewProps<Tab extends string = string> =
     DrawerExpandProps & {
       title?: string;
       subtitle?: string;
+      /**
+       * Makes the subtitle a link, such as to the record's client. A real link on the web,
+       * where a plain click still runs `onSubtitlePress`. iOS and Android need
+       * `onSubtitlePress`.
+       */
+      subtitleHref?: string;
+      onSubtitlePress?: () => void;
+      /** The way to this record, above the title. Leave the record itself out. */
+      breadcrumbs?: readonly Breadcrumb[];
       status?: DetailBadge;
       badge?: DetailBadge;
       badges?: readonly DetailBadge[];
@@ -110,10 +123,17 @@ export type RecordDetailViewProps<Tab extends string = string> =
       tab?: Tab;
       defaultTab?: Tab;
       onTabChange?: (tab: Tab) => void;
+      /**
+       * Keeps only the open tab mounted. By default a visited tab stays, so an unsaved
+       * edit survives a look elsewhere.
+       */
+      unmountInactiveTabs?: boolean;
       loading?: boolean;
       missing?: boolean;
       missingMessage?: string;
       error?: string;
+      /** Adds a "Try again" button to the `error`. */
+      onRetry?: () => void;
       scrollRef?: Ref<ScrollViewInstance>;
       scrollEnabled?: boolean;
       /** Content above the tabs, or all of it when there are none. */
@@ -130,6 +150,9 @@ export type RecordDetailViewProps<Tab extends string = string> =
 export const RecordDetailView = <Tab extends string = string>({
   title = "",
   subtitle,
+  subtitleHref,
+  onSubtitlePress,
+  breadcrumbs = [],
   status,
   badge,
   badges = [],
@@ -146,10 +169,12 @@ export const RecordDetailView = <Tab extends string = string>({
   tab: controlledTab,
   defaultTab,
   onTabChange,
+  unmountInactiveTabs = false,
   loading = false,
   missing = false,
   missingMessage,
   error,
+  onRetry,
   scrollRef,
   scrollEnabled = true,
   children,
@@ -239,6 +264,9 @@ export const RecordDetailView = <Tab extends string = string>({
           ])}
           testID="detail-header"
         >
+          {breadcrumbs.length > 0 && (
+            <Breadcrumbs items={breadcrumbs} slot={slot} />
+          )}
           <View
             style={[styles.headerRow, !roomy && styles.headerRowCompact]}
             testID="detail-header-row"
@@ -362,9 +390,15 @@ export const RecordDetailView = <Tab extends string = string>({
           </View>
           {!roomy && badgeStrip}
           {subtitle && !loading && (
-            <Text tone="muted" style={slot("subtitle", styles.subtitle)}>
+            <HeaderSubtitle
+              href={subtitleHref}
+              onPress={onSubtitlePress}
+              slot={slot}
+              base={styles.subtitle}
+              testID="detail-subtitle-link"
+            >
               {subtitle}
-            </Text>
+            </HeaderSubtitle>
           )}
           {!isBlocked && hasHeaderExtra && (
             <View style={styles.headerExtra} testID="detail-header-extra">
@@ -389,7 +423,22 @@ export const RecordDetailView = <Tab extends string = string>({
               <View style={styles.intro}>
                 {error && (
                   <View testID="detail-error">
-                    <Banner tone="danger" title={error} />
+                    <Banner
+                      tone="danger"
+                      title={error}
+                      action={
+                        onRetry && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onPress={() => onRetry()}
+                            testID="detail-retry"
+                          >
+                            Try again
+                          </Button>
+                        )
+                      }
+                    />
                   </View>
                 )}
                 {metadata.length > 0 && (
@@ -416,7 +465,9 @@ export const RecordDetailView = <Tab extends string = string>({
               <View style={slot("body", styles.body)}>
                 {tabs
                   .filter(
-                    ({ value }) => value === active.value || visited.has(value),
+                    ({ value }) =>
+                      value === active.value ||
+                      (!unmountInactiveTabs && visited.has(value)),
                   )
                   .map(({ value, label, content }) => (
                     <TabPanel

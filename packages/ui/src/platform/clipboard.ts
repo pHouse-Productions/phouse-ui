@@ -1,6 +1,12 @@
 import { Platform } from "react-native";
 
 /**
+ * Whether trying to copy makes sense. A phone has no clipboard without a native module.
+ * A browser may still say no, which only shows once someone tries.
+ */
+export const hasClipboard = (): boolean => Platform.OS === "web";
+
+/**
  * Copies text in a browser. Resolves to false, and never throws, where there is
  * no clipboard: on a phone, on an insecure page, or without permission.
  */

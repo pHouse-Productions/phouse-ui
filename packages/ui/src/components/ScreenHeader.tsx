@@ -16,12 +16,12 @@ import { Breadcrumbs, type Breadcrumb } from "./Breadcrumbs";
 import { Button } from "./Button";
 import {
   AiActionButton,
+  HeaderSubtitle,
   HeaderTitle,
   type AiHeaderAction,
 } from "./headerParts";
 import { IconButton } from "./IconButton";
 import { useOwnWidth } from "./ResponsiveGrid";
-import { Text } from "./Text";
 
 type MaxSlots = { phone?: number; tablet?: number; desktop?: number };
 const defaultMaxSlots = { phone: 1, tablet: 3, desktop: 4 };
@@ -33,6 +33,13 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
   /** How many records there are, in a small badge beside the title. */
   count?: number;
   subtitle?: string;
+  /**
+   * Makes the subtitle a link, such as to the record's client. A real link on the web,
+   * where a plain click still runs `onSubtitlePress`. iOS and Android need
+   * `onSubtitlePress`.
+   */
+  subtitleHref?: string;
+  onSubtitlePress?: () => void;
   /**
    * What phones do with the subtitle. `line` (default) keeps it to one line, `full`
    * shows it all and `hidden` leaves it out.
@@ -94,6 +101,8 @@ const Header = ({
   titleNumberOfLines = 1,
   count,
   subtitle,
+  subtitleHref,
+  onSubtitlePress,
   phoneSubtitle = "line",
   announceSubtitle = false,
   leading,
@@ -137,16 +146,16 @@ const Header = ({
     </View>
   );
   const words = subtitle && !(isCompact && phoneSubtitle === "hidden") && (
-    <Text
-      tone="muted"
-      numberOfLines={isCompact && phoneSubtitle === "line" ? 1 : undefined}
-      style={slot("subtitle", [
-        styles.subtitle,
-        isCompact && styles.subtitleCompact,
-      ])}
+    <HeaderSubtitle
+      href={subtitleHref}
+      onPress={onSubtitlePress}
+      lines={isCompact && phoneSubtitle === "line" ? 1 : undefined}
+      slot={slot}
+      base={[styles.subtitle, isCompact && styles.subtitleCompact]}
+      testID="header-subtitle-link"
     >
       {subtitle}
-    </Text>
+    </HeaderSubtitle>
   );
 
   return (
