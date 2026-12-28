@@ -1,12 +1,12 @@
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { Fragment } from "react";
-import { Pressable, View, type GestureResponderEvent } from "react-native";
+import { Pressable, View, type StyleProp } from "react-native";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useResponsive } from "../platform/useResponsive";
-import { isWeb, webProps } from "../platform/web";
-import type { SlotResolver } from "../theme/slots";
+import { webProps } from "../platform/web";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
-import { opensElsewhere } from "./sideMenuModel";
+import type { ComponentSlots } from "../tokens/componentSlots";
+import { getLinkProps } from "./linkProps";
 import { Text } from "./Text";
 
 export type Breadcrumb = {
@@ -19,7 +19,12 @@ export type Breadcrumb = {
   href?: string;
 };
 
-type Slot = SlotResolver<"ScreenHeader">;
+type CrumbSlot = "breadcrumbs" | "breadcrumb" | "breadcrumbCurrent";
+/** Any header with these slots fits: a screen's or a record's. */
+type Slot = <Name extends CrumbSlot>(
+  slot: Name | readonly (Name | false)[],
+  base?: StyleProp<ComponentSlots["ScreenHeader"][Name]>,
+) => StyleProp<ComponentSlots["ScreenHeader"][Name]>;
 
 /** Where a screen sits, from the top. */
 export const Breadcrumbs = ({
@@ -70,19 +75,18 @@ const Crumb = ({
   const { touch } = useResponsive();
   const { hovered, focusVisible, interactionProps } = useInteraction();
   const focusRing = useFocusRing(focusVisible, 0);
-  const isLink = isWeb && Boolean(href);
-  const canPress = isLink || onPress !== undefined;
+  const link = getLinkProps({ href, onPress });
   const text = (
     <Text
       variant="caption"
-      tone={!canPress || hovered ? "default" : "muted"}
+      tone={!link || hovered ? "default" : "muted"}
       numberOfLines={1}
-      style={slot(["breadcrumb", !canPress && isLast && "breadcrumbCurrent"])}
+      style={slot(["breadcrumb", !link && isLast && "breadcrumbCurrent"])}
     >
       {label}
     </Text>
   );
-  if (!canPress)
+  if (!link)
     return (
       <View
         {...webProps({ "aria-current": isLast ? "page" : undefined })}
@@ -91,20 +95,11 @@ const Crumb = ({
         {text}
       </View>
     );
-  const press = (event: GestureResponderEvent) => {
-    if (isLink) {
-      if (!onPress || opensElsewhere(event as object)) return;
-      event.preventDefault();
-    }
-    onPress?.();
-  };
   return (
     <Pressable
       {...interactionProps}
-      {...(isLink ? { href } : {})}
-      role={isLink ? "link" : "button"}
+      {...link}
       aria-label={label}
-      onPress={press}
       style={[styles.crumb, touch && styles.crumbTouch, focusRing]}
     >
       {text}

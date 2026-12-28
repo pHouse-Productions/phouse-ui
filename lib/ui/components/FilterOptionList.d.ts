@@ -14,10 +14,12 @@ export type FilterListOptions = {
     createLabel?: (query: string) => string;
 };
 /** The search, the count and the options to tick, in a popover or a sheet. */
-export declare const FilterOptionList: ({ label, combobox, slot, searchable, searchPlaceholder, emptyText, createLabel, onSelectAll, }: FilterListOptions & {
+export declare const FilterOptionList: ({ label, combobox, slot, searchable, searchPlaceholder, emptyText, createLabel, canClear, onSelectAll, }: FilterListOptions & {
     label: string;
     combobox: ComboboxState;
     slot: SlotResolver<"SearchableFilter">;
+    /** Set false when clearing would change nothing. */
+    canClear?: boolean;
     /** Shows "Select all". */
     onSelectAll?: () => void;
 }) => import("react").JSX.Element;

@@ -128,6 +128,12 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> &
     activeRowId?: string | null;
     /** Buttons for one row, such as an `ActionMenu`. They never open the row. */
     rowActions?: (row: Row) => ReactNode;
+    /**
+     * Where a card puts `rowActions`. `corner` (default) tucks them into the top corner,
+     * past the card's padding. `inline` centers them at the end, inside the padding.
+     * Rows look the same with both.
+     */
+    rowActionsPlacement?: "corner" | "inline";
     /** Width of the `rowActions` column. Defaults to 44. */
     rowActionsWidth?: number;
     searchable?: boolean;
@@ -193,6 +199,7 @@ export const RecordTable = <Row,>({
   recordNoun,
   activeRowId = null,
   rowActions,
+  rowActionsPlacement = "corner",
   rowActionsWidth = 44,
   filterState,
   searchable = filterState === undefined,
@@ -501,7 +508,11 @@ export const RecordTable = <Row,>({
     Number(card.paddingHorizontal ?? card.padding ?? 0) +
     Number(card.borderLeftWidth ?? card.borderWidth ?? 0);
   const cards = visibleRows.map((row, index) => (
-    <RecordCard key={getRowId(row)} {...propsOf(row, index)} />
+    <RecordCard
+      key={getRowId(row)}
+      {...propsOf(row, index)}
+      rowActionsPlacement={rowActionsPlacement}
+    />
   ));
 
   return (

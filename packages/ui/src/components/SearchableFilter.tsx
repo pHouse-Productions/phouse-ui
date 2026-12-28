@@ -56,6 +56,11 @@ export type FilterOptionsProps = SearchableFilterSelection &
     label: string;
     /** Adds "Select all", for a short list that needs no server. */
     selectAll?: boolean;
+    /**
+     * The choice is the filter's normal one. It shows without the look of an active
+     * filter, and there is nothing to clear.
+     */
+    atDefault?: boolean;
   };
 
 export type SearchableFilterProps = SlotProps<"SearchableFilter"> &
@@ -130,6 +135,7 @@ export const useFilterOptions = (props: FilterOptionsProps) => {
       searchPlaceholder,
       emptyText,
       createLabel,
+      canClear: !props.atDefault,
       onSelectAll: canSelectAll
         ? () => {
             // During a search, "all" means what the search found.
@@ -154,6 +160,7 @@ export const SearchableFilter = (props: SearchableFilterProps) => {
     clearable = true,
     compact,
     disabled,
+    atDefault = false,
     testID,
     style,
   } = props;
@@ -174,7 +181,12 @@ export const SearchableFilter = (props: SearchableFilterProps) => {
         ...combobox.getTriggerProps(),
         ...webProps({ "aria-haspopup": "dialog", "aria-controls": undefined }),
       }}
-      onClear={clearable && values.length > 0 ? combobox.clear : undefined}
+      atDefault={atDefault}
+      onClear={
+        clearable && !atDefault && values.length > 0
+          ? combobox.clear
+          : undefined
+      }
       disabled={disabled}
       slot={slot}
       style={style}

@@ -34,11 +34,14 @@ export const FilterOptionList = ({
   searchPlaceholder = `Search ${label.toLowerCase()}`,
   emptyText,
   createLabel = (query) => `Create “${query}”`,
+  canClear = true,
   onSelectAll,
 }: FilterListOptions & {
   label: string;
   combobox: ComboboxState;
   slot: SlotResolver<"SearchableFilter">;
+  /** Set false when clearing would change nothing. */
+  canClear?: boolean;
   /** Shows "Select all". */
   onSelectAll?: () => void;
 }) => {
@@ -50,7 +53,7 @@ export const FilterOptionList = ({
   // A short list says it all by itself: a count above it would only push it down.
   const hasActions =
     onSelectAll !== undefined ||
-    (searchable && (multiple || values.length > 0));
+    (searchable && (multiple || (canClear && values.length > 0)));
   const hasMatches = options.length > pinnedCount;
   // Loading over a list that is there only turns a spinner in the search field.
   const showStatus =
@@ -123,7 +126,7 @@ export const FilterOptionList = ({
                   Select all
                 </Button>
               )}
-              {values.length > 0 && (
+              {canClear && values.length > 0 && (
                 <Button
                   size="sm"
                   variant="ghost"

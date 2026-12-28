@@ -65,6 +65,12 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTab
     activeRowId?: string | null;
     /** Buttons for one row, such as an `ActionMenu`. They never open the row. */
     rowActions?: (row: Row) => ReactNode;
+    /**
+     * Where a card puts `rowActions`. `corner` (default) tucks them into the top corner,
+     * past the card's padding. `inline` centers them at the end, inside the padding.
+     * Rows look the same with both.
+     */
+    rowActionsPlacement?: "corner" | "inline";
     /** Width of the `rowActions` column. Defaults to 44. */
     rowActionsWidth?: number;
     searchable?: boolean;
@@ -109,4 +115,4 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTab
  * pages `rows` itself. With `mode="server"` it shows `rows` as they are, and your
  * server does that work.
  */
-export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, getRowHref, getRowDepth, summaryRow, loadMoreError, onRetryLoadMore, footerLabel, footer: ownFooter, hideFooter, responsiveBy, recordNoun, activeRowId, rowActions, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;
+export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, getRowHref, getRowDepth, summaryRow, loadMoreError, onRetryLoadMore, footerLabel, footer: ownFooter, hideFooter, responsiveBy, recordNoun, activeRowId, rowActions, rowActionsPlacement, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;

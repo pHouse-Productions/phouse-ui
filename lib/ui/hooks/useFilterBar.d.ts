@@ -8,6 +8,7 @@ export type UseFilterBarOptions<Row> = {
     onSearchChange?: (search: string) => void;
     /** Controls the chosen values, for example from the URL. */
     selection?: FacetSelection;
+    /** Wins over the `defaultValue` of a facet. */
     defaultSelection?: FacetSelection;
     onSelectionChange?: (selection: FacetSelection) => void;
     /**
@@ -21,7 +22,9 @@ export declare const useFilterBar: <Row = unknown>({ facets, search: controlledS
     facets: readonly FilterFacet<Row>[];
     search: string;
     setSearch: (value: string) => void;
-    selection: Readonly<Record<string, readonly string[]>>;
+    selection: {
+        [x: string]: readonly string[];
+    };
     isSelected: (key: string, value: string) => boolean;
     /**
      * Replaces a facet's values. `null` clears it. `options` names the values of
@@ -41,11 +44,11 @@ export declare const useFilterBar: <Row = unknown>({ facets, search: controlledS
     /** One removable chip per chosen value. */
     chips: FilterChip[];
     removeFilter: (chip: Pick<FilterChip, "facetKey" | "value">) => void;
-    /** How many values are chosen. The search does not count. */
+    /** How many values are chosen. The search and a `defaultValue` do not count. */
     activeCount: number;
     /** A search or a filter is on. */
     isActive: boolean;
-    /** Clears the search and every filter. */
+    /** Clears the search, and every filter back to its `defaultValue` or to none. */
     clearAll: () => void;
     /**
      * Goes up with every `clearAll`, so a search field that waits before it

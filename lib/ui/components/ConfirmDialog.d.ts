@@ -15,6 +15,11 @@ type ConfirmDialogBaseProps = SlotProps<"ConfirmDialog"> & {
     children?: ReactNode;
     confirmLabel?: string;
     cancelLabel?: string;
+    /**
+     * Keeps the confirm button off until your own conditions are met, such as a reason
+     * being filled in. An acknowledgement still has to be ticked too.
+     */
+    confirmDisabled?: boolean;
     /** Your own request is running, such as a mutation's `isPending`. */
     loading?: boolean;
     /**

@@ -106,6 +106,7 @@ const MaterialList = () => {
         recordNoun="material"
         allowSortReset
         selectable
+        rowActionsPlacement="inline"
         rowActions={({ code, name }) => {
           const isStarred = starred.includes(code);
           return (

@@ -6,7 +6,8 @@ export type FilterPillsProps<Value extends string> = SlotProps<"FilterPills"> & 
         label: string;
         count?: number;
     }[];
-    allLabel?: string;
+    /** The first pill, which clears the choice. `null` leaves it out. */
+    allLabel?: string | null;
     /** Clicking the active pill clears the selection back to `null`. Defaults to false. */
     clearable?: boolean;
 } & ({

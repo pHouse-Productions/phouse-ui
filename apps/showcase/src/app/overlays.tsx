@@ -420,8 +420,16 @@ const OverlaysAndFeedback = () => {
         onClose={close}
         width={560}
         title="Lift plan, east pad"
-        description="Custom 560px width"
-        footer={<Button onPress={close}>Done</Button>}
+        description="Custom 560px width, with a notice and a docked note"
+        noticeTray={<Text variant="caption">Wind check due at 7:00 AM.</Text>}
+        footerDock={
+          <Input
+            aria-label="Lift note"
+            placeholder="Add a note for the crew…"
+            value={dockNote}
+            onChangeText={setDockNote}
+          />
+        }
         expandable
       >
         <DetailList details={liftDetails} />

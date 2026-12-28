@@ -17,6 +17,13 @@ export type ScreenHeaderProps = SlotProps<"ScreenHeader"> & {
     count?: number;
     subtitle?: string;
     /**
+     * Makes the subtitle a link, such as to the record's client. A real link on the web,
+     * where a plain click still runs `onSubtitlePress`. iOS and Android need
+     * `onSubtitlePress`.
+     */
+    subtitleHref?: string;
+    onSubtitlePress?: () => void;
+    /**
      * What phones do with the subtitle. `line` (default) keeps it to one line, `full`
      * shows it all and `hidden` leaves it out.
      */

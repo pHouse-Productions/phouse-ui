@@ -1,6 +1,7 @@
-import type { StyleProp, ViewStyle } from "react-native";
+import { type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import type { ControlSize } from "../tokens/scales.js";
 import type { HeaderAction } from "./actionModel.js";
+import { type LinkTarget } from "./linkProps.js";
 import { type HeadingProps } from "./Text.js";
 export type AiHeaderAction = Omit<HeaderAction, "priority" | "destructive">;
 /** Opens the assistant. Compact headers show only the icon. */
@@ -18,4 +19,12 @@ export declare const HeaderTitle: ({ level, lines, style, testID, children, }: {
     style?: HeadingProps["style"];
     testID: string;
     children: string;
+}) => import("react").JSX.Element;
+/** Plain words, or a link to what they name, such as the record's client. */
+export declare const HeaderSubtitle: ({ children, lines, slot, base, testID, ...target }: LinkTarget & {
+    children: string;
+    lines?: number;
+    slot: (slot: readonly ("subtitle" | "subtitleLink" | false)[], base: StyleProp<TextStyle>) => StyleProp<TextStyle>;
+    base: StyleProp<TextStyle>;
+    testID: string;
 }) => import("react").JSX.Element;

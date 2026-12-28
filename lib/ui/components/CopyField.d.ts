@@ -6,6 +6,11 @@ export type CopyFieldProps = SlotProps<"CopyField"> & FieldProps & {
     masked?: boolean;
     revealable?: boolean;
     defaultRevealed?: boolean;
+    /**
+     * Runs after the field's own try. Copy the value here where `copied` is false, such
+     * as with a phone's clipboard module, and return false when that fails too. On iOS and
+     * Android the Copy button only shows with this.
+     */
     onCopy?: (value: string, context: {
         copied: boolean;
     }) => void | boolean | Promise<void | boolean>;

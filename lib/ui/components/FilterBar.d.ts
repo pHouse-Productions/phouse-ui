@@ -1,3 +1,4 @@
+import { type ReactNode } from "react";
 import { type FilterBarState, type UseFilterBarOptions } from "../hooks/useFilterBar.js";
 import { type SlotProps } from "../theme/slots.js";
 import { type ChipLayout } from "./filterToolbar.js";
@@ -35,6 +36,11 @@ export type FilterBarProps<Row> = SlotProps<"FilterBar"> & {
     trayLabel?: string;
     /** Matching records, shown on the phone tray's button. */
     resultCount?: number;
+    /**
+     * Your own buttons at the end of the toolbar, such as "New" and an `ActionMenu`. On
+     * phones they share one line with the search, so prefer an `IconButton` there.
+     */
+    actions?: ReactNode;
 } & ((UseFilterBarOptions<Row> & {
     filters?: undefined;
 }) | {

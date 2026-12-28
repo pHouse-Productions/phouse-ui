@@ -2,7 +2,15 @@
 import { createRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
 import { describe, expect, it, vi } from "vitest";
-import { Button, Dialog, Input, Text, UIProvider } from "../index";
+import {
+  Button,
+  Dialog,
+  Drawer,
+  Input,
+  Text,
+  UIProvider,
+  type DrawerProps,
+} from "../index";
 import {
   getRole,
   getTestId,
@@ -10,7 +18,7 @@ import {
   queryTestId,
   wait,
 } from "../testing/queries";
-import { press, pressKey, render } from "../testing/render";
+import { press, pressKey, render, setWindowWidth } from "../testing/render";
 
 describe("Dialog noticeTray, footerDock, and scroll controls", () => {
   it("docks noticeTray above the footer and unmounts it on dismiss", async () => {
@@ -112,5 +120,51 @@ describe("Dialog noticeTray, footerDock, and scroll controls", () => {
     expect(
       queryRole("alertdialog", "Discard your changes?")?.textContent,
     ).toContain("Signature not saved.");
+  });
+});
+
+describe("Drawer has the same docks as Dialog", () => {
+  it.each([
+    ["side panel", 1280, false],
+    ["docked panel", 1280, true],
+    ["bottom sheet", 390, false],
+  ])("in a %s", async (_, width, docked) => {
+    setWindowWidth(width);
+    const scrollRef = createRef<ScrollViewInstance>();
+    const drawer = (props: Partial<DrawerProps> = {}) => (
+      <UIProvider reducedMotion>
+        <Drawer
+          visible
+          docked={docked}
+          onClose={vi.fn()}
+          title="Job"
+          scrollRef={scrollRef}
+          footer={<Button>Save</Button>}
+          {...props}
+        >
+          <Text>Body</Text>
+        </Drawer>
+      </UIProvider>
+    );
+    const { rerender } = render(drawer());
+    expect(queryTestId("drawer-notice-tray")).toBeNull();
+    expect(queryTestId("drawer-footer-dock")).toBeNull();
+    expect(getRole("button", "Save")).toBeTruthy();
+    const overflow = () =>
+      getComputedStyle(scrollRef.current as unknown as HTMLElement).overflowY;
+    expect(overflow()).toBe("auto");
+
+    rerender(
+      drawer({
+        noticeTray: <Text>Unsaved</Text>,
+        footerDock: <Text>Composer</Text>,
+        scrollEnabled: false,
+      }),
+    );
+    await wait(20);
+    expect(getTestId("drawer-notice-tray").textContent).toBe("Unsaved");
+    expect(getTestId("drawer-footer-dock").textContent).toBe("Composer");
+    expect(queryRole("button", "Save")).toBeUndefined();
+    expect(overflow()).toBe("hidden");
   });
 });

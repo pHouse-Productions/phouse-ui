@@ -5,7 +5,7 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useAsyncAction } from "../hooks/useAsyncAction";
-import { copyText } from "../platform/clipboard";
+import { copyText, hasClipboard } from "../platform/clipboard";
 import { useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { Button } from "./Button";
@@ -21,6 +21,11 @@ export type CopyFieldProps = SlotProps<"CopyField"> &
     masked?: boolean;
     revealable?: boolean;
     defaultRevealed?: boolean;
+    /**
+     * Runs after the field's own try. Copy the value here where `copied` is false, such
+     * as with a phone's clipboard module, and return false when that fails too. On iOS and
+     * Android the Copy button only shows with this.
+     */
     onCopy?: (
       value: string,
       context: { copied: boolean },
@@ -60,6 +65,7 @@ export const CopyField = ({
   const [revealed, setRevealed] = useState(defaultRevealed);
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copying = useAsyncAction();
+  const canCopy = hasClipboard() || onCopy !== undefined;
   const hidden = isMasked && !revealed;
   const id = (part: string) =>
     testID ? `${testID}-${part}` : `copy-field-${part}`;
@@ -105,29 +111,33 @@ export const CopyField = ({
           >
             {hidden ? "••••••••••••" : value}
           </Text>
-          <View style={slot("actions", styles.actions)}>
-            {canReveal && (
-              <IconButton
-                icon={revealed ? EyeOff : Eye}
-                size="sm"
-                variant="ghost"
-                aria-label={revealed ? "Hide value" : "Reveal value"}
-                pressed={revealed}
-                onPress={() => setRevealed((r) => !r)}
-                testID={id("reveal")}
-              />
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              leftIcon={state === "copied" ? Check : Copy}
-              onPress={() => void handleCopy()}
-              style={slot("copyButton")}
-              testID={id("copy")}
-            >
-              {state === "copied" ? copiedLabel : copyLabel}
-            </Button>
-          </View>
+          {(canReveal || canCopy) && (
+            <View style={slot("actions", styles.actions)}>
+              {canReveal && (
+                <IconButton
+                  icon={revealed ? EyeOff : Eye}
+                  size="sm"
+                  variant="ghost"
+                  aria-label={revealed ? "Hide value" : "Reveal value"}
+                  pressed={revealed}
+                  onPress={() => setRevealed((r) => !r)}
+                  testID={id("reveal")}
+                />
+              )}
+              {canCopy && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  leftIcon={state === "copied" ? Check : Copy}
+                  onPress={() => void handleCopy()}
+                  style={slot("copyButton")}
+                  testID={id("copy")}
+                >
+                  {state === "copied" ? copiedLabel : copyLabel}
+                </Button>
+              )}
+            </View>
+          )}
         </View>
         <Collapsible
           open={state === "failed"}

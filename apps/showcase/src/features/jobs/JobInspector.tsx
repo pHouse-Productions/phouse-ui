@@ -55,6 +55,8 @@ export const JobInspector = ({
       <RecordDetailView<JobTab>
         title={job.title}
         subtitle={`${job.id} at ${job.site}`}
+        onSubtitlePress={() => toast.show({ title: `${job.site} opened` })}
+        breadcrumbs={[{ label: "Jobs", onPress: onClose }]}
         status={statusDisplay[job.status]}
         onClose={onClose}
         aiAction={{
@@ -131,8 +133,23 @@ export const JobInspector = ({
           {
             value: "activity",
             label: "Activity",
-            count: job.activity.length,
-            content: <ActivityTimeline items={job.activity} />,
+            badge: `${job.activity.length} events`,
+            content: (
+              <ActivityTimeline
+                items={job.activity.map((item, index) => ({
+                  ...item,
+                  dateGroup: index === 0 ? "Latest" : "Earlier",
+                  badge: index === 0 ? "New" : undefined,
+                  detail:
+                    index === 0 ? (
+                      <Text variant="label">{`Recorded on ${job.id}.`}</Text>
+                    ) : undefined,
+                  onPress: () => toast.show({ title: item.title }),
+                }))}
+                hasMore
+                onLoadMore={() => toast.show({ title: "No older events" })}
+              />
+            ),
           },
           {
             value: "edit",

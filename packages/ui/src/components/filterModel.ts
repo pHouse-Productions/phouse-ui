@@ -34,6 +34,13 @@ export type OptionFacet<Row = unknown> = FacetBase & {
   /** Several choices at once. A row then needs to match any of them. */
   multiple?: boolean;
   /**
+   * The normal choice of a single-choice filter, such as "Active". The filter starts on
+   * it and clears back to it, and while there it does not count as active. Give people
+   * who want everything an option for it, whose value every row holds. With `multiple` it
+   * does nothing.
+   */
+  defaultValue?: string;
+  /**
    * A field to search the options. By default a list with more than 7 has one.
    * Pills never do.
    */
@@ -73,6 +80,13 @@ export type AsyncOptionFacet<Row = unknown> = FacetBase &
     type: "async";
     /** Several choices at once. A row then needs to match any of them. */
     multiple?: boolean;
+    /**
+     * The normal choice of a single-choice filter, such as "Active". The filter starts on
+     * it and clears back to it, and while there it does not count as active. Give people
+     * who want everything an option for it, whose value every row holds. With `multiple` it
+     * does nothing.
+     */
+    defaultValue?: string;
     /** What a row holds. A server table never calls it. */
     value: (row: Row) => string | readonly string[];
   };
@@ -166,9 +180,42 @@ export const toggleFacet = (
   return setFacetValues(selection, facet.key, next);
 };
 
+/** The value a filter clears back to, as a list. Most filters clear to nothing. */
+export const getDefaultValues = <Row>(
+  facet: FilterFacet<Row> | undefined,
+): readonly string[] =>
+  !facet ||
+  facet.kind === "toggle" ||
+  facet.type === "dateRange" ||
+  facet.multiple ||
+  facet.defaultValue === undefined
+    ? []
+    : [facet.defaultValue];
+
+/** What every filter is at before anyone changes one, and after "Clear all". */
+export const getDefaultSelection = <Row>(
+  facets: readonly FilterFacet<Row>[],
+): FacetSelection =>
+  Object.fromEntries(
+    facets
+      .map((facet) => [facet.key, getDefaultValues(facet)] as const)
+      .filter(([, values]) => values.length > 0),
+  );
+
+/** The filter is on its `defaultValue`, so it does not count as active. */
+export const isAtDefault = <Row>(
+  facet: FilterFacet<Row>,
+  selection: FacetSelection,
+): boolean => {
+  const [normal] = getDefaultValues(facet);
+  const values = selection[facet.key] ?? [];
+  return normal !== undefined && values.length === 1 && values[0] === normal;
+};
+
 /**
  * Removable chips in the order the facets and options are listed. `known` names
- * the values that an async facet does not list now.
+ * the values that an async facet does not list now. A facet at its `defaultValue` has
+ * none.
  */
 export const getFilterChips = <Row>(
   facets: readonly FilterFacet<Row>[],
@@ -177,6 +224,7 @@ export const getFilterChips = <Row>(
 ): FilterChip[] =>
   facets.flatMap((facet) => {
     const { key, label } = facet;
+    if (isAtDefault(facet, selection)) return [];
     const chosen = getChosenOptions(facet, selection, known);
     return chosen.map((option) => ({
       id: `${key}:${option.value}`,

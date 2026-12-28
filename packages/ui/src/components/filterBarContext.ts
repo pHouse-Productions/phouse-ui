@@ -2,6 +2,11 @@ import { createContext, useContext } from "react";
 import type { FilterBarState } from "../hooks/useFilterBar";
 import type { SlotResolver } from "../theme/slots";
 import type { ComponentStyles } from "../tokens/componentSlots";
+import {
+  isAtDefault,
+  type AsyncOptionFacet,
+  type OptionFacet,
+} from "./filterModel";
 import type { SearchableFilterSelection } from "./SearchableFilter";
 
 /** What a `FilterBar` shares with the chips, pills and tray rows inside it. */
@@ -27,20 +32,22 @@ export const useFilterBarContext = (): FilterBarContextValue => {
 };
 
 /** Ties a list of options to one facet's part of the selection. */
-export const useFacetSelection = (facet: {
-  key: string;
-  multiple?: boolean;
-}): SearchableFilterSelection => {
+export const useFacetSelection = <Row>(
+  facet: OptionFacet<Row> | AsyncOptionFacet<Row>,
+): SearchableFilterSelection & { atDefault: boolean } => {
   const { filters } = useFilterBarContext();
   const values = filters.selection[facet.key] ?? [];
+  const atDefault = isAtDefault(facet, filters.selection);
   return facet.multiple
     ? {
+        atDefault,
         multiple: true,
         value: values,
         onValueChange: (next, options) =>
           filters.setFacet(facet.key, next, options),
       }
     : {
+        atDefault,
         multiple: false,
         value: values[0] ?? null,
         onValueChange: (next, option) =>

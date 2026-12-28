@@ -1,6 +1,8 @@
 import { type SlotProps } from "../theme/slots.js";
 import type { StatusTone } from "../tokens/theme.js";
-export type StatItem = {
+import { type LinkTarget } from "./linkProps.js";
+/** With `onPress` or `href` the whole figure is a button or a link. */
+export type StatItem = LinkTarget & {
     label: string;
     value: string | number;
     tone?: StatusTone;

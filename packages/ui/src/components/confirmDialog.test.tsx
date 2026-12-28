@@ -140,3 +140,32 @@ it("still closes by itself after a plain handler", async () => {
   await wait();
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+describe("confirmDisabled", () => {
+  it("holds the confirm button back, with or without an acknowledgement", () => {
+    const onConfirm = vi.fn();
+    const { rerender } = render(dialog({ onConfirm, confirmDisabled: true }));
+    press(getTestId("confirm-action"));
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    const double = (confirmDisabled: boolean) => (
+      <UIProvider reducedMotion>
+        <DoubleConfirmDialog
+          visible
+          onClose={() => undefined}
+          onConfirm={onConfirm}
+          title="Delete it?"
+          acknowledgement="I understand"
+          confirmDisabled={confirmDisabled}
+        />
+      </UIProvider>
+    );
+    rerender(double(true));
+    press(getRole("checkbox", "I understand"));
+    press(getTestId("confirm-action"));
+    expect(onConfirm).not.toHaveBeenCalled();
+    rerender(double(false));
+    press(getTestId("confirm-action"));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+});

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from "react";
+import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   columnFloors,
@@ -11,6 +12,7 @@ import {
   StatStrip,
   UIProvider,
 } from "../index";
+import "../testing/globals";
 import { getRole, getTestId, queryTestId, wait } from "../testing/queries";
 import { focus, press, pressKey, render, reportWidth } from "../testing/render";
 
@@ -295,5 +297,40 @@ describe("tableLayout public export", () => {
     });
     expect(layout.minWidth).toBeGreaterThan(columnFloors.title);
     expect(layout.columns.get("cost")?.floor).toBe(columnFloors.money);
+  });
+});
+
+describe("StatStrip links", () => {
+  it("makes only figures with onPress or href interactive", () => {
+    const onPress = vi.fn();
+    render(
+      app(
+        <StatStrip
+          items={[
+            { label: "Open", value: 12, testID: "plain" },
+            { label: "Late", value: 3, hint: "2 urgent", onPress },
+            { label: "Done", value: 8, href: "/jobs?status=done" },
+          ]}
+        />,
+      ),
+    );
+    expect(getTestId("plain").getAttribute("role")).toBe("listitem");
+    expect(document.querySelectorAll('[role="listitem"]')).toHaveLength(3);
+    press(getRole("button", "Late, 3, 2 urgent"));
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(getRole("link", "Done, 8").getAttribute("href")).toBe(
+      "/jobs?status=done",
+    );
+  });
+});
+
+describe("CopyField on a phone", () => {
+  it("has a Copy button only when the app can copy", () => {
+    Platform.OS = "ios";
+    const { rerender } = render(app(<CopyField value="A-1" testID="c" />));
+    expect(getTestId("c-value").textContent).toBe("A-1");
+    expect(queryTestId("c-copy")).toBeNull();
+    rerender(app(<CopyField value="A-1" testID="c" onCopy={() => true} />));
+    expect(getTestId("c-copy")).toBeTruthy();
   });
 });

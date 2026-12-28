@@ -227,3 +227,29 @@ describe("Badge", () => {
     expect(dots("flex", false)).toBe(0);
   });
 });
+
+describe("rowActionsPlacement", () => {
+  beforeEach(() => setWindowWidth(390));
+  const margins = () => {
+    const { marginTop, marginRight } = getComputedStyle(
+      getTestId("row-menu").parentElement as HTMLElement,
+    );
+    return [marginTop, marginRight].map((margin) => parseFloat(margin) || 0);
+  };
+  const withMenu = (props: Props = {}) => (
+    <UIProvider>
+      {table({
+        rows: rows.slice(0, 1),
+        rowActions: () => <Text testID="row-menu">Menu</Text>,
+        ...props,
+      })}
+    </UIProvider>
+  );
+
+  it("reaches into the corner by default, and stays inside with inline", () => {
+    const { rerender } = render(withMenu());
+    expect(margins().every((margin) => margin < 0)).toBe(true);
+    rerender(withMenu({ rowActionsPlacement: "inline" }));
+    expect(margins()).toEqual([0, 0]);
+  });
+});

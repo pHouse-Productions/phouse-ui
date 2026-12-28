@@ -4,6 +4,7 @@ import type { DrawerExpandProps } from "../platform/DrawerFrame.js";
 import { type SlotProps } from "../theme/slots.js";
 import type { StatusTone } from "../tokens/theme.js";
 import { type BadgeProps } from "./Badge.js";
+import { type Breadcrumb } from "./Breadcrumbs.js";
 import { type ButtonProps } from "./Button.js";
 import { type AiHeaderAction } from "./headerParts.js";
 import type { IconComponent } from "./icon.js";
@@ -38,11 +39,22 @@ export type DetailTab<Value extends string = string> = {
     value: Value;
     label: string;
     count?: number;
+    /** A number or short words beside the label, such as "2 of 5". Wins over `count`. */
+    badge?: number | string;
     content: ReactNode;
 };
 export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"RecordDetailView"> & DrawerExpandProps & {
     title?: string;
     subtitle?: string;
+    /**
+     * Makes the subtitle a link, such as to the record's client. A real link on the web,
+     * where a plain click still runs `onSubtitlePress`. iOS and Android need
+     * `onSubtitlePress`.
+     */
+    subtitleHref?: string;
+    onSubtitlePress?: () => void;
+    /** The way to this record, above the title. Leave the record itself out. */
+    breadcrumbs?: readonly Breadcrumb[];
     status?: DetailBadge;
     badge?: DetailBadge;
     badges?: readonly DetailBadge[];
@@ -69,10 +81,17 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
     tab?: Tab;
     defaultTab?: Tab;
     onTabChange?: (tab: Tab) => void;
+    /**
+     * Keeps only the open tab mounted. By default a visited tab stays, so an unsaved
+     * edit survives a look elsewhere.
+     */
+    unmountInactiveTabs?: boolean;
     loading?: boolean;
     missing?: boolean;
     missingMessage?: string;
     error?: string;
+    /** Adds a "Try again" button to the `error`. */
+    onRetry?: () => void;
     scrollRef?: Ref<ScrollViewInstance>;
     scrollEnabled?: boolean;
     /** Content above the tabs, or all of it when there are none. */
@@ -85,4 +104,4 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
  * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`. There it
  * also has a button that widens the drawer to the whole window.
  */
-export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, status, badge, badges, aiAction, primaryAction, secondaryActions, overflowActions, headerExtra, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, loading, missing, missingMessage, error, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;
+export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, subtitleHref, onSubtitlePress, breadcrumbs, status, badge, badges, aiAction, primaryAction, secondaryActions, overflowActions, headerExtra, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, unmountInactiveTabs, loading, missing, missingMessage, error, onRetry, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;

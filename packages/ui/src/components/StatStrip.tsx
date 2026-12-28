@@ -1,12 +1,16 @@
-import { View } from "react-native";
-import { useSlots, type SlotProps } from "../theme/slots";
+import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
+import { useFocusRing, useInteraction } from "../platform/useInteraction";
+import { useCssTransition } from "../platform/useMotion";
+import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
 import { createThemedStyles } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
 import type { StatusTone } from "../tokens/theme";
+import { getLinkProps, type LinkTarget } from "./linkProps";
 import { useOwnWidth } from "./ResponsiveGrid";
 import { Text, type TextTone } from "./Text";
 
-export type StatItem = {
+/** With `onPress` or `href` the whole figure is a button or a link. */
+export type StatItem = LinkTarget & {
   label: string;
   value: string | number;
   tone?: StatusTone;
@@ -53,47 +57,105 @@ export const StatStrip = ({
       style={slot("root", [styles.root, styles[variant]], style)}
     >
       {items.map((item, i) => (
-        <View
+        <Stat
           key={`${i}-${item.label}`}
-          role="listitem"
-          testID={item.testID}
-          style={slot("item", [
-            styles.item,
-            { width: `${100 / columns}%` },
+          item={item}
+          slot={slot}
+          isNarrow={isNarrow}
+          width={`${100 / columns}%`}
+          divider={[
             i % columns !== 0 && styles.divL,
             i >= columns && styles.divT,
-          ])}
-        >
-          <Text
-            variant="caption"
-            tone="muted"
-            numberOfLines={1}
-            style={slot("label", styles.label)}
-          >
-            {item.label}
-          </Text>
-          <Text
-            variant={isNarrow ? "section" : "title"}
-            tone={toTextTone(item.tone)}
-            tabular
-            numberOfLines={1}
-            style={slot("value")}
-          >
-            {item.value}
-          </Text>
-          {item.hint && (
-            <Text
-              variant="caption"
-              tone="subtle"
-              tabular
-              numberOfLines={1}
-              style={slot("hint")}
-            >
-              {item.hint}
-            </Text>
-          )}
-        </View>
+          ]}
+        />
       ))}
+    </View>
+  );
+};
+
+const Stat = ({
+  item,
+  slot,
+  isNarrow,
+  width,
+  divider,
+}: {
+  item: StatItem;
+  slot: SlotResolver<"StatStrip">;
+  isNarrow: boolean;
+  width: `${number}%`;
+  divider: StyleProp<ViewStyle>;
+}) => {
+  const styles = useStyles();
+  const { hovered, pressed, focusVisible, interactionProps } = useInteraction();
+  const focusRing = useFocusRing(focusVisible, -2);
+  const transition = useCssTransition("background-color", "fast");
+  const { label, value, tone, hint, testID } = item;
+  const link = getLinkProps(item);
+  const words = (
+    <>
+      <Text
+        variant="caption"
+        tone="muted"
+        numberOfLines={1}
+        style={slot("label", styles.label)}
+      >
+        {label}
+      </Text>
+      <Text
+        variant={isNarrow ? "section" : "title"}
+        tone={toTextTone(tone)}
+        tabular
+        numberOfLines={1}
+        style={slot("value")}
+      >
+        {value}
+      </Text>
+      {hint && (
+        <Text
+          variant="caption"
+          tone="subtle"
+          tabular
+          numberOfLines={1}
+          style={slot("hint")}
+        >
+          {hint}
+        </Text>
+      )}
+    </>
+  );
+  if (!link)
+    return (
+      <View
+        role="listitem"
+        testID={testID}
+        style={slot("item", [styles.item, { width }, divider])}
+      >
+        {words}
+      </View>
+    );
+  return (
+    <View role="listitem" style={{ width }}>
+      <Pressable
+        {...interactionProps}
+        {...link}
+        aria-label={[label, value, hint].filter(Boolean).join(", ")}
+        testID={testID}
+        style={slot(
+          ["item", hovered && "itemHovered", pressed && "itemPressed"],
+          [
+            styles.item,
+            styles.itemFill,
+            divider,
+            transition,
+            hovered && styles.itemHovered,
+            pressed && styles.itemPressed,
+            focusRing,
+          ],
+        )}
+      >
+        {words}
+      </Pressable>
     </View>
   );
 };
@@ -126,6 +188,10 @@ const useStyles = createThemedStyles(
         paddingHorizontal: space(spacing.lg),
         paddingVertical: space(spacing.md),
       },
+      // As tall as the figures beside it, so its whole cell takes the press.
+      itemFill: { flexGrow: 1 },
+      itemHovered: { backgroundColor: colors.surfaceHover },
+      itemPressed: { backgroundColor: colors.surfaceHover, opacity: 0.8 },
       divL: { borderLeftColor: colors.border, borderLeftWidth: borders.width },
       divT: { borderTopColor: colors.border, borderTopWidth: borders.width },
       label: { fontWeight: "500" },

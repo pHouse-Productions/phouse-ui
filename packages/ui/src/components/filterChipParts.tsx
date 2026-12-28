@@ -57,6 +57,8 @@ type FilterChipProps = {
   description: string;
   isOpen: boolean;
   triggerProps: PressableProps;
+  /** Shows the choice without the look of an active filter. */
+  atDefault?: boolean;
   /** Shows the clear button. It never opens the list. */
   onClear?: () => void;
   disabled?: boolean;
@@ -89,6 +91,7 @@ export const FilterChip = ({
   description,
   isOpen,
   triggerProps,
+  atDefault = false,
   onClear,
   disabled = false,
   slot,
@@ -110,7 +113,7 @@ export const FilterChip = ({
   const { hovered, focusVisible, interactionProps } = useInteraction();
   const focusRing = useFocusRing(focusVisible);
   const transition = useCssTransition("background-color, border-color");
-  const active = summary !== null;
+  const active = summary !== null && !atDefault;
   const { height, reach } = useChipSize();
   const iconOnly = compact && icon !== undefined;
   useWebTitle(trigger, iconOnly ? `${label}: ${description}` : undefined);
@@ -171,7 +174,8 @@ export const FilterChip = ({
             />
           )}
           {iconOnly ? (
-            summary && (
+            summary &&
+            !atDefault && (
               <Text variant="label" tabular style={valueStyle}>
                 {summary.more + 1}
               </Text>

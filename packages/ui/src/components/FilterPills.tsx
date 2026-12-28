@@ -14,7 +14,8 @@ export type FilterPillsProps<Value extends string> =
   SlotProps<"FilterPills"> & {
     "aria-label": string;
     options: readonly { value: Value; label: string; count?: number }[];
-    allLabel?: string;
+    /** The first pill, which clears the choice. `null` leaves it out. */
+    allLabel?: string | null;
     /** Clicking the active pill clears the selection back to `null`. Defaults to false. */
     clearable?: boolean;
   } & (
@@ -64,16 +65,20 @@ export const FilterPills = <Value extends string>(
         aria-label={ariaLabel}
         style={slot("root", styles.row, style)}
       >
-        <Pill
-          slot={slot}
-          label={allLabel}
-          selected={
-            props.multiple ? props.value.length === 0 : singleValue === null
-          }
-          onPress={() =>
-            props.multiple ? props.onValueChange([]) : props.onValueChange(null)
-          }
-        />
+        {allLabel !== null && (
+          <Pill
+            slot={slot}
+            label={allLabel}
+            selected={
+              props.multiple ? props.value.length === 0 : singleValue === null
+            }
+            onPress={() =>
+              props.multiple
+                ? props.onValueChange([])
+                : props.onValueChange(null)
+            }
+          />
+        )}
         {options.map((option) => (
           <Pill
             key={option.value}
