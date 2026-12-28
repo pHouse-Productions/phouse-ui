@@ -136,6 +136,7 @@ export {
 export {
   useAiChat,
   type AiChat,
+  type AiChatSendContext,
   type AiChatSendInput,
   type UseAiChatOptions,
 } from "./hooks/useAiChat";
@@ -449,6 +450,10 @@ export {
 export type {
   AiAttachment,
   AiFieldValue,
+  AiFillAmbiguity,
+  AiFillAmbiguityItem,
+  AiFillCandidate,
+  AiFillContext,
   AiFillInput,
   AiFillNotice,
   AiFillNoticeItem,
@@ -456,6 +461,7 @@ export type {
   AiFillResult,
   AiFillSnapshot,
   AiFillTurn,
+  AiFillValueMapper,
   AiProposal,
   AiProposals,
 } from "./components/aiFillModel";
@@ -473,8 +479,10 @@ export {
 } from "./components/HitlActionCard";
 export type {
   AiAction,
+  AiActionOutcome,
   AiActionStatus,
   AiChatMessage,
+  AiChatMessageStatus,
   AiToolCall,
 } from "./components/aiChatModel";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton";

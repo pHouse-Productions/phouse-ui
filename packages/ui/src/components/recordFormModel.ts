@@ -71,6 +71,8 @@ type FieldBase<Name extends string> = {
   disabled?: boolean;
   /** Spans all columns when `RecordForm` renders in a responsive grid. */
   fullWidth?: boolean;
+  /** Fields this one depends on. AI fill writes those first. */
+  after?: string | readonly string[];
 };
 
 export type RecordFormDraftValue<

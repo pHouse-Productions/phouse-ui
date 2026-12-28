@@ -150,21 +150,26 @@ export type ComponentSlots = {
         assistantText: TextStyle;
         toolCall: ViewStyle;
         toolCallLabel: TextStyle;
+        messageStatus: TextStyle;
         suggestions: ViewStyle;
         suggestion: ViewStyle;
         composer: ViewStyle;
         headerSlot: ViewStyle;
         context: ViewStyle;
         composerExtras: ViewStyle;
+        characterCount: TextStyle;
     };
     AiFillBar: {
         root: ViewStyle;
+        /** The button that opens and closes a collapsible bar. */
+        trigger: ViewStyle;
         attachment: ViewStyle;
         attachmentLabel: TextStyle;
         actions: ViewStyle;
         composerExtras: ViewStyle;
         notices: ViewStyle;
         notice: ViewStyle;
+        ambiguous: ViewStyle;
         undoBar: ViewStyle;
         /** The count with Accept all and Discard all. */
         summary: ViewStyle;
@@ -372,11 +377,13 @@ export type ComponentSlots = {
         payloadValue: TextStyle;
         diffs: ViewStyle;
         warnings: ViewStyle;
+        outcomeDetail: TextStyle;
         acknowledgement: ViewStyle;
         actions: ViewStyle;
         editButton: ViewStyle;
         cancelButton: ViewStyle;
         confirmButton: ViewStyle;
+        askAgainButton: ViewStyle;
         resultLink: ViewStyle;
     };
     IconButton: ButtonSlots & {

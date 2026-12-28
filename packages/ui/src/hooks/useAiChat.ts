@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   canDecide,
   findAction,
+  toOutcome,
   upsertMessage,
   type AiAction,
+  type AiActionOutcome,
   type AiActionStatus,
   type AiChatMessage,
 } from "../components/aiChatModel";
@@ -15,6 +17,11 @@ export type AiChatSendInput = {
   messages: readonly AiChatMessage[];
   /** Adds a reply or replaces the one with the same id, while you stream. */
   update: (message: AiChatMessage) => void;
+};
+
+export type AiChatSendContext = {
+  /** Aborts when a person presses Stop. Pass it to `fetch`. */
+  signal: AbortSignal;
 };
 
 export type UseAiChatOptions = {
@@ -31,17 +38,38 @@ export type UseAiChatOptions = {
    */
   onSend: (
     input: AiChatSendInput,
+    context: AiChatSendContext,
   ) => void | AiChatMessage | Promise<void | AiChatMessage>;
-  /** Runs an approved action. A rejected promise marks it as failed. */
-  onApproveAction?: (action: AiAction) => void | Promise<void>;
+  /**
+   * Runs an approved action. A rejected promise marks it as failed. Resolve to an
+   * outcome for anything else, such as `{ status: "conflict" }`.
+   */
+  onApproveAction?: (
+    action: AiAction,
+  ) => void | AiActionOutcome | Promise<void | AiActionOutcome>;
   onRejectAction?: (action: AiAction) => void | Promise<void>;
   /** Called when a person chooses "Edit in form" on an action card. */
   onEditAction?: (action: AiAction) => void;
   /** Set it when the reply streams after `onSend` resolves. */
   isStreaming?: boolean;
+  /** Controls the text being written. Pair it with `onDraftChange`. */
+  draft?: string;
+  onDraftChange?: (draft: string) => void;
+  /** Runs when a person stops a reply, for work that `signal` does not reach. */
+  onStop?: () => void;
+  /** The most characters a message may have. */
+  maxLength?: number;
 };
 
-type ActionState = { status: AiActionStatus; error?: string };
+/** Says how a message ended, rather than adding to it. */
+const isEnded = ({ status }: AiChatMessage) =>
+  status === "stopped" || status === "partial" || status === "failed";
+
+type ActionState = Pick<AiAction, "error" | "retryable" | "outcomeDetail"> & {
+  status: AiActionStatus;
+  /** The status the owner gave when this was set. */
+  ownerStatus?: AiActionStatus;
+};
 
 /** A conversation with an assistant that asks before it acts. */
 export const useAiChat = ({
@@ -53,6 +81,10 @@ export const useAiChat = ({
   onRejectAction,
   onEditAction,
   isStreaming: streamsOutside = false,
+  draft: controlledDraft,
+  onDraftChange,
+  onStop,
+  maxLength = Infinity,
 }: UseAiChatOptions) => {
   const idPrefix = useId();
   const sentCount = useRef(0);
@@ -62,10 +94,17 @@ export const useAiChat = ({
   const actionStates = useLatestState<Readonly<Record<string, ActionState>>>(
     {},
   );
-  const [draft, setDraft] = useState("");
+  const [ownDraft, setOwnDraft] = useState("");
+  const draft = controlledDraft ?? ownDraft;
+  const setDraft = (next: string) => {
+    setOwnDraft(next);
+    onDraftChange?.(next);
+  };
   const [isSending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const running = useRef(false);
+  const running = useRef<AbortController | null>(null);
+  /** Replies of the running request, to mark when it is stopped. */
+  const openReplies = useRef<Set<string>>(new Set());
   const lastSent = useRef<(AiChatMessage & { text: string }) | null>(null);
   const isStreaming = isSending || streamsOutside;
 
@@ -87,37 +126,90 @@ export const useAiChat = ({
   const request = async (
     message: AiChatMessage & { text: string },
   ): Promise<boolean> => {
-    running.current = true;
+    const controller = new AbortController();
+    running.current = controller;
+    openReplies.current = new Set();
+    const { signal } = controller;
+    // A late answer must not undo a stop, but it may still say how far it got.
+    const updateReply = (reply: AiChatMessage) => {
+      if (signal.aborted && !isEnded(reply)) return;
+      openReplies.current.add(reply.id);
+      update(reply);
+    };
     lastSent.current = message;
     setSending(true);
     setError(null);
     try {
-      const reply = await onSend({
-        text: message.text,
-        // An owner that adds messages itself may not have added this one yet.
-        messages: upsertMessage(getMessages(), message),
-        update,
-      });
-      if (reply) update(reply);
-      return true;
+      const reply = await onSend(
+        {
+          text: message.text,
+          // An owner that adds messages itself may not have added this one yet.
+          messages: upsertMessage(getMessages(), message),
+          update: updateReply,
+        },
+        { signal },
+      );
+      if (reply) updateReply(reply);
+      return !signal.aborted;
     } catch (reason) {
+      if (signal.aborted) return false;
       setError(describeError(reason, "The assistant did not answer."));
       return false;
     } finally {
-      running.current = false;
-      setSending(false);
+      if (running.current === controller) {
+        running.current = null;
+        setSending(false);
+      }
     }
   };
-  const isBusy = () => running.current || streamsOutside;
+  const isBusy = () => running.current !== null || streamsOutside;
+  const stop = () => {
+    if (!isBusy()) return;
+    const controller = running.current;
+    if (controller) {
+      running.current = null;
+      setSending(false);
+      controller.abort();
+      for (const message of getMessages())
+        if (
+          openReplies.current.has(message.id) &&
+          (message.status ?? "streaming") === "streaming"
+        )
+          update({ ...message, status: "stopped" });
+    }
+    onStop?.();
+  };
 
   const messages = controlled ?? own.value;
-  const getActionState = (action: AiAction): ActionState =>
-    actionStates.getLatest()[action.id] ?? {
-      status: action.status ?? "pending",
-      error: action.error,
+  const getActionState = (action: AiAction): ActionState => {
+    const { status = "pending", error, retryable, outcomeDetail } = action;
+    const given = { status, error, retryable, outcomeDetail };
+    const state = actionStates.getLatest()[action.id];
+    if (!state) return given;
+    const { ownerStatus, ...own } = state;
+    // Your server may find out later what happened, and then it knows best.
+    if (own.status === "unknown" && action.status && status !== ownerStatus)
+      return given;
+    return {
+      // What the action said before this decision no longer applies.
+      error: undefined,
+      outcomeDetail: undefined,
+      retryable: own.status === "failed" ? retryable : undefined,
+      ...own,
     };
+  };
   const setActionState = (id: string, state: ActionState) =>
-    actionStates.update((current) => ({ ...current, [id]: state }));
+    actionStates.update((current) => ({
+      ...current,
+      [id]: {
+        ...state,
+        ownerStatus: findAction(getMessages(), id)?.status,
+      },
+    }));
+  const canRun = (action: AiAction) => {
+    const { status, retryable } = getActionState(action);
+    return canDecide(status, retryable);
+  };
 
   return {
     /** The conversation, with each action's current status filled in. */
@@ -135,12 +227,15 @@ export const useAiChat = ({
     draft,
     setDraft,
     isStreaming,
-    canSend: draft.trim() !== "" && !isStreaming,
+    canSend:
+      draft.trim() !== "" && draft.trim().length <= maxLength && !isStreaming,
+    /** Stops the reply that is coming in, and marks it as stopped. */
+    stop,
     error,
     /** Sends the draft, or the given text. Resolves to true when it worked. */
     send: async (given?: string): Promise<boolean> => {
       const text = (given ?? draft).trim();
-      if (text === "" || isBusy()) return false;
+      if (text === "" || text.length > maxLength || isBusy()) return false;
       if (given === undefined) setDraft("");
       sentCount.current += 1;
       const message = {
@@ -166,13 +261,13 @@ export const useAiChat = ({
       { acknowledged = false }: { acknowledged?: boolean } = {},
     ): Promise<boolean> => {
       const action = findAction(getMessages(), id);
-      if (!action || !canDecide(getActionState(action).status)) return false;
+      if (!action || !canRun(action)) return false;
       if (action.risk === "destructive" && !acknowledged) return false;
       setActionState(id, { status: "submitting" });
       try {
-        await onApproveAction?.(action);
-        setActionState(id, { status: "approved" });
-        return true;
+        const outcome = toOutcome(await onApproveAction?.(action));
+        setActionState(id, outcome);
+        return outcome.status === "approved";
       } catch (reason) {
         setActionState(id, {
           status: "failed",
@@ -185,7 +280,7 @@ export const useAiChat = ({
       const action = findAction(getMessages(), id);
       if (!action) return false;
       const before = getActionState(action);
-      if (!canDecide(before.status)) return false;
+      if (!canRun(action)) return false;
       setActionState(id, { status: "submitting" });
       try {
         await onRejectAction?.(action);

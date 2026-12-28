@@ -14,7 +14,10 @@ import { getDensityScale } from "../tokens/density";
 import type { StatusTone } from "../tokens/theme";
 import {
   canDecide,
+  needsNewProposal,
+  toOutcome,
   type AiAction,
+  type AiActionOutcome,
   type AiActionStatus,
   type HitlActionDiff,
   type HitlResultLink,
@@ -36,16 +39,22 @@ const statusBadges: Record<
   approved: { label: "Approved", tone: "success" },
   rejected: { label: "Canceled", tone: "neutral" },
   failed: { label: "Failed", tone: "danger" },
+  expired: { label: "Expired", tone: "neutral" },
+  conflict: { label: "Conflict", tone: "warning" },
+  unknown: { label: "Outcome unknown", tone: "warning" },
 };
 
 export type HitlActionCardProps = SlotProps<"HitlActionCard"> & {
   /** With a `status`, you own the state. Without one, the card keeps it. */
   action: AiAction;
-  /** A rejected promise marks the action as failed and allows a retry. */
+  /**
+   * A rejected promise marks the action as failed and allows a retry. Resolve to
+   * an outcome for anything else, such as `{ status: "unknown" }`.
+   */
   onApprove: (
     action: AiAction,
     approval: { acknowledged: boolean },
-  ) => void | Promise<void>;
+  ) => void | AiActionOutcome | Promise<void | AiActionOutcome>;
   onReject?: (action: AiAction) => void | Promise<void>;
   /**
    * Adds a button that opens and closes the payload. It starts open, and closes
@@ -57,6 +66,18 @@ export type HitlActionCardProps = SlotProps<"HitlActionCard"> & {
   editLabel?: string;
   warnings?: readonly string[];
   resultLink?: HitlResultLink;
+  /** Set false for a failure that a second try cannot fix. */
+  retryable?: boolean;
+  /** What happened, shown once the action is settled. */
+  outcomeDetail?: string;
+  /** Wording of the button that turns the action down. Defaults to "Cancel". */
+  dismissLabel?: string;
+  /**
+   * Asks the assistant for a new proposal. Its button shows when the action
+   * expired, met a conflict, has an unknown outcome or cannot be retried.
+   */
+  onAskAgain?: (action: AiAction) => void;
+  askAgainLabel?: string;
 };
 
 /**
@@ -73,6 +94,11 @@ export const HitlActionCard = ({
   editLabel = "Edit in form",
   warnings: propWarnings,
   resultLink: propResultLink,
+  retryable: propRetryable,
+  outcomeDetail: propOutcomeDetail,
+  dismissLabel = action.dismissLabel ?? "Cancel",
+  onAskAgain,
+  askAgainLabel = "Ask again",
   styles: slotStyles,
   style,
 }: HitlActionCardProps) => {
@@ -85,17 +111,22 @@ export const HitlActionCard = ({
   const warnings = propWarnings ?? action.warnings ?? [];
   const resultLink = propResultLink ?? action.resultLink;
   const hasPayload = Boolean(action.payload && action.payload.length > 0);
-  const [own, setOwn] = useState<{ status: AiActionStatus; error?: string }>({
-    status: "pending",
-  });
+  const [own, setOwn] = useState<
+    Pick<AiAction, "error" | "retryable" | "outcomeDetail"> & {
+      status: AiActionStatus;
+    }
+  >({ status: "pending" });
   const isControlled = action.status !== undefined;
   const hitl = useHitlConfirm({
     requiresAcknowledgement: isDestructive,
     onConfirm: async () => {
       setOwn({ status: "submitting" });
       try {
-        await onApprove(action, { acknowledged: hitl.acknowledged });
-        setOwn({ status: "approved" });
+        setOwn(
+          toOutcome(
+            await onApprove(action, { acknowledged: hitl.acknowledged }),
+          ),
+        );
       } catch (reason) {
         setOwn({
           status: "failed",
@@ -142,9 +173,17 @@ export const HitlActionCard = ({
   };
 
   const status = action.status ?? own.status;
-  const error = isControlled ? action.error : own.error;
+  const settled = isControlled ? action : own;
+  const { error } = settled;
+  const retryable = propRetryable ?? settled.retryable ?? action.retryable;
+  const outcomeDetail =
+    propOutcomeDetail ?? settled.outcomeDetail ?? action.outcomeDetail;
   const badge = statusBadges[status];
-  const isOpen = canDecide(status) || status === "submitting";
+  const isOpen = canDecide(status, retryable) || status === "submitting";
+  const isStuck = needsNewProposal(status, retryable);
+  const showsError = Boolean(error) && (canDecide(status) || isStuck);
+  const showsOutcome =
+    Boolean(outcomeDetail) && status !== "pending" && status !== "submitting";
   const [chosen, setChosen] = useState<boolean | null>(null);
   const showsDetails = !collapseDetails || (chosen ?? isOpen);
   const isBusy = status === "submitting" || hitl.isPending;
@@ -247,12 +286,21 @@ export const HitlActionCard = ({
             </Collapsible>
           </View>
         )}
-        <Collapsible
-          open={Boolean(error) && canDecide(status)}
-          gap={gap}
-          unmountOnCollapse
-        >
-          {error && canDecide(status) && (
+        <Collapsible open={showsOutcome} gap={gap} unmountOnCollapse>
+          {showsOutcome && (
+            <Text
+              variant="label"
+              tone="muted"
+              role="status"
+              style={slot("outcomeDetail")}
+              testID={`outcome-${action.id}`}
+            >
+              {outcomeDetail}
+            </Text>
+          )}
+        </Collapsible>
+        <Collapsible open={showsError} gap={gap} unmountOnCollapse>
+          {showsError && (
             <View role="alert" style={styles.error}>
               <CircleAlert
                 size={16}
@@ -305,7 +353,7 @@ export const HitlActionCard = ({
                 style={slot("cancelButton")}
                 testID={`reject-${action.id}`}
               >
-                Cancel
+                {dismissLabel}
               </Button>
               <Button
                 size="sm"
@@ -317,6 +365,25 @@ export const HitlActionCard = ({
                 testID={`approve-${action.id}`}
               >
                 {status === "failed" ? `Retry: ${confirmLabel}` : confirmLabel}
+              </Button>
+            </View>
+          )}
+        </Collapsible>
+        <Collapsible
+          open={isStuck && Boolean(onAskAgain)}
+          gap={gap}
+          unmountOnCollapse
+        >
+          {isStuck && onAskAgain && (
+            <View style={slot("actions", styles.actions)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => onAskAgain(action)}
+                style={slot("askAgainButton")}
+                testID={`ask-again-${action.id}`}
+              >
+                {askAgainLabel}
               </Button>
             </View>
           )}

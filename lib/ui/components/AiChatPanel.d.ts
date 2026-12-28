@@ -20,6 +20,9 @@ export type AiChatComposerRenderProps = {
     isStreaming: boolean;
     placeholder: string;
     extras?: ReactNode;
+    maxLength?: number;
+    /** Stops the reply. Set when the panel has `onStop`. */
+    stop?: () => void;
 };
 export type AiChatPanelProps = SlotProps<"AiChatPanel"> & UseAiChatOptions & {
     title?: string;
@@ -39,6 +42,8 @@ export type AiChatPanelProps = SlotProps<"AiChatPanel"> & UseAiChatOptions & {
     renderComposer?: (props: AiChatComposerRenderProps) => ReactNode;
     /** Customizes or wraps HITL action cards inside assistant messages. */
     renderActionCard?: (props: AiChatActionRenderProps) => ReactNode;
+    /** Asks for a new proposal, for an action that can no longer run. */
+    onAskAgainAction?: (action: AiAction) => void;
 } & ({
     /** Fills its parent, which needs a height. */
     presentation?: "embedded";

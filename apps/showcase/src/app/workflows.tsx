@@ -3,6 +3,7 @@ import {
   AiFillBar,
   Badge,
   Button,
+  Checkbox,
   createThemedStyles,
   FilterBar,
   HitlActionCard,
@@ -42,6 +43,31 @@ import {
 
 import { formatCurrency } from "../lib/format";
 
+/** Actions that can no longer run, so a person can only ask again. */
+const settledActions: readonly AiAction[] = [
+  {
+    id: "demo-expired",
+    risk: "write",
+    title: "Assign Mechanical A",
+    status: "expired",
+    outcomeDetail: "This proposal is older than a day.",
+  },
+  {
+    id: "demo-conflict",
+    risk: "write",
+    title: "Raise the quote to $4,850",
+    status: "conflict",
+    outcomeDetail: "Lee changed the quote after this was proposed.",
+  },
+  {
+    id: "demo-unknown",
+    risk: "destructive",
+    title: "Email 3 site contacts",
+    status: "unknown",
+    outcomeDetail: "The mail server did not answer. Check Sent before you ask.",
+  },
+];
+
 const WorkflowsAndAi = () => {
   const styles = useStyles();
   const toast = useToast();
@@ -53,16 +79,19 @@ const WorkflowsAndAi = () => {
   const [detailState, setDetailState] = useState<
     "ready" | "loading" | "missing" | "error"
   >("ready");
+  const [savesFile, setSavesFile] = useState(true);
   const [voiceActive, setVoiceActive] = useState(false);
   const [fillValues, setFillValues] = useState<Record<string, unknown>>({
     title: "",
     site: "Harbor Point",
     amount: "",
+    crew: "",
   });
   const fillDemoFields: RecordFormField[] = [
     { name: "title", label: "Title", type: "text" },
     { name: "site", label: "Site", type: "text" },
     { name: "amount", label: "Amount", type: "number", prefix: "$" },
+    { name: "crew", label: "Crew", type: "text", after: "site" },
   ];
   const aiFillDemo = useAiFormFill({
     fields: fillDemoFields,
@@ -70,8 +99,9 @@ const WorkflowsAndAi = () => {
     mode: "apply",
     onChange: (name, value) =>
       setFillValues((current) => ({ ...current, [name]: value })),
-    onAiFill: async ({ turn = 1 }) =>
-      turn === 1
+    onAiFill: async ({ turn = 1 }) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return turn === 1
         ? {
             fields: {
               title: { value: "Dock seal replacement" },
@@ -100,7 +130,25 @@ const WorkflowsAndAi = () => {
                 message: "Two crews match 'after-hours electrical'.",
               },
             ],
-          },
+            ambiguous: [
+              {
+                field: "crew",
+                candidates: [
+                  {
+                    value: "Electrical B",
+                    label: "Electrical B",
+                    detail: "Nights",
+                  },
+                  {
+                    value: "Electrical D",
+                    label: "Electrical D",
+                    detail: "On call",
+                  },
+                ],
+              },
+            ],
+          };
+    },
   });
   const filters = useFilterBar({ facets: jobFilters });
   const openJob = jobs.find(({ id }) => id === openId);
@@ -124,6 +172,10 @@ const WorkflowsAndAi = () => {
       if (job) change(job.id, { due: newDueDate }, "The assistant");
       else toast.show({ tone: "success", title: "Emails sent (demo only)" });
     },
+    onStop: () => toast.show({ title: "Reply stopped" }),
+    maxLength: 500,
+    onAskAgainAction: (action: AiAction) =>
+      toast.show({ title: `Asking again: ${action.title}` }),
     onEditAction: (action: AiAction) => {
       toast.show({ title: `Editing ${action.title}` });
       const firstJob = jobs[0];
@@ -243,16 +295,25 @@ const WorkflowsAndAi = () => {
 
       <Section
         title="AiFillBar follow-up, undo & notices"
-        description="Edit Site to lock it, run Fill, then send a follow-up turn to see edited fields preserved, notices, and apply-then-undo."
+        description="Open the bar, fill, and cancel or send a follow-up. It keeps edited fields, asks which crew you mean, and can be undone."
       >
         <View style={styles.hitlBox}>
           <View style={styles.list}>
             <AiFillBar
               fill={aiFillDemo}
+              collapsible
+              renderAttachmentAction={() => (
+                <Checkbox
+                  label="Save to Documents"
+                  checked={savesFile}
+                  onCheckedChange={setSavesFile}
+                />
+              )}
               samples={[
                 {
                   label: "Sample email",
                   prompt: "Replace dock seal at Harbor Point, budget $4,200.",
+                  attachments: [{ id: "quote", name: "quote.pdf" }],
                 },
                 {
                   label: "Follow-up",
@@ -501,26 +562,36 @@ const WorkflowsAndAi = () => {
               </View>
             </View>
             <View style={styles.hitlBox}>
-              <HitlActionCard
-                action={{
-                  id: "demo-reschedule",
-                  risk: "write",
-                  title: "Reschedule WO-104",
-                  diffs: [
-                    { label: "Due date", before: "Mar 18", after: "Mar 25" },
-                    { label: "Quote", before: "$4,200", after: "$4,850" },
-                  ],
-                  warnings: ["Quote increases by $650."],
-                  resultLink: {
-                    label: "Open WO-104",
-                    onPress: () => toast.show({ title: "Opening WO-104" }),
-                  },
-                }}
-                onEdit={() => toast.show({ title: "Opening full form" })}
-                onApprove={async () => {
-                  await new Promise((r) => setTimeout(r, 300));
-                }}
-              />
+              <View style={styles.list}>
+                <HitlActionCard
+                  action={{
+                    id: "demo-reschedule",
+                    risk: "write",
+                    title: "Reschedule WO-104",
+                    diffs: [
+                      { label: "Due date", before: "Mar 18", after: "Mar 25" },
+                      { label: "Quote", before: "$4,200", after: "$4,850" },
+                    ],
+                    warnings: ["Quote increases by $650."],
+                    resultLink: {
+                      label: "Open WO-104",
+                      onPress: () => toast.show({ title: "Opening WO-104" }),
+                    },
+                  }}
+                  onEdit={() => toast.show({ title: "Opening full form" })}
+                  onApprove={async () => {
+                    await new Promise((r) => setTimeout(r, 300));
+                  }}
+                />
+                {settledActions.map((action) => (
+                  <HitlActionCard
+                    key={action.id}
+                    action={action}
+                    onApprove={() => undefined}
+                    onAskAgain={() => toast.show({ title: "Asking again" })}
+                  />
+                ))}
+              </View>
             </View>
           </View>
         </Section>

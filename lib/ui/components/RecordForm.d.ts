@@ -26,7 +26,7 @@ export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Rea
      */
     onAiFill?: UseAiFormFillOptions<string>["onAiFill"];
     /** Wording, samples, mode, notices extras and file picker of the `AiFillBar`. */
-    aiFill?: Omit<AiFillBarOptions, "disabled"> & Pick<UseAiFormFillOptions<string>, "mode">;
+    aiFill?: Omit<AiFillBarOptions, "disabled"> & Pick<UseAiFormFillOptions<string>, "mode" | "mapValue">;
     /** Fallback renderer for fields with `kind: "custom"`. */
     renderField?: (props: RecordFormFieldRenderProps<keyof RecordFormInput<Schema> & string, TValues>) => ReactNode;
     /** Optional responsive column layout. Fields with `fullWidth` span all columns. */

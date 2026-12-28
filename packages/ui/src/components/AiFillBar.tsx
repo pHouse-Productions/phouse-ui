@@ -4,11 +4,13 @@ import Info from "lucide-react-native/icons/info";
 import Paperclip from "lucide-react-native/icons/paperclip";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import X from "lucide-react-native/icons/x";
-import { useId, type ReactNode } from "react";
-import { View } from "react-native";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { View, type TextInputInstance, type ViewInstance } from "react-native";
 import type { AiFormFill } from "../hooks/useAiFormFill";
 import { KeyboardToolbar } from "../keyboard/KeyboardToolbar";
-import { isIos } from "../platform/web";
+import { useDismissLayer } from "../platform/useDismissLayer";
+import { useResponsive } from "../platform/useResponsive";
+import { isIos, isSendKey } from "../platform/web";
 import { useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
@@ -49,6 +51,10 @@ type FillState = Pick<
       | "clearUndo"
       | "turnCount"
       | "isFollowUp"
+      | "cancel"
+      | "ambiguous"
+      | "pickCandidate"
+      | "dismissAmbiguous"
     >
   >;
 
@@ -71,6 +77,22 @@ export type AiFillBarOptions = {
   }[];
   /** Opens your file picker. Resolve to null when someone cancels. */
   onPickAttachment?: () => Promise<AiAttachment | null>;
+  /** A control on each attachment, such as a "Save to Documents" checkbox. */
+  renderAttachmentAction?: (attachment: AiAttachment) => ReactNode;
+  /**
+   * Shows only a button until someone opens it. Notices, choices and suggestions
+   * stay visible while it is closed.
+   */
+  collapsible?: boolean;
+  /** Controls whether it is open. Pair it with `onExpandedChange`. */
+  expanded?: boolean;
+  defaultExpanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  /**
+   * With a real keyboard, Enter sends and Shift+Enter adds a line. On by default
+   * when `collapsible` is set.
+   */
+  submitOnEnter?: boolean;
   /** Stops new requests, for example while the form saves. */
   disabled?: boolean;
 };
@@ -98,6 +120,12 @@ export const AiFillBar = ({
   composerExtras,
   samples = [],
   onPickAttachment,
+  renderAttachmentAction,
+  collapsible = false,
+  expanded: givenExpanded,
+  defaultExpanded = false,
+  onExpandedChange,
+  submitOnEnter = collapsible,
   disabled = false,
   styles: slotStyles,
   style,
@@ -105,9 +133,35 @@ export const AiFillBar = ({
   const { colors, spacing } = useTheme();
   const styles = useStyles();
   const slot = useSlots("AiFillBar", slotStyles);
+  const { touch } = useResponsive();
   const toolbarId = useId();
+  const inputRef = useRef<TextInputInstance>(null);
+  const triggerRef = useRef<ViewInstance>(null);
+  const shouldFocusInput = useRef(false);
+  const [ownExpanded, setOwnExpanded] = useState(defaultExpanded);
+  const [hasFocus, setHasFocus] = useState(false);
+  const expanded = !collapsible || (givenExpanded ?? ownExpanded);
+  const setExpanded = (next: boolean) => {
+    shouldFocusInput.current = next;
+    setHasFocus(false);
+    setOwnExpanded(next);
+    onExpandedChange?.(next);
+  };
+  useEffect(() => {
+    if (expanded && shouldFocusInput.current) inputRef.current?.focus();
+    shouldFocusInput.current = false;
+  }, [expanded]);
+  // Only while someone works in it, so Escape can still close a dialog around it.
+  useDismissLayer({
+    active: collapsible && expanded && hasFocus,
+    onDismiss: () => {
+      setExpanded(false);
+      triggerRef.current?.focus();
+    },
+  });
   const { pendingCount } = fill;
   const notices = fill.notices ?? [];
+  const ambiguous = fill.ambiguous ?? [];
   const isFollowUp = Boolean(fill.isFollowUp);
   const showUndoBar =
     pendingCount === 0 && Boolean(fill.canUndoApply) && Boolean(fill.undoApply);
@@ -116,20 +170,33 @@ export const AiFillBar = ({
     const attachment = await onPickAttachment?.();
     if (attachment) fill.addAttachment(attachment);
   };
-  return (
-    <View
-      role="group"
-      aria-label={label}
-      style={slot("root", styles.bar, style)}
+  const cancelButton = fill.isFilling && fill.cancel && (
+    <Button
+      size="sm"
+      variant="ghost"
+      onPress={fill.cancel}
+      testID="ai-fill-cancel"
     >
+      Cancel
+    </Button>
+  );
+  const composer = (
+    <>
       <TextArea
-        label={label}
+        ref={inputRef}
+        {...(collapsible ? { "aria-label": label } : { label })}
         placeholder={isFollowUp ? followUpPlaceholder : placeholder}
         value={fill.prompt}
         onChangeText={fill.setPrompt}
         disabled={disabled || fill.isFilling}
         rows={3}
         testID="ai-fill-prompt"
+        onKeyPress={(event) => {
+          // Phones send with the button, so Return can add a line.
+          if (disabled || !submitOnEnter || touch || !isSendKey(event)) return;
+          event.preventDefault();
+          if (fill.canFill) void fill.fill();
+        }}
         {...(isIos && { inputAccessoryViewID: toolbarId })}
       />
       <KeyboardToolbar id={toolbarId} />
@@ -140,9 +207,9 @@ export const AiFillBar = ({
       >
         {fill.attachments.length > 0 && (
           <View role="list" aria-label="Attachments" style={styles.attachments}>
-            {fill.attachments.map(({ id, name }) => (
+            {fill.attachments.map((attachment) => (
               <View
-                key={id}
+                key={attachment.id}
                 role="listitem"
                 style={slot("attachment", styles.attachment)}
               >
@@ -152,14 +219,19 @@ export const AiFillBar = ({
                   numberOfLines={1}
                   style={slot("attachmentLabel", styles.attachmentLabel)}
                 >
-                  {name}
+                  {attachment.name}
                 </Text>
+                {renderAttachmentAction && (
+                  <View style={styles.attachmentAction}>
+                    {renderAttachmentAction(attachment)}
+                  </View>
+                )}
                 <IconButton
                   icon={X}
                   size="sm"
-                  aria-label={`Remove ${name}`}
-                  onPress={() => fill.removeAttachment(id)}
-                  disabled={fill.isFilling}
+                  aria-label={`Remove ${attachment.name}`}
+                  onPress={() => fill.removeAttachment(attachment.id)}
+                  disabled={disabled || fill.isFilling}
                 />
               </View>
             ))}
@@ -202,6 +274,7 @@ export const AiFillBar = ({
           </View>
         )}
         <View style={styles.spacer} />
+        {cancelButton}
         <Button
           size="sm"
           variant="secondary"
@@ -214,6 +287,46 @@ export const AiFillBar = ({
           {isFollowUp ? followUpSubmitLabel : submitLabel}
         </Button>
       </View>
+    </>
+  );
+  return (
+    <View
+      role="group"
+      aria-label={label}
+      style={slot("root", [styles.bar, !expanded && styles.barClosed], style)}
+    >
+      {collapsible ? (
+        <>
+          <View style={styles.triggerRow}>
+            <Button
+              ref={triggerRef}
+              size="sm"
+              variant={expanded ? "ghost" : "outline"}
+              leftIcon={ClipboardPaste}
+              aria-expanded={expanded}
+              onPress={() => setExpanded(!expanded)}
+              style={slot("trigger")}
+              testID="ai-fill-trigger"
+            >
+              {label}
+            </Button>
+            {!expanded && cancelButton}
+          </View>
+          <Collapsible open={expanded} gap={spacing.md} unmountOnCollapse>
+            {expanded && (
+              <View
+                style={styles.composer}
+                onFocus={() => setHasFocus(true)}
+                onBlur={() => setHasFocus(false)}
+              >
+                {composer}
+              </View>
+            )}
+          </Collapsible>
+        </>
+      ) : (
+        composer
+      )}
       <Collapsible
         open={Boolean(fill.error)}
         gap={spacing.md}
@@ -316,6 +429,59 @@ export const AiFillBar = ({
           </View>
         )}
       </Collapsible>
+      <Collapsible
+        open={ambiguous.length > 0}
+        gap={spacing.md}
+        unmountOnCollapse
+      >
+        {ambiguous.length > 0 && (
+          <View style={styles.ambiguousList} testID="ai-fill-ambiguous">
+            {ambiguous.map((item) => (
+              <View
+                key={item.id}
+                role="group"
+                aria-label={item.question}
+                style={slot("ambiguous", styles.ambiguous)}
+              >
+                <View style={styles.ambiguousHeader}>
+                  <Text variant="label" style={styles.ambiguousQuestion}>
+                    {item.question}
+                  </Text>
+                  {fill.dismissAmbiguous && (
+                    <IconButton
+                      icon={X}
+                      size="sm"
+                      aria-label={`Dismiss ${item.question}`}
+                      onPress={() => fill.dismissAmbiguous?.(item.id)}
+                    />
+                  )}
+                </View>
+                <View style={styles.candidates}>
+                  {item.candidates.map((candidate, index) => (
+                    <Button
+                      key={`${index}-${candidate.label}`}
+                      size="sm"
+                      variant="outline"
+                      onPress={() => fill.pickCandidate?.(item.id, candidate)}
+                      disabled={disabled || fill.isFilling}
+                      testID={`ai-fill-candidate-${item.field}`}
+                    >
+                      {candidate.detail
+                        ? `${candidate.label} · ${candidate.detail}`
+                        : candidate.label}
+                    </Button>
+                  ))}
+                </View>
+                {item.error && (
+                  <Text variant="caption" tone="danger" role="alert">
+                    {item.error}
+                  </Text>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+      </Collapsible>
       <Collapsible open={pendingCount > 0} gap={spacing.md} unmountOnCollapse>
         {pendingCount > 0 && (
           <View style={slot("summary", styles.summary)}>
@@ -401,6 +567,36 @@ const useStyles = createThemedStyles(
         gap: spacing.md,
         padding: space(spacing.lg),
       },
+      // Only the button and what still needs attention.
+      barClosed: {
+        backgroundColor: "transparent",
+        borderWidth: 0,
+        padding: 0,
+      },
+      triggerRow: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: spacing.sm,
+      },
+      composer: { gap: spacing.md },
+      ambiguousList: { gap: spacing.sm },
+      ambiguous: {
+        backgroundColor: colors.accentSoft,
+        borderColor: colors.border,
+        borderRadius: radii.md,
+        borderWidth: borders.width,
+        gap: spacing.xs,
+        padding: spacing.sm,
+      },
+      ambiguousHeader: {
+        alignItems: "center",
+        flexDirection: "row",
+        gap: spacing.sm,
+        justifyContent: "space-between",
+      },
+      ambiguousQuestion: { flexShrink: 1 },
+      candidates: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
       attachments: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
       attachment: {
         alignItems: "center",
@@ -409,11 +605,13 @@ const useStyles = createThemedStyles(
         borderRadius: radii.md,
         borderWidth: borders.width,
         flexDirection: "row",
+        flexWrap: "wrap",
         gap: spacing.xs,
         maxWidth: "100%",
         paddingLeft: spacing.sm,
       },
       attachmentLabel: { flexShrink: 1 },
+      attachmentAction: { flexShrink: 1, marginLeft: spacing.sm },
       actions: {
         alignItems: "center",
         flexDirection: "row",

@@ -67,7 +67,7 @@ export type RecordFormProps<
     onAiFill?: UseAiFormFillOptions<string>["onAiFill"];
     /** Wording, samples, mode, notices extras and file picker of the `AiFillBar`. */
     aiFill?: Omit<AiFillBarOptions, "disabled"> &
-      Pick<UseAiFormFillOptions<string>, "mode">;
+      Pick<UseAiFormFillOptions<string>, "mode" | "mapValue">;
     /** Fallback renderer for fields with `kind: "custom"`. */
     renderField?: (
       props: RecordFormFieldRenderProps<
@@ -136,12 +136,13 @@ export const RecordForm = <
   const gap = getDensityScale(density).space(spacing.lg);
   const ownForm = useRecordForm<Schema, TValues>({ ...options, onSubmit });
   const form = givenForm ?? ownForm;
-  const { mode: aiFillMode, ...aiFillBarProps } = aiFill ?? {};
+  const { mode: aiFillMode, mapValue, ...aiFillBarProps } = aiFill ?? {};
   const ai = useAiFormFill<Name, RecordFormDraft<TValues>>({
     fields: options.fields,
     values: form.draft,
     onChange: form.setValue,
     onAiFill,
+    mapValue,
     mode: aiFillMode,
   });
   const prevResetCount = useRef(form.resetCount);

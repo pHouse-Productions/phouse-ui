@@ -309,6 +309,80 @@ describe("HitlActionCard upgrades", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["expired", "conflict", "unknown"] as const)(
+    "offers only Ask again when the status is %s",
+    (status) => {
+      const onAskAgain = vi.fn();
+      const action: AiAction = {
+        ...base,
+        status,
+        error: "The server said why.",
+        outcomeDetail: "Nothing was confirmed.",
+      };
+      render(
+        app(
+          <HitlActionCard
+            action={action}
+            onApprove={noop}
+            onAskAgain={onAskAgain}
+            askAgainLabel="Ask for a new one"
+          />,
+        ),
+      );
+      expect(queryTestId("approve-inv-1")).toBeNull();
+      expect(queryTestId("reject-inv-1")).toBeNull();
+      expect(getTestId("action-inv-1").textContent).toContain(
+        "The server said why.",
+      );
+      expect(getTestId("outcome-inv-1").textContent).toBe(
+        "Nothing was confirmed.",
+      );
+      press(getRole("button", "Ask for a new one"));
+      expect(onAskAgain).toHaveBeenCalledWith(action);
+    },
+  );
+
+  it("retries a failure unless retryable is false", () => {
+    const card = (retryable?: boolean) =>
+      app(
+        <HitlActionCard
+          action={{ ...base, status: "failed", error: "Over the limit." }}
+          retryable={retryable}
+          onApprove={noop}
+          onAskAgain={noop}
+        />,
+      );
+    const view = render(card());
+    expect(getTestId("approve-inv-1").textContent).toBe("Retry: Approve");
+    expect(queryTestId("ask-again-inv-1")).toBeNull();
+    view.rerender(card(false));
+    expect(queryTestId("approve-inv-1")).toBeNull();
+    expect(getTestId("ask-again-inv-1").textContent).toBe("Ask again");
+    expect(getTestId("action-inv-1").textContent).toContain("Over the limit.");
+  });
+
+  it("keeps an outcome from onApprove, and names the dismiss button", async () => {
+    render(
+      app(
+        <HitlActionCard
+          action={base}
+          dismissLabel="Not now"
+          onApprove={async () => ({
+            status: "conflict",
+            outcomeDetail: "Lee changed it at 9:40.",
+          })}
+        />,
+      ),
+    );
+    expect(getTestId("reject-inv-1").textContent).toBe("Not now");
+    press(getTestId("approve-inv-1"));
+    await wait(10);
+    expect(getTestId("action-inv-1").textContent).toContain("Conflict");
+    expect(getTestId("outcome-inv-1").textContent).toBe(
+      "Lee changed it at 9:40.",
+    );
+  });
+
   it("resets destructive acknowledgement when diffs or warnings change", async () => {
     const onApprove = vi.fn();
     const action: AiAction = {
