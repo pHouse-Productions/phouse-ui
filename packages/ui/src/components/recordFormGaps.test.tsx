@@ -15,7 +15,7 @@ import {
 import { getRole, getTestId, queryRole, queryTestId } from "../testing/queries";
 import { press, render, renderHook, type } from "../testing/render";
 import { getProposals } from "./aiFillModel";
-import { createDraft, validateDraft } from "./recordFormModel";
+import { applyFormMode, createDraft, validateDraft } from "./recordFormModel";
 
 const app = (node: ReactNode) => <UIProvider reducedMotion>{node}</UIProvider>;
 const submit = () => act(async () => press(getTestId("form-submit")));
@@ -141,7 +141,126 @@ describe("when", () => {
   });
 });
 
+describe("messages on fields that come and go", () => {
+  const schema = z.object({
+    kind: z.string(),
+    company: z.string().min(1),
+    site: z.string().min(1),
+  });
+  const setup = (kind: string) =>
+    renderHook(
+      () =>
+        useRecordForm({
+          schema,
+          fields: clientFields.slice(0, 3) as RecordFormField<
+            "kind" | "company" | "site"
+          >[],
+          initialValues: { kind },
+          onSubmit: vi.fn(),
+        }),
+      undefined,
+    );
+  it("shows no message when a field first appears after a failed submit", async () => {
+    const form = setup("person");
+    await act(async () => void (await form.current.handleSubmit()));
+    expect(form.current.errors).toEqual({ site: "Enter site" });
+    act(() => form.current.setValue("kind", "business"));
+    expect(form.current.errors).toEqual({ site: "Enter site" });
+    act(() => form.current.blurField("company"));
+    expect(form.current.errors).toHaveProperty("company");
+  });
+
+  it("drops the message of a field that hides and comes back", async () => {
+    const form = setup("business");
+    await act(async () => void (await form.current.handleSubmit()));
+    expect(form.current.errors).toHaveProperty("company");
+    act(() => form.current.setValue("kind", "person"));
+    act(() => form.current.setValue("kind", "business"));
+    expect(form.current.errors).toEqual({ site: "Enter site" });
+  });
+
+  it("does the same for fields in rows", async () => {
+    const form = renderHook(
+      () =>
+        useRecordForm({
+          schema: z.object({
+            kind: z.string(),
+            lines: z.array(z.object({ text: z.string().min(1) })),
+          }),
+          fields: [
+            { name: "kind", label: "Kind", type: "text" },
+            {
+              name: "lines",
+              label: "Lines",
+              kind: "rows",
+              when: (values) => values["kind"] === "job",
+              fields: [{ name: "text", label: "Text", type: "text" }],
+            },
+          ],
+          initialValues: { kind: "job", lines: [{ text: "" }] },
+          onSubmit: vi.fn(),
+        }),
+      undefined,
+    );
+    await act(async () => void (await form.current.handleSubmit()));
+    expect(form.current.errors).toHaveProperty(["lines.0.text"]);
+    act(() => form.current.setValue("kind", ""));
+    act(() => form.current.setValue("kind", "job"));
+    expect(form.current.errors).toEqual({});
+  });
+});
+
 describe("after", () => {
+  it.each([{ disabledOnEdit: true }, { disabled: true }])(
+    "keeps a locked dependent, and what depends on it alone: %o",
+    (lock) => {
+      const form = renderHook(
+        () =>
+          useRecordForm({
+            schema: z.object({
+              site: z.string(),
+              code: z.string(),
+              bin: z.string(),
+              contact: z.string(),
+            }),
+            mode: "edit",
+            fields: [
+              { name: "site", label: "Site", type: "text" },
+              {
+                name: "code",
+                label: "Code",
+                type: "text",
+                after: "site",
+                ...lock,
+              },
+              { name: "bin", label: "Bin", type: "text", after: "code" },
+              {
+                name: "contact",
+                label: "Contact",
+                type: "text",
+                after: "site",
+              },
+            ],
+            initialValues: {
+              site: "North",
+              code: "LOCKED-1",
+              bin: "B2",
+              contact: "Kim",
+            },
+            onSubmit: vi.fn(),
+          }),
+        undefined,
+      );
+      act(() => form.current.setValue("site", "South"));
+      expect(form.current.draft).toEqual({
+        site: "South",
+        code: "LOCKED-1",
+        bin: "B2",
+        contact: "",
+      });
+    },
+  );
+
   it("clears dependents and their messages, on a real change only", () => {
     const form = renderHook(
       () =>
@@ -428,6 +547,141 @@ describe("defaultDraft", () => {
   });
 });
 
+describe("defaultDraft after an undo", () => {
+  const schema = z.object({
+    owner: z.string(),
+    rate: z.number(),
+    phone: z.string(),
+  });
+  type Defaults = Partial<z.input<typeof schema>>;
+  const fields: RecordFormField<"owner" | "rate" | "phone">[] = [
+    { name: "owner", label: "Owner", type: "text" },
+    { name: "rate", label: "Rate", kind: "money" },
+    { name: "phone", label: "Phone", type: "text", after: "owner" },
+  ];
+  type Mode = "review" | "apply";
+  const setup = (mode: Mode, answers: AiFillResult[], first: Defaults = {}) => {
+    const onAiFill = vi.fn(async () => answers.shift() ?? { fields: {} });
+    let dirty = false;
+    const form = (defaultDraft: Defaults) =>
+      app(
+        <RecordForm
+          schema={schema}
+          fields={fields}
+          defaultDraft={defaultDraft}
+          onSubmit={vi.fn()}
+          aiFill={{ mode }}
+          onAiFill={onAiFill}
+          renderLayout={({ body, footer, isDirty }) => {
+            dirty = isDirty;
+            return (
+              <>
+                {body}
+                {footer}
+              </>
+            );
+          }}
+        />,
+      );
+    const view = render(form(first));
+    return {
+      isDirty: () => dirty,
+      arrive: (defaults: Defaults) => view.rerender(form(defaults)),
+      fill: async () => {
+        type(getTestId("ai-fill-prompt"), "Text");
+        await act(async () => press(getTestId("ai-fill-submit")));
+      },
+    };
+  };
+  const ana: AiFillResult = { fields: { owner: { value: "Ana" } } };
+  const undo: [string, Mode, string][] = [
+    ["Undo in review", "review", "Undo"],
+    ["Discard all in review", "review", "Discard All"],
+    ["Undo in apply", "apply", "Undo"],
+  ];
+  const pressText = (text: string) => {
+    const button = [
+      ...document.querySelectorAll<HTMLElement>('button, [role="button"]'),
+    ].find((item) => item.textContent?.trim().startsWith(text));
+    if (!button) throw new Error(`No button ${text}`);
+    press(button);
+  };
+
+  it.each(undo)("%s lets a later default in", async (_name, mode, text) => {
+    const form = setup(mode, [ana]);
+    await form.fill();
+    expect(valueOf("field-owner")).toBe("Ana");
+    pressText(text);
+    expect(valueOf("field-owner")).toBe("");
+    form.arrive({ owner: "Lee", rate: 9500 });
+    expect(valueOf("field-owner")).toBe("Lee");
+    expect(valueOf("field-rate")).toBe("95.00");
+    expect(form.isDirty()).toBe(false);
+  });
+
+  it.each(undo)(
+    "%s brings back a default that came meanwhile",
+    async (_name, mode, text) => {
+      const form = setup(mode, [ana]);
+      await form.fill();
+      form.arrive({ owner: "Lee" });
+      expect(valueOf("field-owner")).toBe("Ana");
+      expect(form.isDirty()).toBe(true);
+      pressText(text);
+      expect(valueOf("field-owner")).toBe("Lee");
+      expect(form.isDirty()).toBe(false);
+    },
+  );
+
+  it.each(undo)("%s keeps a person's own value", async (_name, mode, text) => {
+    const form = setup(mode, [ana]);
+    type(getTestId("field-owner"), "Mine");
+    await form.fill();
+    expect(valueOf("field-owner")).toBe("Ana");
+    pressText(text);
+    form.arrive({ owner: "Lee" });
+    expect(valueOf("field-owner")).toBe("Mine");
+  });
+
+  it("goes back to an earlier AI value that was kept", async () => {
+    const form = setup("apply", [ana, { fields: { owner: { value: "Bo" } } }]);
+    await form.fill();
+    await form.fill();
+    expect(valueOf("field-owner")).toBe("Bo");
+    pressText("Undo");
+    form.arrive({ owner: "Lee" });
+    expect(valueOf("field-owner")).toBe("Ana");
+  });
+
+  it.each(undo)(
+    "%s also frees the fields that depend on it",
+    async (_name, mode, text) => {
+      const form = setup(
+        mode,
+        [{ fields: { owner: { value: "Ana" }, phone: { value: "2" } } }],
+        { phone: "1" },
+      );
+      await form.fill();
+      expect(valueOf("field-phone")).toBe("2");
+      pressText(text);
+      expect(valueOf("field-phone")).toBe("1");
+      form.arrive({ owner: "Lee", phone: "3" });
+      expect(valueOf("field-owner")).toBe("Lee");
+      expect(valueOf("field-phone")).toBe("3");
+      expect(form.isDirty()).toBe(false);
+    },
+  );
+
+  it("does not count as unsaved after typing something and taking it back", () => {
+    const form = setup("review", []);
+    type(getTestId("field-owner"), "Temp");
+    type(getTestId("field-owner"), "");
+    form.arrive({ owner: "Lee" });
+    expect(valueOf("field-owner")).toBe("");
+    expect(form.isDirty()).toBe(false);
+  });
+});
+
 describe("footer placement", () => {
   const schema = z.object({ name: z.string().min(1) });
   const fields: RecordFormField<"name">[] = [
@@ -613,6 +867,64 @@ describe("rows", () => {
     expect(check(strict, [])).toMatchObject({
       errors: { lines: "Add line items" },
     });
+  });
+
+  it("does not let AI change locked fields in rows", async () => {
+    const fields: RecordFormField<"lines">[] = [
+      {
+        name: "lines",
+        label: "Lines",
+        kind: "rows",
+        newRow: { code: "NEW" },
+        fields: [
+          { name: "code", label: "Code", type: "text", disabledOnEdit: true },
+          { name: "text", label: "Text", type: "text" },
+        ],
+      },
+    ];
+    const row = (code: string, text: string) => ({ code, text });
+    const suggest = (held: object[], value: object[], locked = true) =>
+      getProposals(
+        applyFormMode(fields, locked ? "edit" : "create"),
+        { lines: held },
+        { fields: { lines: { value } } },
+      ).proposals["lines"]?.value;
+    const held = [row("A", "One"), row("B", "Two")];
+    expect(suggest([row("A", "Old")], [row("HACKED", "New")])).toEqual([
+      row("A", "New"),
+    ]);
+    expect(suggest(held, [{ text: "New" }])).toEqual([row("A", "New")]);
+    // A row that moved, or whose neighbor went away, keeps its own code.
+    expect(suggest(held, [row("B", "2"), row("A", "1")])).toEqual([
+      row("B", "2"),
+      row("A", "1"),
+    ]);
+    expect(suggest(held, [row("B", "2"), row("X", "3")])).toEqual([
+      row("B", "2"),
+      row("NEW", "3"),
+    ]);
+    expect(suggest(held, [row("X", "3")], false)).toEqual([row("X", "3")]);
+
+    render(
+      app(
+        <RecordForm
+          schema={z.object({
+            lines: z.array(z.object({ code: z.string(), text: z.string() })),
+          })}
+          mode="edit"
+          fields={fields}
+          initialValues={{ lines: [row("SKU-1", "Old")] }}
+          onSubmit={vi.fn()}
+          onAiFill={async () => ({
+            fields: { lines: { value: [row("HACKED", "New")] } },
+          })}
+        />,
+      ),
+    );
+    type(getTestId("ai-fill-prompt"), "Text");
+    await act(async () => press(getTestId("ai-fill-submit")));
+    expect(valueOf("field-lines.0.code")).toBe("SKU-1");
+    expect(valueOf("field-lines.0.text")).toBe("New");
   });
 
   it("turns rows from AI into rows the form can hold", () => {

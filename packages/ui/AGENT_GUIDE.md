@@ -1111,6 +1111,7 @@ const fields: RecordFormField<keyof Values & string, Values>[] = [
   `undefined`, or as `null` when the schema only allows that. Make it `.optional()`, so its
   type says so and a `.refine()` expects it. What someone typed comes back with the field.
 - `after` clears a field when one it depends on changes. AI fill keeps what a person typed.
+  A locked field, with `disabled` or `disabledOnEdit`, is never cleared.
 - `kind: "money"` holds whole cents without rounding. Check it with `z.number().int()`.
   `initialValues`, `defaultDraft` and a number from AI are cents too. Use `parseCents` and
   `formatCents` in your own controls.
@@ -1120,10 +1121,12 @@ const fields: RecordFormField<keyof Values & string, Values>[] = [
 - `note` stays under the field, also beside an error. As a function it gets the values and
   the mode. `helperText` makes way for an error.
 - `defaultDraft` may arrive late. It fills in fields that neither a person nor AI has set,
-  and does not count as unsaved. It is not used with `mode="edit"` or after a save.
+  and does not count as unsaved. It is not used with `mode="edit"` or after a save. Undoing
+  an AI suggestion lets the default in again. If you wrap `setValue`, pass its third
+  argument on for this.
 - `kind: "rows"` needs `z.array(z.object({ … }))`. Errors go to the right row. A row keeps
   values that it has no field for, such as an `id`. Its fields cannot use `when`, `after` or
-  more rows.
+  more rows. AI fill does not change locked fields in a row.
 - `renderLayout` puts the footer in the `footerDock` of a `Drawer`, `Dialog` or
   `BottomSheet`. On a page, `pinnedFooter` keeps the buttons below fields that scroll, and
   the form then needs a parent with a height.

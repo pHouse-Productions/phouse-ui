@@ -160,10 +160,15 @@ export const useOperationForm = <Schema extends RecordFormSchema, Result>({
 
   const state: RecordFormState<Schema> = {
     ...form,
-    setValue: (name: Name, value) => {
-      form.setValue(name, value);
-      setServerErrors(({ fields: { [name]: _settled, ...rest } }) => ({
-        fields: rest,
+    setValue: (name: Name, value, options) => {
+      form.setValue(name, value, options);
+      // Also what the server said about its rows, such as "lines.0.amount".
+      setServerErrors((current) => ({
+        fields: Object.fromEntries(
+          Object.entries(current.fields).filter(
+            ([key]) => key !== name && !key.startsWith(`${name}.`),
+          ),
+        ),
       }));
     },
     errors: { ...form.errors, ...serverErrors.fields },

@@ -23,7 +23,7 @@ import { Badge } from "./Badge";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { Collapsible } from "./Collapsible";
-import { getDependentNames } from "./fieldOrder";
+import { getClearedNames } from "./fieldOrder";
 import { ActionRow } from "./overlayParts";
 import { FormControl } from "./RecordFormControl";
 import { RecordFormRows } from "./RecordFormRows";
@@ -226,7 +226,7 @@ export const RecordForm = <
   const change = (name: Name, value: unknown) => {
     if (!areValuesEqual(form.draft[name], value))
       // The form clears these, so what was in them no longer counts.
-      for (const dependent of getDependentNames(fields, name) as Name[]) {
+      for (const dependent of getClearedNames(fields, name) as Name[]) {
         ai.acceptField(dependent);
         ai.unmarkUserEdited(dependent);
       }

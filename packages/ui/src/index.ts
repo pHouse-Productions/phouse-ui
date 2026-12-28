@@ -186,6 +186,7 @@ export {
 export {
   useRecordForm,
   type RecordFormState,
+  type SetValueOptions,
   type UseRecordFormOptions,
 } from "./hooks/useRecordForm";
 export {

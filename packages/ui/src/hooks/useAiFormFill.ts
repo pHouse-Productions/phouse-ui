@@ -24,6 +24,7 @@ import {
   type RecordFormField,
 } from "../components/recordFormModel";
 import { describeError, useLatestState } from "./useLatestState";
+import type { SetValueOptions } from "./useRecordForm";
 
 export type AiFormFillMode = "review" | "apply";
 
@@ -37,8 +38,15 @@ export type UseAiFormFillOptions<
   fields: readonly RecordFormField<Name>[];
   /** What the form holds now, such as `useRecordForm().draft`. */
   values: TValues;
-  /** Writes a field, such as `useRecordForm().setValue`. */
-  onChange: (name: Name, value: RecordFormDraftValue<TValues>) => void;
+  /**
+   * Writes a field, such as `useRecordForm().setValue`. An undo passes `release`
+   * when the value it brings back was not a person's own.
+   */
+  onChange: (
+    name: Name,
+    value: RecordFormDraftValue<TValues>,
+    options?: SetValueOptions,
+  ) => void;
   /** Your backend. A rejected promise sets `error`. */
   onAiFill?: (
     input: AiFillInput,
@@ -254,6 +262,11 @@ export function useAiFormFill({
     pendingWritesRef.current.set(name, value);
     latest.current.onChange(name, value);
   };
+  /** Brings back a value that no person typed, so a default may replace it. */
+  const releaseField = (name: string, value: unknown) => {
+    pendingWritesRef.current.set(name, value);
+    latest.current.onChange(name, value, { release: true });
+  };
   /** Also knows values written since the last render. */
   const readField = (name: string): unknown =>
     pendingWritesRef.current.has(name)
@@ -318,7 +331,8 @@ export function useAiFormFill({
       internalUserEdited.update((current) => new Set([...current, name]));
     }
     pruneSnapshotField(name);
-    writeField(name, proposal.previousValue);
+    if (wasUserEdited) writeField(name, proposal.previousValue);
+    else releaseField(name, proposal.previousValue);
   };
   const undoField = (name: string) => {
     if (!proposals.getLatest()[name]) return;
@@ -331,7 +345,7 @@ export function useAiFormFill({
       else if (protectedKeys.has(dependent))
         writeField(dependent, readField(dependent));
       else if (Object.hasOwn(before, dependent))
-        writeField(dependent, before[dependent]);
+        releaseField(dependent, before[dependent]);
     }
   };
 
@@ -355,8 +369,10 @@ export function useAiFormFill({
           dependents.add(dependent);
       } else if (!dependents.has(name)) continue;
       if (protectedKeys.has(name)) writeField(name, readField(name));
-      else if (Object.hasOwn(top.previousValues, name))
-        writeField(name, top.previousValues[name]);
+      else if (Object.hasOwn(top.previousValues, name)) {
+        const restore = priorEdited.has(name) ? writeField : releaseField;
+        restore(name, top.previousValues[name]);
+      }
     }
     if (restoredEdited.length > 0) {
       internalUserEdited.update(

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { getDependentNames } from "../components/fieldOrder";
+import { getClearedNames } from "../components/fieldOrder";
 import {
+  applyFormMode,
   areValuesEqual,
   createDraft,
   getRows,
+  isFieldVisible,
   validateDraft,
   type RecordFormDraft,
   type RecordFormErrors,
@@ -39,6 +41,14 @@ export type UseRecordFormOptions<Schema extends RecordFormSchema> = {
   resetOnSubmit?: boolean;
 };
 
+export type SetValueOptions = {
+  /**
+   * Puts back a value from before a suggestion. If nobody had set the field then,
+   * `defaultDraft` may fill it in again, and a default that arrived since is used.
+   */
+  release?: boolean;
+};
+
 /** What `useRecordForm` returns, for a `RecordForm` that you control. */
 export type RecordFormState<
   Schema extends RecordFormSchema,
@@ -52,6 +62,7 @@ export type RecordFormState<
   setValue: (
     name: keyof RecordFormInput<Schema> & string,
     value: unknown,
+    options?: SetValueOptions,
   ) => void;
   /** Shows the field's error from now on. Call it when the field loses focus. */
   blurField: (name: keyof RecordFormInput<Schema> & string) => void;
@@ -87,6 +98,9 @@ const getDefined = (values: Readonly<Record<string, unknown>> = {}) =>
   Object.fromEntries(
     Object.entries(values).filter(([, value]) => value !== undefined),
   );
+
+const isInField = (path: string, name: string) =>
+  path === name || path.startsWith(`${name}.`);
 
 /**
  * Keeps "someone left this field" with its row after rows move or go away. A row
@@ -148,6 +162,23 @@ export function useRecordForm({
   const seeded = useRef(start);
   // Fields that a person or AI has set. Null once saved, when no default fits.
   const owned = useRef<Set<string> | null>(new Set());
+  // Values a field held while nobody had set it, with its default at that time.
+  const unowned = useRef(
+    new Map<string, { value: unknown; seed: unknown }[]>(),
+  );
+  const rememberUnowned = (
+    names: readonly string[],
+    values: Readonly<Record<string, unknown>>,
+  ) => {
+    for (const name of names) {
+      if (!owned.current || owned.current.has(name)) continue;
+      const others = (unowned.current.get(name) ?? []).filter(
+        (item) => !areValuesEqual(item.value, values[name]),
+      );
+      const seed = seeded.current[name];
+      unowned.current.set(name, [...others, { value: values[name], seed }]);
+    }
+  };
   const [saved, setSaved] = useState(draft);
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -165,13 +196,13 @@ export function useRecordForm({
       createDraft<Record<string, unknown>>(late, defaults),
     ).filter(([name, value]) => !areValuesEqual(value, seeded.current[name]));
     if (changes.length === 0) return;
-    const values = Object.fromEntries(changes);
-    seeded.current = { ...seeded.current, ...values };
-    setSaved((current) => ({ ...current, ...values }));
-    latestDraft.update((current) => ({
-      ...current,
-      ...Object.fromEntries(changes.filter(([name]) => !keep.has(name))),
-    }));
+    const applied = Object.fromEntries(
+      changes.filter(([name]) => !keep.has(name)),
+    );
+    rememberUnowned(Object.keys(applied), latestDraft.getLatest());
+    seeded.current = { ...seeded.current, ...Object.fromEntries(changes) };
+    setSaved((current) => ({ ...current, ...applied }));
+    latestDraft.update((current) => ({ ...current, ...applied }));
   });
 
   const result = validateDraft(schema, fields, draft);
@@ -186,6 +217,7 @@ export function useRecordForm({
     const next = createStart();
     seeded.current = next;
     owned.current = new Set();
+    unowned.current.clear();
     latestDraft.update(() => next);
     setSaved(next);
     setTouched(new Set());
@@ -195,35 +227,60 @@ export function useRecordForm({
 
   return {
     draft,
-    setValue: (name: Name, value: unknown) => {
+    setValue: (
+      name: Name,
+      given: unknown,
+      { release = false }: SetValueOptions = {},
+    ) => {
       const before = latestDraft.getLatest();
+      const keep = owned.current;
+      const origin =
+        release && keep
+          ? unowned.current
+              .get(name)
+              ?.find((item) => areValuesEqual(item.value, given))
+          : undefined;
+      const seed = seeded.current[name];
+      const hasLateDefault =
+        origin !== undefined && !areValuesEqual(origin.seed, seed);
+      const value = hasLateDefault ? seed : given;
+      const isUnowned =
+        origin !== undefined ||
+        (release && !keep?.has(name) && areValuesEqual(before[name], given));
       const dependents = areValuesEqual(before[name], value)
         ? []
-        : getDependentNames(fields, name);
+        : getClearedNames(applyFormMode(fields, mode), name);
       const cleared = createDraft<Record<string, unknown>>(
         fields.filter((field) => dependents.includes(field.name)),
       );
-      latestDraft.update(() => ({ ...before, ...cleared, [name]: value }));
-      owned.current?.add(name);
-      for (const dependent of dependents) owned.current?.delete(dependent);
+      rememberUnowned([name, ...dependents], before);
+      const next = { ...before, ...cleared, [name]: value };
+      latestDraft.update(() => next);
+      if (hasLateDefault)
+        setSaved((current) => ({ ...current, [name]: value }));
+      if (isUnowned) keep?.delete(name);
+      else keep?.add(name);
+      for (const dependent of dependents) keep?.delete(dependent);
       const isRows = fields.some(
         (field) => field.name === name && field.kind === "rows",
       );
-      if (isRows || dependents.length > 0)
-        setTouched((current) => {
-          const kept = new Set(
-            isRows ? moveTouched(current, name, before[name], value) : current,
-          );
-          // A cleared field starts over, without its old message.
-          return new Set(
-            [...kept].filter(
-              (path) =>
-                !dependents.some(
-                  (item) => path === item || path.startsWith(`${item}.`),
-                ),
-            ),
-          );
-        });
+      // A cleared or hidden field starts over, without its old message.
+      const fresh = [
+        ...dependents,
+        ...fields
+          .filter((field) => !isFieldVisible(field, next))
+          .map((field) => field.name),
+      ];
+      setTouched((current) => {
+        const moved = isRows
+          ? moveTouched(current, name, before[name], value)
+          : current;
+        return new Set(
+          [...moved].filter(
+            (path) => !fresh.some((item) => isInField(path, item)),
+          ),
+        );
+      });
       setSubmitError(null);
     },
     blurField: (name: Name) => blurField(name),
@@ -242,13 +299,16 @@ export function useRecordForm({
       "onInvalid"
     > = {}): Promise<boolean> => {
       if (running.current) return false;
-      blurField(...fields.map(({ name }) => name), ...Object.keys(allErrors));
+      blurField(
+        ...fields
+          .filter((field) => isFieldVisible(field, draft))
+          .map(({ name }) => name),
+        ...Object.keys(allErrors),
+      );
       if (!result.success) {
         const paths = Object.keys(result.errors);
         for (const { name } of fields) {
-          const path = paths.find(
-            (item) => item === name || item.startsWith(`${name}.`),
-          );
+          const path = paths.find((item) => isInField(item, name));
           if (path === undefined) continue;
           if (path === name) onInvalidHere?.(name);
           else onInvalidHere?.(name, path);

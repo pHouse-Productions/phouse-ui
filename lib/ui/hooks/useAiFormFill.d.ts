@@ -1,12 +1,16 @@
 import { type AiAttachment, type AiFillAmbiguityItem, type AiFillCandidate, type AiFillContext, type AiFillInput, type AiFillNoticeItem, type AiFillResult, type AiFillTurn, type AiFillValueMapper, type AiProposals } from "../components/aiFillModel.js";
 import { type RecordFormDraftValue, type RecordFormField } from "../components/recordFormModel.js";
+import type { SetValueOptions } from "./useRecordForm.js";
 export type AiFormFillMode = "review" | "apply";
 export type UseAiFormFillOptions<Name extends string, TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = {
     fields: readonly RecordFormField<Name>[];
     /** What the form holds now, such as `useRecordForm().draft`. */
     values: TValues;
-    /** Writes a field, such as `useRecordForm().setValue`. */
-    onChange: (name: Name, value: RecordFormDraftValue<TValues>) => void;
+    /**
+     * Writes a field, such as `useRecordForm().setValue`. An undo passes `release`
+     * when the value it brings back was not a person's own.
+     */
+    onChange: (name: Name, value: RecordFormDraftValue<TValues>, options?: SetValueOptions) => void;
     /** Your backend. A rejected promise sets `error`. */
     onAiFill?: (input: AiFillInput, context: AiFillContext) => Promise<AiFillResult>;
     /**

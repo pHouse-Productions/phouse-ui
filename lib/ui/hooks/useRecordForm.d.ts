@@ -20,11 +20,18 @@ export type UseRecordFormOptions<Schema extends RecordFormSchema> = {
     /** Goes back to `initialValues` after a successful submit. */
     resetOnSubmit?: boolean;
 };
+export type SetValueOptions = {
+    /**
+     * Puts back a value from before a suggestion. If nobody had set the field then,
+     * `defaultDraft` may fill it in again, and a default that arrived since is used.
+     */
+    release?: boolean;
+};
 /** What `useRecordForm` returns, for a `RecordForm` that you control. */
 export type RecordFormState<Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, string | boolean>> = {
     /** What each control holds. */
     draft: RecordFormDraft<TValues>;
-    setValue: (name: keyof RecordFormInput<Schema> & string, value: unknown) => void;
+    setValue: (name: keyof RecordFormInput<Schema> & string, value: unknown, options?: SetValueOptions) => void;
     /** Shows the field's error from now on. Call it when the field loses focus. */
     blurField: (name: keyof RecordFormInput<Schema> & string) => void;
     /** Messages by field, for fields someone left or tried to submit. */

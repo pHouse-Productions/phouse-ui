@@ -185,6 +185,48 @@ describe("useOperationForm", () => {
     expect(mutationFn).toHaveBeenCalledTimes(2);
   });
 
+  it("clears the server's messages about rows when the rows change", async () => {
+    const schema = z.object({
+      lines: z.array(z.object({ amount: z.string() })),
+      linesNote: z.string(),
+    });
+    let rows: OperationForm<typeof schema, string> | undefined;
+    const Rows = () => {
+      rows = useOperationForm<typeof schema, string>({
+        schema,
+        fields: [
+          {
+            name: "lines",
+            label: "Lines",
+            kind: "rows",
+            fields: [{ name: "amount", label: "Amount", type: "text" }],
+          },
+          { name: "linesNote", label: "Note", type: "text" },
+        ],
+        initialValues: { lines: [{ amount: "9" }] },
+        mutationFn: () =>
+          Promise.reject(
+            Object.assign(new Error("Invalid"), {
+              fieldErrors: {
+                "lines.0.amount": ["Too high"],
+                linesNote: ["Too short"],
+              },
+            }),
+          ),
+      });
+      return null;
+    };
+    renderApp(<Rows />);
+    await act(async () => void (await rows?.submit()));
+    await wait();
+    expect(rows?.form.errors).toEqual({
+      "lines.0.amount": "Too high",
+      linesNote: "Too short",
+    });
+    act(() => rows?.form.setValue("lines", [{ amount: "5" }]));
+    expect(rows?.form.errors).toEqual({ linesNote: "Too short" });
+  });
+
   it("shows other server errors in their own words", async () => {
     mutationFn.mockRejectedValueOnce(new Error("The server is down"));
     renderApp(<Screen />);

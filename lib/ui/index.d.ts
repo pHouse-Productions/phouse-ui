@@ -37,7 +37,7 @@ export type { SearchFn } from "./hooks/useLatestSearch.js";
 export { useDisclosure, type Disclosure, type DisclosureOverlayOptions, type DisclosureTriggerProps, type UseDisclosureOptions, } from "./hooks/useDisclosure.js";
 export { useFilterBar, type FilterBarState, type UseFilterBarOptions, } from "./hooks/useFilterBar.js";
 export { useHitlConfirm, type UseHitlConfirmOptions, } from "./hooks/useHitlConfirm.js";
-export { useRecordForm, type RecordFormState, type UseRecordFormOptions, } from "./hooks/useRecordForm.js";
+export { useRecordForm, type RecordFormState, type SetValueOptions, type UseRecordFormOptions, } from "./hooks/useRecordForm.js";
 export { useRecordTable, type RecordTableMode, type UseRecordTableOptions, } from "./hooks/useRecordTable.js";
 export { useTableDisplay, type TableDisplay, type TableDisplayStorage, type TableView, type UseTableDisplayOptions, } from "./hooks/useTableDisplay.js";
 export { useRowSelection, type RowSelection, type UseRowSelectionOptions, } from "./hooks/useRowSelection.js";

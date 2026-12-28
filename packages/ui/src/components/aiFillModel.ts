@@ -9,9 +9,11 @@ import { formatCents, parseCents } from "./money";
 import {
   areValuesEqual,
   createDraft,
+  createRow,
   getRows,
   isFieldVisible,
   type RecordFormField,
+  type RecordFormRowsField,
 } from "./recordFormModel";
 
 /** A file or image the app passes along. The UI only shows its name. */
@@ -146,23 +148,66 @@ export const isBlankValue = (value: unknown): boolean =>
   (typeof value === "string" && value.trim() === "") ||
   (Array.isArray(value) && value.length === 0);
 
+/**
+ * Suggested rows as the form holds them. Locked fields keep what the form has. A
+ * suggested row belongs to the row with the same locked values, or else to the row
+ * in the same place. Any other row is new.
+ */
+const toDraftRows = (
+  field: RecordFormRowsField,
+  value: AiFieldValue,
+  held: unknown,
+) => {
+  const rows = getRows(value).map((row) => ({
+    ...row,
+    ...createDraft<Record<string, unknown>>(field.fields),
+    ...Object.fromEntries(
+      field.fields.flatMap((inner) => {
+        const fitting = toDraftValue(inner, row[inner.name]);
+        return fitting === undefined ? [] : [[inner.name, fitting]];
+      }),
+    ),
+  }));
+  const locked = field.fields.filter((inner) => inner.disabled);
+  if (locked.length === 0) return rows;
+  const heldRows = getRows(held);
+  const used = new Set<number>();
+  const matches = rows.map((row: Readonly<Record<string, unknown>>, at) => {
+    const isSame = (index: number) =>
+      heldRows[index] !== undefined &&
+      !used.has(index) &&
+      locked.every(({ name }) =>
+        areValuesEqual(row[name], heldRows[index]?.[name]),
+      );
+    const match = isSame(at)
+      ? at
+      : heldRows.findIndex((_row, index) => isSame(index));
+    if (match >= 0) used.add(match);
+    return match;
+  });
+  return rows.map((row, at) => {
+    const match = matches[at] ?? -1;
+    const source =
+      heldRows[match >= 0 ? match : used.has(at) ? -1 : at] ??
+      createRow(field, field.newRow);
+    return {
+      ...row,
+      ...Object.fromEntries(locked.map(({ name }) => [name, source[name]])),
+    };
+  });
+};
+
 /** A suggestion as the control holds it, or undefined when it cannot fit. */
-const toDraftValue = (field: RecordFormField, value: AiFieldValue): unknown => {
+const toDraftValue = (
+  field: RecordFormField,
+  value: AiFieldValue,
+  /** What the form has now, for the locked fields in rows. */
+  held?: unknown,
+): unknown => {
   if (value === undefined) return undefined;
   if (field.kind === "custom") return value;
   if (field.kind === "rows")
-    return Array.isArray(value)
-      ? getRows(value).map((row) => ({
-          ...row,
-          ...createDraft<Record<string, unknown>>(field.fields),
-          ...Object.fromEntries(
-            field.fields.flatMap((inner) => {
-              const fitting = toDraftValue(inner, row[inner.name]);
-              return fitting === undefined ? [] : [[inner.name, fitting]];
-            }),
-          ),
-        }))
-      : undefined;
+    return Array.isArray(value) ? toDraftRows(field, value, held) : undefined;
   if (field.type === "switch")
     return typeof value === "boolean" ? value : undefined;
   if (
@@ -236,7 +281,7 @@ export const getProposals = (
       ? mapValue({ name, value: suggestion.value, values: { ...values } })
       : suggestion;
     if (!accepted) continue;
-    const value = toDraftValue(field, accepted.value);
+    const value = toDraftValue(field, accepted.value, draft[name]);
     if (value === undefined) continue;
     const previousValue =
       draft[name] !== undefined
