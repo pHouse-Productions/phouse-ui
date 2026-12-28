@@ -514,6 +514,39 @@ describe("stop, draft, maxLength and message status", () => {
     expect(byTestId("message-status-failed")?.textContent).toBe("Failed");
   });
 
+  it.each(["conflict", "expired", "unknown", "approved", "rejected"] as const)(
+    "drops the old error and detail when a retry ends as %s",
+    async (status) => {
+      const { chat } = setup({
+        defaultMessages: [
+          {
+            id: "m",
+            role: "assistant",
+            actions: [
+              {
+                ...write,
+                status: "failed",
+                error: "Gateway timeout",
+                outcomeDetail: "Old detail",
+                retryable: true,
+              },
+            ],
+          },
+        ],
+        onApproveAction: async () => ({ status }),
+      });
+      const getAction = () => chat.current.messages[0]?.actions?.[0];
+      expect(getAction()?.error).toBe("Gateway timeout");
+      await act(async () => void (await chat.current.approveAction("w")));
+      expect(getAction()).toMatchObject({
+        status,
+        error: undefined,
+        outcomeDetail: undefined,
+        retryable: undefined,
+      });
+    },
+  );
+
   it("keeps an approval outcome, until the owner learns more", async () => {
     const onApproveAction = vi.fn(async () => ({
       status: "unknown" as const,

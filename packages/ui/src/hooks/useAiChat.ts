@@ -183,14 +183,20 @@ export const useAiChat = ({
   const messages = controlled ?? own.value;
   const getActionState = (action: AiAction): ActionState => {
     const { status = "pending", error, retryable, outcomeDetail } = action;
-    const { ownerStatus, ...own } = actionStates.getLatest()[action.id] ?? {
-      status,
-      error,
-    };
+    const given = { status, error, retryable, outcomeDetail };
+    const state = actionStates.getLatest()[action.id];
+    if (!state) return given;
+    const { ownerStatus, ...own } = state;
     // Your server may find out later what happened, and then it knows best.
-    return own.status === "unknown" && action.status && status !== ownerStatus
-      ? { status, error, retryable, outcomeDetail }
-      : { retryable, outcomeDetail, ...own };
+    if (own.status === "unknown" && action.status && status !== ownerStatus)
+      return given;
+    return {
+      // What the action said before this decision no longer applies.
+      error: undefined,
+      outcomeDetail: undefined,
+      retryable: own.status === "failed" ? retryable : undefined,
+      ...own,
+    };
   };
   const setActionState = (id: string, state: ActionState) =>
     actionStates.update((current) => ({

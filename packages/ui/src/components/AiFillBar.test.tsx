@@ -316,6 +316,36 @@ describe("AiFillBar", () => {
     expect(onAiFill).not.toHaveBeenCalled();
   });
 
+  it("sends nothing and keeps attachments while disabled", async () => {
+    const onAiFill = answers(suggest({}));
+    const view = (disabled: boolean) =>
+      app(
+        <Bar
+          form={{ onAiFill }}
+          collapsible
+          defaultExpanded
+          disabled={disabled}
+          samples={[
+            {
+              label: "Sample",
+              prompt: "Hi",
+              attachments: [{ id: "1", name: "quote.pdf" }],
+            },
+          ]}
+        />,
+      );
+    const { rerender } = render(view(false));
+    press(getTestId("ai-fill-sample"));
+    rerender(view(true));
+    await act(async () => pressKey("Enter", getTestId("ai-fill-prompt")));
+    expect(onAiFill).not.toHaveBeenCalled();
+    press(getRole("button", "Remove quote.pdf"));
+    expect(getRole("list", "Attachments").textContent).toContain("quote.pdf");
+    rerender(view(false));
+    await act(async () => pressKey("Enter", getTestId("ai-fill-prompt")));
+    expect(onAiFill).toHaveBeenCalledOnce();
+  });
+
   it("shows Cancel while filling, and an action on each attachment", async () => {
     render(
       app(

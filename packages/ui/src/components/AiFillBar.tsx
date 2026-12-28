@@ -193,7 +193,7 @@ export const AiFillBar = ({
         testID="ai-fill-prompt"
         onKeyPress={(event) => {
           // Phones send with the button, so Return can add a line.
-          if (!submitOnEnter || touch || !isSendKey(event)) return;
+          if (disabled || !submitOnEnter || touch || !isSendKey(event)) return;
           event.preventDefault();
           if (fill.canFill) void fill.fill();
         }}
@@ -231,7 +231,7 @@ export const AiFillBar = ({
                   size="sm"
                   aria-label={`Remove ${attachment.name}`}
                   onPress={() => fill.removeAttachment(attachment.id)}
-                  disabled={fill.isFilling}
+                  disabled={disabled || fill.isFilling}
                 />
               </View>
             ))}
