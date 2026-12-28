@@ -139,7 +139,9 @@ const Stat = ({
       <Pressable
         {...interactionProps}
         {...link}
-        aria-label={[label, value, hint].filter(Boolean).join(", ")}
+        aria-label={[label, value, hint]
+          .filter((part) => part !== undefined && part !== "")
+          .join(", ")}
         testID={testID}
         style={slot(
           ["item", hovered && "itemHovered", pressed && "itemPressed"],

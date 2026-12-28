@@ -175,7 +175,8 @@ const Tab = <Value extends string>({
 }) => {
   const { colors } = useTheme();
   const { label, count, badge } = item;
-  const extra = badge ?? count;
+  const badgeValue = badge === "" ? undefined : badge;
+  const extra = badgeValue ?? count;
   const { hovered, focusVisible, interactionProps } = useInteraction();
   const focusRing = useFocusRing(focusVisible, -2);
   const transition = useCssTransition("color");
@@ -191,7 +192,7 @@ const Tab = <Value extends string>({
       {...interactionProps}
       {...roving}
       role="tab"
-      aria-label={badge === undefined ? label : `${label}, ${badge}`}
+      aria-label={badgeValue === undefined ? label : `${label}, ${badgeValue}`}
       aria-selected={selected}
       onPress={onPress}
       onLayout={(event) => onLayout(event.nativeEvent.layout)}

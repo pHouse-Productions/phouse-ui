@@ -10,6 +10,7 @@ import {
   getTableLayout,
   RadioGroup,
   StatStrip,
+  Tabs,
   UIProvider,
 } from "../index";
 import "../testing/globals";
@@ -321,6 +322,39 @@ describe("StatStrip links", () => {
     expect(getRole("link", "Done, 8").getAttribute("href")).toBe(
       "/jobs?status=done",
     );
+  });
+});
+
+describe("zero and empty values", () => {
+  it("names an interactive figure of 0", () => {
+    render(
+      app(
+        <StatStrip
+          items={[{ label: "Overdue", value: 0, onPress: vi.fn() }]}
+        />,
+      ),
+    );
+    expect(getRole("button", "Overdue, 0")).toBeTruthy();
+  });
+
+  it("shows a tab badge of 0, and falls back to count without one", () => {
+    render(
+      app(
+        <Tabs
+          aria-label="Sections"
+          value="a"
+          onValueChange={vi.fn()}
+          items={[
+            { value: "a", label: "Notes", badge: 0, count: 4 },
+            { value: "b", label: "Files", badge: "", count: 3 },
+            { value: "c", label: "Steps", badge: "" },
+          ]}
+        />,
+      ),
+    );
+    expect(getRole("tab", "Notes, 0").textContent).toBe("Notes0");
+    expect(getRole("tab", "Files").textContent).toBe("Files3");
+    expect(getRole("tab", "Steps").children).toHaveLength(1);
   });
 });
 
