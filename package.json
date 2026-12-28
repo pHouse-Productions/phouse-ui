@@ -1,6 +1,6 @@
 {
   "name": "phouse-ui",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "Universal React Native + Web (Expo & Next.js) UI components and vertical-SaaS app kit.",
   "type": "module",
