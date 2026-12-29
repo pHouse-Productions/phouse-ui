@@ -55,9 +55,10 @@ export const CommandPalette = ({
       leading: command.icon && (
         <command.icon size={16} color={colors.textMuted} strokeWidth={2} />
       ),
-      trailing: command.shortcut && isWeb && isWide && (
-        <Keycaps shortcut={command.shortcut} slot={slot} />
-      ),
+      trailing:
+        isWeb && isWide && command.shortcut?.trim() ? (
+          <Keycaps shortcut={command.shortcut} slot={slot} />
+        ) : undefined,
     })),
     value: null,
     startValue: ordered.find(({ disabled }) => !disabled)?.id,

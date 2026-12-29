@@ -27,7 +27,7 @@ const commands = [
   command("Archive", { group: "Issue", disabled: true }),
   command("Assign", { group: "Issue", keywords: ["owner"], shortcut: "a" }),
   command("Settings", { group: "Go to", badge: "New" }),
-  command("Close", { group: "Issue" }),
+  command("Close", { group: "Issue", shortcut: " " }),
 ];
 
 const App = () => {
@@ -98,6 +98,10 @@ describe("CommandPalette", () => {
     expect(
       getRole("option", "Assign").querySelector("[aria-hidden]"),
     ).toBeTruthy();
+    // A blank shortcut is no shortcut.
+    expect(
+      getRole("option", "Close").querySelector("[aria-hidden]"),
+    ).toBeNull();
     setWindowWidth(390);
     expect(
       getRole("option", "Assign").querySelector("[aria-hidden]"),

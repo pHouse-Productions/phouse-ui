@@ -51,6 +51,8 @@ export const matchesShortcut = (
   { key, modifiers }: Shortcut,
   event: KeyPress,
 ): boolean => {
+  // Browsers send a key press without a key when they fill in a form.
+  if (typeof event.key !== "string" || !event.key) return false;
   const pressed = event.key.toLowerCase();
   const isChord = event.ctrlKey || event.metaKey || event.altKey;
   // Alt and other alphabets change the letter, but not which key it is.
