@@ -13,7 +13,7 @@ export type TextProps = NativeTextProps & {
 export declare const Text: ({ variant, tone, tabular, align, style, ...props }: TextProps) => import("react").JSX.Element;
 export type HeadingProps = Omit<TextProps, "variant" | "role"> & {
     /** Document outline level. It also picks the default type style. */
-    level?: 1 | 2 | 3;
+    level?: 1 | 2 | 3 | 4;
     variant?: "display" | "title" | "section" | "label";
 };
 export declare const Heading: ({ level, variant, style, ...props }: HeadingProps) => import("react").JSX.Element;

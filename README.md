@@ -243,6 +243,10 @@ The package also has parts for business apps:
   email field. You bring the auth service.
 - **Charts:** `TimeSeriesChart` for lines and bars over time, and `Sparkline` for a trend in
   a table cell. They use `react-native-svg` and no chart library.
+- **Markdown:** `MarkdownView` shows comments and descriptions on web and phones. It never
+  runs HTML, and only web and email addresses become links.
+- **Commands:** `CommandPalette` finds and runs a command. `useKeyboardShortcut` adds keys
+  such as Cmd+K or C in a browser, and stays out of the way while someone types.
 - **People:** `Avatar`, with a picture, an icon or initials.
 - **Files:** `FileField` uploads right away, retries, and can have an AI read each file.
 - **Phone modules:** pass your own file picker to `FileField` and your own clipboard to

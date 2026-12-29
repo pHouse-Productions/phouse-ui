@@ -92,10 +92,19 @@ export const renderHook = <Props, Result>(
 
 const sendKey =
   (type: "keydown" | "keyup") =>
-  (key: string, target: Element = document.body) =>
+  (
+    key: string,
+    target: Element = document.body,
+    init: KeyboardEventInit = {},
+  ) =>
     act(() => {
       target.dispatchEvent(
-        new KeyboardEvent(type, { key, bubbles: true, cancelable: true }),
+        new KeyboardEvent(type, {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        }),
       );
     });
 export const pressKey = sendKey("keydown");

@@ -46,6 +46,12 @@ export type DialogPanelProps = SlotProps<"Dialog"> &
      * around it. Its height never follows its content.
      */
     size?: "sm" | "md" | "lg" | "full";
+    /**
+     * Turn it off when the content scrolls by itself, such as a list under a fixed
+     * search field. The body then has no padding, and `scrollRef` and `scrollEnabled`
+     * have nothing to act on.
+     */
+    scrollable?: boolean;
     /** Blocks Escape, backdrop and close-button dismissal while work runs. */
     busy?: boolean;
     /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
@@ -75,6 +81,7 @@ const Panel = ({
   footerDock,
   scrollRef,
   scrollEnabled = true,
+  scrollable = true,
   size = "md",
   busy = false,
   dismissKeyboardOnOpen,
@@ -181,18 +188,26 @@ const Panel = ({
             />
             {(children || isFull) && (
               <KeyboardFrameContext.Provider value={movingKeyboardFrame}>
-                <ScrollView
-                  ref={scrollRef}
-                  scrollEnabled={scrollEnabled}
-                  style={isFull ? styles.bodyFull : styles.body}
-                  contentContainerStyle={slot("body", [
-                    styles.bodyContent,
-                    isFull && styles.bodyContentFull,
-                  ])}
-                  {...keyboardScrollProps}
-                >
-                  {children}
-                </ScrollView>
+                {scrollable ? (
+                  <ScrollView
+                    ref={scrollRef}
+                    scrollEnabled={scrollEnabled}
+                    style={isFull ? styles.bodyFull : styles.body}
+                    contentContainerStyle={slot("body", [
+                      styles.bodyContent,
+                      isFull && styles.bodyContentFull,
+                    ])}
+                    {...keyboardScrollProps}
+                  >
+                    {children}
+                  </ScrollView>
+                ) : (
+                  <View
+                    style={slot("body", isFull ? styles.bodyFull : styles.body)}
+                  >
+                    {children}
+                  </View>
+                )}
               </KeyboardFrameContext.Provider>
             )}
             <OverlayDock
@@ -240,7 +255,7 @@ const useStyles = createThemedStyles(
       ...noOutline,
       overflow: "hidden",
     },
-    body: { flexGrow: 0, flexShrink: 1 },
+    body: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
     // Takes what the header and footer leave, so the footer stays at the bottom.
     bodyFull: { flexBasis: 0, flexGrow: 1, flexShrink: 1, minHeight: 0 },
     bodyContentFull: { flexGrow: 1 },

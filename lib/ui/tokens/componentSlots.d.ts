@@ -36,7 +36,7 @@ type PickerSlots = FieldSlots & {
     clearButton: IconStyle;
     popover: ViewStyle;
 };
-type OptionListSlots = {
+export type OptionListSlots = {
     search: ViewStyle;
     searchInput: TextStyle;
     list: ViewStyle;
@@ -286,6 +286,12 @@ export type ComponentSlots = {
         status: ViewStyle;
         statusText: TextStyle;
     };
+    /** The list starts from the theme's `Select`, and the panel from its `Dialog`. */
+    CommandPalette: Omit<PanelSlots, "description" | "footer"> & OptionListSlots & {
+        /** One key of a shortcut. */
+        keycap: ViewStyle;
+        keycapLabel: TextStyle;
+    };
     ConfirmDialog: PanelSlots & {
         acknowledgement: ViewStyle;
         cancelButton: ViewStyle;
@@ -416,6 +422,23 @@ export type ComponentSlots = {
         count: TextStyle;
         error: ViewStyle;
         button: ViewStyle;
+    };
+    MarkdownView: {
+        root: ViewStyle;
+        heading: TextStyle;
+        text: TextStyle;
+        link: TextStyle;
+        inlineCode: TextStyle;
+        quote: ViewStyle;
+        /** The number or dot before a list item. */
+        marker: TextStyle;
+        rule: ViewStyle;
+        codeBlock: ViewStyle;
+        codeHeader: ViewStyle;
+        codeText: TextStyle;
+        table: ViewStyle;
+        tableHeader: ViewStyle;
+        tableCell: ViewStyle;
     };
     McpConnectionsPanel: {
         root: ViewStyle;
