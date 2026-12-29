@@ -304,12 +304,16 @@ describe("FileField", () => {
   it("opens an injected picker once, and accepts that nothing was picked", async () => {
     const picking = createDeferred<PickedFile[] | null>();
     const onPickFiles = vi.fn(() => picking.promise);
-    show({ onPickFiles });
+    show({ onPickFiles, accept: ".pdf", multiple: true, maxFiles: 3 });
     act(() => {
       getTestId("file-field").click();
       getTestId("file-field").click();
     });
-    expect(onPickFiles).toHaveBeenCalledOnce();
+    expect(onPickFiles).toHaveBeenCalledExactlyOnceWith({
+      accept: ".pdf",
+      multiple: true,
+      room: 3,
+    });
     await picking.resolve(null);
     expect(latest.items).toEqual([]);
   });

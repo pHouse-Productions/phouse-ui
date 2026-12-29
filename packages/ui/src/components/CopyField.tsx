@@ -5,7 +5,7 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useAsyncAction } from "../hooks/useAsyncAction";
-import { copyText, hasClipboard } from "../platform/clipboard";
+import { useClipboard } from "../platform/clipboard";
 import { useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { Button } from "./Button";
@@ -24,7 +24,7 @@ export type CopyFieldProps = SlotProps<"CopyField"> &
     /**
      * Runs after the field's own try. Copy the value here where `copied` is false, such
      * as with a phone's clipboard module, and return false when that fails too. On iOS and
-     * Android the Copy button only shows with this.
+     * Android the Copy button only shows with this, or with `clipboard` on `UIProvider`.
      */
     onCopy?: (
       value: string,
@@ -65,7 +65,8 @@ export const CopyField = ({
   const [revealed, setRevealed] = useState(defaultRevealed);
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copying = useAsyncAction();
-  const canCopy = hasClipboard() || onCopy !== undefined;
+  const clipboard = useClipboard();
+  const canCopy = clipboard.canCopy || onCopy !== undefined;
   const hidden = isMasked && !revealed;
   const id = (part: string) =>
     testID ? `${testID}-${part}` : `copy-field-${part}`;
@@ -78,7 +79,7 @@ export const CopyField = ({
 
   const handleCopy = async () => {
     const result = await copying.run(async () => {
-      const copied = await copyText(value);
+      const copied = await clipboard.copyText(value);
       if (!onCopy) return copied;
       const answer = await onCopy(value, { copied });
       return copied || answer !== false;

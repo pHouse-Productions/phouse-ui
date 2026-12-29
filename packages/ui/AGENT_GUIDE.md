@@ -460,6 +460,9 @@ Presets: `executiveLight` (default), `executiveDark`, `warmLight`, `warmDark`,
 | `IconButton`                                      | Compact actions                                       | `icon`, `aria-label` (required), `href`, `pressed`, `tone="danger"`, `title`, `stopPropagation`                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `Card`, `CardHeader`, `CardContent`, `CardFooter` | One bounded group                                     | `variant` default, subtle, flat; `padding`                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `Badge`                                           | Status                                                | `tone`, `dot`, `size`, `variant="dot"`, `icon`                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `Avatar`                                          | A person's or a thing's face                          | `name` (required), `uri`, `icon`, `children`, `size` xs, sm, md, lg; `shape` circle, rounded; `tone`, `status`, `statusLabel`, `aria-label`                                                                                                                                                                                                                                                                                                                                                     |
+| `Sparkline`                                       | A trend in a cell or beside a figure                  | `values`, `tone`, `color`, `area`, `width` (96, or "fill"), `height`, `min`, `max`                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `TimeSeriesChart`                                 | Lines or bars over time                               | `aria-label` (required), `series`, `variant` line, bar; `area`, `height`, `min`, `max`, `formatValue`, `formatTime`, `loading`, `empty`                                                                                                                                                                                                                                                                                                                                                         |
 | `Input`                                           | One line of text                                      | `label`, `helperText`, `error`, `size`, `clearable`, `leftIcon`, `leftSlot`, `rightSlot`                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `TextArea`                                        | Several lines of text                                 | `label`, `helperText`, `error`, `rows`, `autoGrow`, `maxAutoGrowHeight`. It has no icon, slot or clear button                                                                                                                                                                                                                                                                                                                                                                                   |
 | `Select`                                          | One of many. Popover or bottom sheet                  | `options` with `description`, `meta` and `group`; `searchable`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -470,7 +473,7 @@ Presets: `executiveLight` (default), `executiveDark`, `warmLight`, `warmDark`,
 | `Calendar`                                        | A month in the page, without a field                  | `value` or `range`, `onValueChange`, `min`, `max`, `today`, `weekStartsOn`                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `Switch`                                          | A setting that applies at once                        | `label`, `description`, `hideLabel`, `value`, `onValueChange`                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `Checkbox`                                        | A choice saved with a form                            | `label`, `checked`, `indeterminate`, `onCheckedChange`                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `CopyField`                                       | Read-only copyable value                              | `label`, `value`, `monospace`, `masked`, `revealable`, `onCopy`, `copiedDurationMs`. No Copy button on phones without `onCopy`                                                                                                                                                                                                                                                                                                                                                                  |
+| `CopyField`                                       | Read-only copyable value                              | `label`, `value`, `monospace`, `masked`, `revealable`, `onCopy`, `copiedDurationMs`. No Copy button on phones without `onCopy` or a `clipboard` on `UIProvider`                                                                                                                                                                                                                                                                                                                                 |
 | `RadioGroup`                                      | Single choice from visible options                    | `options` (`label`, `description`, `disabled`), `value`, `onValueChange` / `onChange`, `orientation` vertical, horizontal                                                                                                                                                                                                                                                                                                                                                                       |
 | `StatStrip`                                       | Compact responsive KPI strip                          | `items` (`label`, `value`, `tone`, `hint`, `onPress`, `href`), `variant` surface, subtle, flat                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `CheckMark`                                       | The tick alone, in your own row or box                | `checked` true, false or "mixed"; `color`, `size`                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -1515,9 +1518,70 @@ const [files, setFiles] = useState<readonly FileFieldItem<string, Reading>[]>(
 - `read` is optional, for an AI or OCR. When it fails, the file stays and only the
   reading runs again. Its answer is `item.read`.
 - Turn Save off while `onBusy` says true. `useOperationForm` in app-kit does this.
-- A phone has no picker without a module of yours. Pass `onPickFiles`, for example with
-  `expo-document-picker`, and return a list. An empty list means canceled. The web
-  has its own picker and drop.
+- A phone has no picker without a module of yours. Pass `onPickFiles` and return a list.
+  Null or an empty list means canceled. It gets `{ accept, multiple, room }`. The web has
+  its own picker and drop, so leave `onPickFiles` out there.
+
+```tsx
+import * as DocumentPicker from "expo-document-picker";
+
+const pickOnPhone = async ({ multiple }: PickFilesRequest) =>
+  (await DocumentPicker.getDocumentAsync({ multiple })).assets;
+
+<FileField
+  onPickFiles={Platform.OS === "web" ? undefined : pickOnPhone}
+  {...fileProps}
+/>;
+```
+
+### Copying on a phone
+
+A phone has no clipboard without a native module. Give yours to `UIProvider` once, and
+`CopyField`, `McpConnectionsPanel` and `useClipboard` all copy with it. Without one, a
+browser uses its own, and phones show no Copy button.
+
+```tsx
+import * as Clipboard from "expo-clipboard";
+
+const clipboard = { writeText: Clipboard.setStringAsync };
+
+<UIProvider clipboard={clipboard}>{app}</UIProvider>;
+```
+
+In your own button, use `const { canCopy, copyText } = useClipboard()`. `copyText` never
+throws. It resolves to false when it did not work.
+
+### Charts and avatars
+
+```tsx
+<TimeSeriesChart
+  aria-label="Response time per server"
+  series={[
+    {
+      id: "api",
+      label: "API",
+      points: rows.map((row) => ({ time: row.hour, value: row.p95 })),
+    },
+  ]}
+  formatValue={(value) => `${Math.round(value)} ms`}
+  loading={query.isFetching}
+/>
+
+<Sparkline values={rows.map((row) => row.p95)} tone="warning" />
+
+<Avatar name={user.name} uri={user.photoUrl} status="success" statusLabel="Online" />
+```
+
+- The figures above the plot are for the newest time, or the one someone points at. Give
+  all series the same times, such as one per hour, so that each has a figure there.
+- `value: null` leaves a gap. Do not send 0 for a server that did not answer.
+- `variant="bar"` is for totals and starts at zero. A line follows its data. Set `min` and
+  `max` to make the axis reach further, such as 0 and 100.
+- Times are shown in the person's own time zone. Pass `formatTime` for another one.
+- Keep it to five series. More lines are hard to tell apart.
+- Use success, warning and danger only when a series means that, such as "Failed".
+- A `status` dot needs a `statusLabel`, or words beside it. Pass `aria-label=""` to an
+  avatar with the name right next to it.
 
 ### Full dialog, growing text and Popover
 
@@ -1628,8 +1692,8 @@ A row with `onPress` and no `accessory` gets an arrow. Show a failed save in the
   server checked, never from the app's name.
 - Set `access` from what the scope can really do. Changes and deletes stand out, and
   `"destructive"` needs a second yes. A person approves. An agent never may.
-- On a phone without the Clipboard web API, copy inside `onCopy(url)` with a module of
-  yours. Return false when it did not work.
+- On a phone, the Copy button needs a `clipboard` on `UIProvider`. See "Copying on a
+  phone". You can also copy inside `onCopy(url)`, and return false when it did not work.
 
 ### Destructive or external action
 

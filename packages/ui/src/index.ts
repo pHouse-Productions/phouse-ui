@@ -1,4 +1,5 @@
-export { UIProvider } from "./theme/UIProvider";
+export { UIProvider, type UIProviderProps } from "./theme/UIProvider";
+export { useClipboard, type ClipboardAdapter } from "./platform/clipboard";
 export {
   createThemedStyles,
   ThemeProvider,
@@ -272,7 +273,14 @@ export {
   type SideMenuItem,
   type SideMenuSection,
 } from "./components/sideMenuModel";
+export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar";
 export { Badge, type BadgeProps } from "./components/Badge";
+export { Sparkline, type SparklineProps } from "./components/Sparkline";
+export {
+  TimeSeriesChart,
+  type TimeSeriesChartProps,
+} from "./components/TimeSeriesChart";
+export type { ChartPoint, ChartSeries } from "./components/chartModel";
 export {
   Input,
   TextArea,
@@ -296,6 +304,7 @@ export type {
   FileFieldItem,
   FileFieldStatus,
   PickedFile,
+  PickFilesRequest,
 } from "./components/fileFieldModel";
 export {
   Select,

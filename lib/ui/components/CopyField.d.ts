@@ -9,7 +9,7 @@ export type CopyFieldProps = SlotProps<"CopyField"> & FieldProps & {
     /**
      * Runs after the field's own try. Copy the value here where `copied` is false, such
      * as with a phone's clipboard module, and return false when that fails too. On iOS and
-     * Android the Copy button only shows with this.
+     * Android the Copy button only shows with this, or with `clipboard` on `UIProvider`.
      */
     onCopy?: (value: string, context: {
         copied: boolean;

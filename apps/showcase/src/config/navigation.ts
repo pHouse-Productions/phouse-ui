@@ -1,5 +1,6 @@
 import type { SideMenuSection } from "@phouse/ui";
 import CalendarRange from "lucide-react-native/icons/calendar-range";
+import ChartLine from "lucide-react-native/icons/chart-line";
 import ClipboardList from "lucide-react-native/icons/clipboard-list";
 import KeyRound from "lucide-react-native/icons/key-round";
 import Keyboard from "lucide-react-native/icons/keyboard";
@@ -57,6 +58,7 @@ export const navigation: readonly SideMenuSection[] = [
     items: [
       route("/navigation", "Navigation & Side Menu", PanelLeft),
       route("/buttons", "Buttons & Badges", MousePointerClick),
+      route("/charts", "Charts & Avatars", ChartLine),
       route("/inputs", "Inputs & Controls", TextCursorInput),
       route("/overlays", "Overlays & Feedback", PanelRight),
       route("/forms", "Forms", ClipboardList),

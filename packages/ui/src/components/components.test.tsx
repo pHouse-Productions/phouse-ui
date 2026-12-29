@@ -97,6 +97,7 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
       {null}
     </ui.AppShell>
   ),
+  Avatar: (props) => <ui.Avatar name="Ana Ruiz" {...props} />,
   AuthScreen: (props) => (
     <ui.AuthScreen
       brand={{ title: "Sign in" }}
@@ -270,11 +271,15 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
   SideMenuBrand: (props) => (
     <ui.SideMenuBrand mark={null} name="Acme" {...props} />
   ),
+  Sparkline: (props) => <ui.Sparkline values={[1, 2]} {...props} />,
   StatStrip: (props) => (
     <ui.StatStrip items={[{ label: "Open", value: 4 }]} {...props} />
   ),
   Switch: (props) => (
     <ui.Switch label="On" value onValueChange={noop} {...props} />
+  ),
+  TimeSeriesChart: (props) => (
+    <ui.TimeSeriesChart aria-label="Latency" series={[]} {...props} />
   ),
   Tabs: (props) => (
     <ui.Tabs

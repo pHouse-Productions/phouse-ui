@@ -207,6 +207,14 @@ export type ComponentSlots = {
     divider: ViewStyle;
     footer: ViewStyle;
   };
+  Avatar: {
+    root: ViewStyle;
+    /** The clipped shape around the picture, icon or initials. */
+    face: ViewStyle;
+    icon: IconStyle;
+    initials: TextStyle;
+    status: ViewStyle;
+  };
   Badge: {
     root: ViewStyle;
     neutral: ViewStyle;
@@ -677,6 +685,7 @@ export type ComponentSlots = {
     card: ViewStyle;
   };
   SideMenuBrand: { root: ViewStyle; name: TextStyle; subtitle: TextStyle };
+  Sparkline: { root: ViewStyle };
   StatStrip: {
     root: ViewStyle;
     item: ViewStyle;
@@ -708,6 +717,19 @@ export type ComponentSlots = {
   };
   TextArea: InputSlots;
   TimeField: PickerSlots & OptionListSlots;
+  TimeSeriesChart: {
+    root: ViewStyle;
+    /** The names and figures above the plot. */
+    header: ViewStyle;
+    seriesLabel: TextStyle;
+    seriesValue: TextStyle;
+    /** When the figures above the plot are from. */
+    time: TextStyle;
+    /** The area people point at, without the axis words. */
+    plot: ViewStyle;
+    axisLabel: TextStyle;
+    empty: ViewStyle;
+  };
   Toast: {
     root: ViewStyle;
     icon: IconStyle;

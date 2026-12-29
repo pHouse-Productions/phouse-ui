@@ -10,6 +10,14 @@ export type PickedFile = {
     /** The browser's own file. */
     file?: File;
 };
+/** What the field can take right now, for a picker of your own. */
+export type PickFilesRequest = {
+    /** The field's `accept`, such as ".pdf,image/*". */
+    accept: string | undefined;
+    multiple: boolean;
+    /** How many more files fit. Infinity without a limit. */
+    room: number;
+};
 export type FileFieldStatus = "uploading" | "uploadFailed"
 /** Stored, with nothing left to do. */
  | "uploaded" | "reading"

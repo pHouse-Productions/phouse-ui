@@ -4,7 +4,7 @@ import Plug from "lucide-react-native/icons/plug";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useAsyncAction } from "../hooks/useAsyncAction";
-import { copyText } from "../platform/clipboard";
+import { useClipboard } from "../platform/clipboard";
 import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
@@ -42,9 +42,8 @@ export type McpConnectionsPanelProps = SlotProps<"McpConnectionsPanel"> & {
   /** Runs after a person confirms. A rejected promise keeps the dialog open. */
   onRevoke?: (client: McpClient) => void | Promise<void>;
   /**
-   * Runs on every copy. A phone has no clipboard without a native module, so copy
-   * there yourself, for example with `expo-clipboard`. Return false when it did
-   * not work.
+   * Runs on every copy. On a phone, give `UIProvider` a `clipboard`, or copy here
+   * yourself where `copied` is false. Return false when it did not work.
    */
   onCopy?: (
     url: string,
@@ -232,6 +231,7 @@ const Endpoint = ({
   const { spacing } = useTheme();
   const styles = useStyles();
   const [state, setState] = useState<CopyState>("idle");
+  const clipboard = useClipboard();
   const copying = useAsyncAction();
   useEffect(() => {
     if (state !== "copied") return;
@@ -241,7 +241,7 @@ const Endpoint = ({
 
   const copy = async () => {
     const result = await copying.run(async () => {
-      const copied = await copyText(url);
+      const copied = await clipboard.copyText(url);
       if (!onCopy) return copied;
       const answer = await onCopy(url, { copied });
       return copied || answer !== false;

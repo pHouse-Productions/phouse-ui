@@ -1,4 +1,5 @@
-export { UIProvider } from "./theme/UIProvider.js";
+export { UIProvider, type UIProviderProps } from "./theme/UIProvider.js";
+export { useClipboard, type ClipboardAdapter } from "./platform/clipboard.js";
 export { createThemedStyles, ThemeProvider, useTheme, type ThemeProviderProps, } from "./theme/ThemeProvider.js";
 export { fontFamilies, getFontStyle } from "./theme/fonts.js";
 export { ThemeRegion } from "./theme/ThemeRegion.js";
@@ -60,14 +61,18 @@ export { useAppShell, type AppShellState } from "./components/appShellContext.js
 export type { Breadcrumb } from "./components/Breadcrumbs.js";
 export { SideMenu, SideMenuBrand, useSideMenu, type SideMenuBrandProps, type SideMenuProps, } from "./components/SideMenu.js";
 export { findSideMenuItem, type AppShellLayout, type AppShellMode, type SideMenuItem, type SideMenuSection, } from "./components/sideMenuModel.js";
+export { Avatar, type AvatarProps, type AvatarSize } from "./components/Avatar.js";
 export { Badge, type BadgeProps } from "./components/Badge.js";
+export { Sparkline, type SparklineProps } from "./components/Sparkline.js";
+export { TimeSeriesChart, type TimeSeriesChartProps, } from "./components/TimeSeriesChart.js";
+export type { ChartPoint, ChartSeries } from "./components/chartModel.js";
 export { Input, TextArea, type InputProps, type TextAreaProps, } from "./components/Input.js";
 export { OtpInput, type OtpInputProps } from "./components/OtpInput.js";
 export { AuthScreen, type AuthScreenProps } from "./components/AuthScreen.js";
 export { PasskeyList, type Passkey, type PasskeyListProps, } from "./components/PasskeyList.js";
 export { toPasskeyResult, type PasskeyAction, type PasskeyResult, } from "./components/passkeyModel.js";
 export { FileField, type FileFieldProps } from "./components/FileField.js";
-export type { FileFieldItem, FileFieldStatus, PickedFile, } from "./components/fileFieldModel.js";
+export type { FileFieldItem, FileFieldStatus, PickedFile, PickFilesRequest, } from "./components/fileFieldModel.js";
 export { Select, type SelectOption, type SelectProps, } from "./components/Select.js";
 export { Combobox, type ComboboxProps } from "./components/Combobox.js";
 export { Calendar, type CalendarProps } from "./components/Calendar.js";
