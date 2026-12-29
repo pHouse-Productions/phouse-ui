@@ -241,7 +241,12 @@ The package also has parts for business apps:
   before it changes or sends anything. You bring the backend.
 - **Sign-in:** `AuthScreen`, `OtpInput` and `PasskeyList`. Browsers can offer passkeys in the
   email field. You bring the auth service.
+- **Charts:** `TimeSeriesChart` for lines and bars over time, and `Sparkline` for a trend in
+  a table cell. They use `react-native-svg` and no chart library.
+- **People:** `Avatar`, with a picture, an icon or initials.
 - **Files:** `FileField` uploads right away, retries, and can have an AI read each file.
+- **Phone modules:** pass your own file picker to `FileField` and your own clipboard to
+  `UIProvider`. The package never installs one for you.
 - **Unsaved changes:** `dirty` on `Dialog`, `Drawer` and `BottomSheet`, and
   `useUnsavedChanges` for a screen.
 - **Loading:** `Skeleton` and `LoadMore`.

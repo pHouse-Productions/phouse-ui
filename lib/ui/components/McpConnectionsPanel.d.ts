@@ -18,9 +18,8 @@ export type McpConnectionsPanelProps = SlotProps<"McpConnectionsPanel"> & {
     /** Runs after a person confirms. A rejected promise keeps the dialog open. */
     onRevoke?: (client: McpClient) => void | Promise<void>;
     /**
-     * Runs on every copy. A phone has no clipboard without a native module, so copy
-     * there yourself, for example with `expo-clipboard`. Return false when it did
-     * not work.
+     * Runs on every copy. On a phone, give `UIProvider` a `clipboard`, or copy here
+     * yourself where `copied` is false. Return false when it did not work.
      */
     onCopy?: (url: string, context: {
         copied: boolean;

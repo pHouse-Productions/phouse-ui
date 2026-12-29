@@ -12,8 +12,9 @@ import {
   StatStrip,
   Tabs,
   UIProvider,
+  type ClipboardAdapter,
 } from "../index";
-import "../testing/globals";
+import { removeGlobals, restoreGlobals } from "../testing/globals";
 import { getRole, getTestId, queryTestId, wait } from "../testing/queries";
 import { focus, press, pressKey, render, reportWidth } from "../testing/render";
 
@@ -98,6 +99,32 @@ describe("RadioGroup", () => {
 });
 
 describe("CopyField", () => {
+  it.each(["ios", "android", "web"] as const)(
+    "copies through the clipboard given to UIProvider on %s",
+    async (os) => {
+      Platform.OS = os;
+      removeGlobals("navigator");
+      const writeText = vi
+        .fn<ClipboardAdapter["writeText"]>()
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false);
+      const view = render(
+        <UIProvider clipboard={{ writeText }}>
+          <CopyField value="tok" testID="a" />
+          <CopyField value="tok" testID="b" />
+        </UIProvider>,
+      );
+      press(getTestId("a-copy"));
+      press(getTestId("b-copy"));
+      await wait();
+      expect(writeText.mock.calls).toEqual([["tok"], ["tok"]]);
+      expect(getTestId("a-copy").textContent).toBe("Copied");
+      expect(getTestId("b").textContent).toContain("copy it yourself");
+      view.rerender(null);
+      restoreGlobals();
+    },
+  );
+
   it("copies value, shows Copied temporarily, and resets", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

@@ -1,4 +1,4 @@
-import { type FileFieldItem, type PickedFile } from "../components/fileFieldModel.js";
+import { type FileFieldItem, type PickedFile, type PickFilesRequest } from "../components/fileFieldModel.js";
 export type UseFileFieldOptions<Uploaded, Read> = {
     value: readonly FileFieldItem<Uploaded, Read>[];
     /** Also runs as each file moves on, such as from uploading to ready. */
@@ -14,9 +14,10 @@ export type UseFileFieldOptions<Uploaded, Read> = {
     }) => Promise<Read>;
     /**
      * Opens your own picker, such as `expo-document-picker`. A phone needs one. Null
-     * or an empty list means nobody picked anything.
+     * or an empty list means nobody picked anything. The `assets` of that module fit
+     * as they are.
      */
-    onPickFiles?: () => Promise<readonly PickedFile[] | null>;
+    onPickFiles?: (request: PickFilesRequest) => Promise<readonly PickedFile[] | null>;
     /** True while any file uploads or is being read. Hold back the form on it. */
     onBusy?: (isBusy: boolean) => void;
     /** Such as ".pdf,image/*". */

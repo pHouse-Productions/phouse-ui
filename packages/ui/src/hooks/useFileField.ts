@@ -8,6 +8,7 @@ import {
   isInFlight,
   type FileFieldItem,
   type PickedFile,
+  type PickFilesRequest,
 } from "../components/fileFieldModel";
 import { describeError } from "./useLatestState";
 
@@ -27,9 +28,12 @@ export type UseFileFieldOptions<Uploaded, Read> = {
   ) => Promise<Read>;
   /**
    * Opens your own picker, such as `expo-document-picker`. A phone needs one. Null
-   * or an empty list means nobody picked anything.
+   * or an empty list means nobody picked anything. The `assets` of that module fit
+   * as they are.
    */
-  onPickFiles?: () => Promise<readonly PickedFile[] | null>;
+  onPickFiles?: (
+    request: PickFilesRequest,
+  ) => Promise<readonly PickedFile[] | null>;
   /** True while any file uploads or is being read. Hold back the form on it. */
   onBusy?: (isBusy: boolean) => void;
   /** Such as ".pdf,image/*". */
@@ -233,7 +237,8 @@ export const useFileField = <Uploaded, Read = never>({
       setPicking(true);
       setNotice(null);
       try {
-        addFiles((await onPickFiles()) ?? []);
+        const room = multiple ? maxFiles - latest.current.value.length : 1;
+        addFiles((await onPickFiles({ accept, multiple, room })) ?? []);
       } catch (reason) {
         setNotice(describeError(reason, "The files could not be opened."));
       } finally {
