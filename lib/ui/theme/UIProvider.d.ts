@@ -7,5 +7,5 @@ export type UIProviderProps = ThemeProviderProps & {
      */
     clipboard?: ClipboardAdapter;
 };
-/** The one wrapper an app needs: theme, safe areas, overlays and toasts. */
+/** The one wrapper an app needs: theme, safe areas, overlays, toasts and shortcuts. */
 export declare const UIProvider: ({ children, clipboard, ...theme }: UIProviderProps) => import("react").JSX.Element;

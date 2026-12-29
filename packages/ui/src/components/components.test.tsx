@@ -129,6 +129,9 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
   Combobox: (props) => (
     <ui.Combobox value={null} onValueChange={noop} {...props} />
   ),
+  CommandPalette: (props) => (
+    <ui.CommandPalette visible onClose={noop} commands={[]} {...props} />
+  ),
   ConfirmDialog: (props) => (
     <ui.ConfirmDialog {...panel} onConfirm={noop} {...props} />
   ),
@@ -190,6 +193,7 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
   LoadMore: (props) => (
     <ui.LoadMore loadedCount={1} hasMore onLoadMore={noop} {...props} />
   ),
+  MarkdownView: (props) => <ui.MarkdownView value="Hello" {...props} />,
   McpConnectionsPanel: (props) => (
     <ui.McpConnectionsPanel
       endpointUrl="https://example.com/mcp"

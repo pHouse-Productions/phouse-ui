@@ -13,6 +13,7 @@ import {
   ScrollView,
   TextInput,
   View,
+  type StyleProp,
   type TextInputInstance,
   type ViewInstance,
 } from "react-native";
@@ -22,8 +23,9 @@ import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useResponsive } from "../platform/useResponsive";
 import { isWeb, webProps, noOutline } from "../platform/web";
 import { applyFont } from "../theme/fonts";
-import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
+import { useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
+import type { OptionListSlots } from "../tokens/componentSlots";
 import { getDensityScale } from "../tokens/density";
 import { getControlHeight, textSize } from "../tokens/scales";
 import { Badge } from "./Badge";
@@ -38,6 +40,8 @@ import { Text } from "./Text";
 export type SelectOption<Value extends string = string> = BaseOption<Value> & {
   /** Small leading visual, such as a swatch or icon. */
   leading?: ReactNode;
+  /** Small visual at the end, such as a key to press. */
+  trailing?: ReactNode;
 };
 
 export type SelectProps<Value extends string> = FieldProps &
@@ -199,7 +203,11 @@ export const Select = <Value extends string>({
 };
 
 /** The slots of an option list. A time field's or combobox's `slot` fits too. */
-export type ListSlotResolver = SlotResolver<"Select">;
+export type ListSlotResolver = <Slot extends keyof OptionListSlots>(
+  slot: Slot | readonly (Slot | false)[],
+  base?: StyleProp<OptionListSlots[Slot]>,
+  style?: StyleProp<OptionListSlots[Slot]>,
+) => StyleProp<OptionListSlots[Slot]>;
 
 /** The part of `useSelect` and `useCombobox` that the list draws. */
 type OptionListState = Pick<
@@ -224,6 +232,7 @@ export const OptionList = ({
   select,
   slot,
   searchable = false,
+  autoFocusSearch = false,
   searchPlaceholder = "Search",
   emptyText,
   before,
@@ -236,6 +245,8 @@ export const OptionList = ({
   select: OptionListState;
   slot: ListSlotResolver;
   searchable?: boolean;
+  /** Also starts in the search field in a narrow browser window. */
+  autoFocusSearch?: boolean;
   searchPlaceholder?: string;
   /** Replaces the usual "No matches". Null shows nothing. */
   emptyText?: string | null;
@@ -273,9 +284,9 @@ export const OptionList = ({
 
   useEffect(() => {
     // Phones keep the keyboard closed until someone chooses to search.
-    if (!isWeb || !isWide) return;
+    if (!isWeb || (!isWide && !autoFocusSearch)) return;
     (searchable ? searchRef.current : listRef.current)?.focus();
-  }, [searchable, isWide]);
+  }, [searchable, isWide, autoFocusSearch]);
   // The hook reveals later moves. The list mounts after the first one.
   const revealFirst = useEffectEvent(() => revealOption(activeId));
   useEffect(() => revealFirst(), []);
@@ -429,6 +440,7 @@ const OptionRow = ({
         )}
       </View>
       {option.meta && <Badge size="sm">{option.meta}</Badge>}
+      {option.trailing}
       {!renderMark && (
         <View style={styles.check}>
           {selected && (

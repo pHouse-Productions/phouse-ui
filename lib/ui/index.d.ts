@@ -28,6 +28,7 @@ export { useFocusChain, type UseFocusChainOptions, } from "./keyboard/useFocusCh
 export { KeyboardSafeView, type KeyboardSafeViewProps, } from "./keyboard/KeyboardSafeView.js";
 export { KeyboardStickyFooter, type KeyboardStickyFooterProps, } from "./keyboard/KeyboardStickyFooter.js";
 export { KeyboardToolbar, type KeyboardToolbarProps, } from "./keyboard/KeyboardToolbar.js";
+export { ShortcutProvider, useKeyboardShortcut, type KeyboardShortcutOptions, } from "./keyboard/shortcuts.js";
 export { useAiChat, type AiChat, type AiChatSendContext, type AiChatSendInput, type UseAiChatOptions, } from "./hooks/useAiChat.js";
 export { useAiFormFill, type AiFormFill, type AiFormFillMode, type UseAiFormFillOptions, } from "./hooks/useAiFormFill.js";
 export { pruneValues, useCombobox, type ComboboxBehavior, type ComboboxOption, type ComboboxSelection, type ComboboxState, type UseComboboxOptions, } from "./hooks/useCombobox.js";
@@ -123,5 +124,8 @@ export { LoadMore, type LoadMoreProps } from "./components/LoadMore.js";
 export { SettingsGroup, type SettingsGroupProps, } from "./components/SettingsGroup.js";
 export { SettingsRow, type SettingsRowProps } from "./components/SettingsRow.js";
 export { ThemeSelector, type ThemeSelectorProps, } from "./components/ThemeSelector.js";
+export { CommandPalette, type CommandPaletteProps, } from "./components/CommandPalette.js";
+export type { Command } from "./components/commandModel.js";
+export { MarkdownView, type MarkdownViewProps, } from "./components/MarkdownView.js";
 export { McpConnectionsPanel, type McpClient, type McpConnectionsPanelProps, type McpConnectionStatus, } from "./components/McpConnectionsPanel.js";
 export { OAuthConsentCard, type OAuthConsentCardProps, type OAuthScope, } from "./components/OAuthConsentCard.js";

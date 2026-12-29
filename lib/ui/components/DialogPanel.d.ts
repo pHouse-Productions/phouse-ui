@@ -14,6 +14,12 @@ export type DialogPanelProps = SlotProps<"Dialog"> & PanelDockProps & {
      * around it. Its height never follows its content.
      */
     size?: "sm" | "md" | "lg" | "full";
+    /**
+     * Turn it off when the content scrolls by itself, such as a list under a fixed
+     * search field. The body then has no padding, and `scrollRef` and `scrollEnabled`
+     * have nothing to act on.
+     */
+    scrollable?: boolean;
     /** Blocks Escape, backdrop and close-button dismissal while work runs. */
     busy?: boolean;
     /** Closes the phone keyboard on open. Turn it off to keep someone typing. */

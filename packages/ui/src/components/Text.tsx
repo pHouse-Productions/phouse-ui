@@ -70,11 +70,16 @@ export const Text = ({
   );
 };
 
-const headingVariants = { 1: "display", 2: "title", 3: "section" } as const;
+const headingVariants = {
+  1: "display",
+  2: "title",
+  3: "section",
+  4: "label",
+} as const;
 
 export type HeadingProps = Omit<TextProps, "variant" | "role"> & {
   /** Document outline level. It also picks the default type style. */
-  level?: 1 | 2 | 3;
+  level?: 1 | 2 | 3 | 4;
   variant?: "display" | "title" | "section" | "label";
 };
 

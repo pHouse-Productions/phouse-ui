@@ -4,6 +4,7 @@ import {
   SafeAreaProvider,
 } from "react-native-safe-area-context";
 import { ToastProvider } from "../components/ToastProvider";
+import { ShortcutProvider } from "../keyboard/shortcuts";
 import { ClipboardContext, type ClipboardAdapter } from "../platform/clipboard";
 import { PortalProvider } from "../platform/PortalProvider";
 import { ThemeProvider, type ThemeProviderProps } from "./ThemeProvider";
@@ -23,7 +24,7 @@ export type UIProviderProps = ThemeProviderProps & {
   clipboard?: ClipboardAdapter;
 };
 
-/** The one wrapper an app needs: theme, safe areas, overlays and toasts. */
+/** The one wrapper an app needs: theme, safe areas, overlays, toasts and shortcuts. */
 export const UIProvider = ({
   children,
   clipboard,
@@ -33,7 +34,9 @@ export const UIProvider = ({
     <ClipboardContext value={clipboard}>
       <EnsureSafeArea>
         <ToastProvider>
-          <PortalProvider>{children}</PortalProvider>
+          <ShortcutProvider>
+            <PortalProvider>{children}</PortalProvider>
+          </ShortcutProvider>
         </ToastProvider>
       </EnsureSafeArea>
     </ClipboardContext>

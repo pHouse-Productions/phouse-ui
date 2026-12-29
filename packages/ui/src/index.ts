@@ -133,6 +133,11 @@ export {
   KeyboardToolbar,
   type KeyboardToolbarProps,
 } from "./keyboard/KeyboardToolbar";
+export {
+  ShortcutProvider,
+  useKeyboardShortcut,
+  type KeyboardShortcutOptions,
+} from "./keyboard/shortcuts";
 
 export {
   useAiChat,
@@ -515,6 +520,15 @@ export {
   ThemeSelector,
   type ThemeSelectorProps,
 } from "./components/ThemeSelector";
+export {
+  CommandPalette,
+  type CommandPaletteProps,
+} from "./components/CommandPalette";
+export type { Command } from "./components/commandModel";
+export {
+  MarkdownView,
+  type MarkdownViewProps,
+} from "./components/MarkdownView";
 export {
   McpConnectionsPanel,
   type McpClient,
