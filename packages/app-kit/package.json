@@ -1,6 +1,6 @@
 {
   "name": "@phouse/app-kit",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "description": "Server-backed screens and hooks that connect TanStack Query to @phouse/ui.",
   "type": "module",
