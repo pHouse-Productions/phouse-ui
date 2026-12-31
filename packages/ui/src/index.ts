@@ -171,6 +171,11 @@ export {
   type UnsavedChanges,
   type UseUnsavedChangesOptions,
 } from "./hooks/useUnsavedChanges";
+export {
+  useRecordActions,
+  type RecordActions,
+  type UseRecordActionsOptions,
+} from "./hooks/useRecordActions";
 export type { AskToLeave } from "./hooks/useLeaveQuestion";
 export type { SearchFn } from "./hooks/useLatestSearch";
 export {
@@ -461,6 +466,27 @@ export {
   type DetailTab,
   type RecordDetailViewProps,
 } from "./components/RecordDetailView";
+export {
+  placeRecordActions,
+  type PlacedRecordActions,
+  type RecordAction,
+  type RecordActionLimits,
+  type RecordActionSlot,
+  type RecordActionTone,
+} from "./components/recordActionModel";
+export {
+  RecordActionBar,
+  type RecordActionBarProps,
+} from "./components/RecordActionBar";
+export {
+  RecordActionMenu,
+  type RecordActionMenuProps,
+} from "./components/RecordActionMenu";
+export {
+  RecordSaveBar,
+  type RecordSaveBarProps,
+} from "./components/RecordSaveBar";
+export { RecordShell, type RecordShellProps } from "./components/RecordShell";
 export {
   ActivityTimeline,
   type ActivityItem,

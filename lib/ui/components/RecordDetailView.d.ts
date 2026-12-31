@@ -18,6 +18,10 @@ export type DetailBadge = {
 };
 export type DetailAction = {
     label: string;
+    /** Overrides the label for screen readers when it lacks context. */
+    "aria-label"?: string;
+    /** One line under the label while the action is in "More". */
+    description?: string;
     onPress?: () => void;
     href?: string;
     icon?: IconComponent;

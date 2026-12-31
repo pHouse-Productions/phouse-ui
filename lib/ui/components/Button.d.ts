@@ -35,6 +35,8 @@ export type ButtonProps = SlotProps<"Button"> & {
     fullWidth?: boolean;
     /** Overrides the visible label when it lacks context, such as "Edit". */
     "aria-label"?: string;
+    /** The `id` of text that explains the button. Web only. */
+    "aria-describedby"?: string;
     /** For a button that opens and closes something. `useDisclosure` sets these. */
     "aria-expanded"?: boolean;
     "aria-controls"?: string;
@@ -49,4 +51,4 @@ export type ButtonProps = SlotProps<"Button"> & {
 };
 /** Lets stacked action rows stretch their buttons without a prop on each. */
 export declare const FillButtonsContext: import("react").Context<boolean>;
-export declare const Button: ({ children, onPress, stopPropagation, title, href, variant, tone, size, leftIcon, rightIcon, loading, disabled, fullWidth, "aria-label": ariaLabel, "aria-expanded": ariaExpanded, "aria-controls": ariaControls, "aria-haspopup": ariaHasPopup, pressed: isOn, "aria-pressed": ariaPressed, styles: slotStyles, style, testID, ref, }: ButtonProps) => import("react").JSX.Element;
+export declare const Button: ({ children, onPress, stopPropagation, title, href, variant, tone, size, leftIcon, rightIcon, loading, disabled, fullWidth, "aria-label": ariaLabel, "aria-describedby": ariaDescribedBy, "aria-expanded": ariaExpanded, "aria-controls": ariaControls, "aria-haspopup": ariaHasPopup, pressed: isOn, "aria-pressed": ariaPressed, styles: slotStyles, style, testID, ref, }: ButtonProps) => import("react").JSX.Element;

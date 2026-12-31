@@ -224,6 +224,14 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
       {...props}
     />
   ),
+  RecordActionBar: (props) => (
+    <ui.RecordActionBar
+      placement="bar"
+      actions={[{ id: "a", slot: "bar", label: "Copy", icon: X, run: noop }]}
+      run={noop}
+      {...props}
+    />
+  ),
   RecordDetailView: (props) => <ui.RecordDetailView title="Job" {...props} />,
   RecordForm: (props) => (
     <ui.RecordForm
@@ -232,6 +240,9 @@ const cases: Record<ui.ComponentName, (props: RootProps) => ReactNode> = {
       onSubmit={noop}
       {...props}
     />
+  ),
+  RecordSaveBar: (props) => (
+    <ui.RecordSaveBar dirty onSave={noop} onDiscard={noop} {...props} />
   ),
   RecordTable: (props) => (
     <ui.RecordTable

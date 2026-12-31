@@ -34,6 +34,7 @@ import { Job, jobFilters, type JobEdit } from "../features/jobs/job";
 import { jobColumns } from "../features/jobs/jobColumns";
 import { sampleJobs } from "../features/jobs/jobData";
 import { JobInspector } from "../features/jobs/JobInspector";
+import { RecordActionsDemo } from "../features/jobs/RecordActionsDemo";
 import {
   answer,
   chatSuggestions,
@@ -350,6 +351,13 @@ const WorkflowsAndAi = () => {
             </View>
           </View>
         </View>
+      </Section>
+
+      <Section
+        title="RecordShell & RecordAction"
+        description="One list of actions fills the footer, the bar and the menu. Edit the note to get Save and Discard, then try an action."
+      >
+        <RecordActionsDemo />
       </Section>
 
       {previewJob && (

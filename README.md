@@ -236,6 +236,10 @@ The package also has parts for business apps:
   search and tick, from memory or your server. A filter can also be a plain on or off. Many
   chips wrap and keep their words. Phones get one button and a bottom sheet,
   which also holds the sort.
+- **Record actions:** `RecordShell` draws a record from one list of `RecordAction`s. Each names
+  its slot: footer, bar or menu. It asks about unsaved edits first, and shows Save and
+  Discard while there are some. `useRecordActions`, `RecordActionBar`, `RecordActionMenu`
+  and `RecordSaveBar` do the same in your own frame.
 - **Workflows:** `RecordDetailView`, `ActivityTimeline` and `ResponsiveGrid`.
 - **AI:** `RecordForm` fills itself from pasted text, and `AiChatPanel` asks a person
   before it changes or sends anything. You bring the backend.

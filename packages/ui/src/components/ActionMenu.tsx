@@ -3,6 +3,7 @@ import {
   Fragment,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   type Ref,
@@ -227,6 +228,7 @@ const MenuList = ({
 const MenuItem = ({
   action: {
     label,
+    "aria-label": ariaLabel = label,
     icon,
     destructive = false,
     disabled,
@@ -246,6 +248,7 @@ const MenuItem = ({
   ref: Ref<ViewInstance>;
 }) => {
   const { colors, density } = useTheme();
+  const descriptionId = useId();
   const styles = useStyles();
   const { touch } = useResponsive();
   const { row } = getDensityScale(density);
@@ -264,10 +267,13 @@ const MenuItem = ({
   return (
     <Pressable
       {...interactionProps}
-      {...webProps({ onKeyDown })}
+      {...webProps({
+        onKeyDown,
+        "aria-describedby": description ? descriptionId : undefined,
+      })}
       ref={ref}
       role="menuitem"
-      aria-label={label}
+      aria-label={ariaLabel}
       accessibilityHint={description}
       disabled={disabled}
       testID={testID}
@@ -298,8 +304,13 @@ const MenuItem = ({
       )}
       <View style={styles.itemText}>
         <Text style={labelStyle}>{label}</Text>
-        {description && (
-          <Text variant="caption" tone="subtle" style={slot("itemDescription")}>
+        {Boolean(description) && (
+          <Text
+            id={descriptionId}
+            variant="caption"
+            tone="subtle"
+            style={slot("itemDescription")}
+          >
             {description}
           </Text>
         )}

@@ -55,6 +55,10 @@ export type DetailBadge = {
 };
 export type DetailAction = {
   label: string;
+  /** Overrides the label for screen readers when it lacks context. */
+  "aria-label"?: string;
+  /** One line under the label while the action is in "More". */
+  description?: string;
   onPress?: () => void;
   href?: string;
   icon?: IconComponent;
@@ -612,6 +616,8 @@ const toIndexedAction = (
 ): IndexedDetailAction => ({
   id: `${source}-${index}-${action.label}`,
   label: action.label,
+  "aria-label": action["aria-label"],
+  description: action.description,
   icon: action.icon,
   priority: action.priority,
   destructive: Boolean(action.destructive || action.variant === "danger"),
@@ -697,7 +703,16 @@ const resolveDetailActions = ({
 };
 
 const DetailActionButton = ({
-  action: { label, icon, variant, destructive, priority: _priority, ...action },
+  action: {
+    label,
+    "aria-label": ariaLabel = label,
+    description: _description,
+    icon,
+    variant,
+    destructive,
+    priority: _priority,
+    ...action
+  },
   defaultVariant,
   compact,
 }: {
@@ -711,12 +726,18 @@ const DetailActionButton = ({
       size="sm"
       variant={resolvedVariant}
       icon={icon}
-      aria-label={label}
+      aria-label={ariaLabel}
       title={label}
       {...action}
     />
   ) : (
-    <Button size="sm" variant={resolvedVariant} leftIcon={icon} {...action}>
+    <Button
+      size="sm"
+      variant={resolvedVariant}
+      leftIcon={icon}
+      aria-label={ariaLabel}
+      {...action}
+    >
       {label}
     </Button>
   );

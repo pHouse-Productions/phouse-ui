@@ -56,6 +56,8 @@ export type ButtonProps = SlotProps<"Button"> & {
   fullWidth?: boolean;
   /** Overrides the visible label when it lacks context, such as "Edit". */
   "aria-label"?: string;
+  /** The `id` of text that explains the button. Web only. */
+  "aria-describedby"?: string;
   /** For a button that opens and closes something. `useDisclosure` sets these. */
   "aria-expanded"?: boolean;
   "aria-controls"?: string;
@@ -87,6 +89,7 @@ export const Button = ({
   disabled = false,
   fullWidth = false,
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
   "aria-expanded": ariaExpanded,
   "aria-controls": ariaControls,
   "aria-haspopup": ariaHasPopup,
@@ -166,6 +169,7 @@ export const Button = ({
         {...interactionProps}
         {...webProps({
           "aria-controls": ariaControls,
+          "aria-describedby": ariaDescribedBy,
           "aria-haspopup": ariaHasPopup,
           "aria-pressed": ariaPressed,
         })}

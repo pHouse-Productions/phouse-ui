@@ -5,6 +5,8 @@ import type { IconComponent } from "./icon";
 export type MenuAction = {
   id: string;
   label: string;
+  /** Overrides the label for screen readers when it lacks context. */
+  "aria-label"?: string;
   onPress: () => void;
   icon?: IconComponent;
   /** Higher comes first. Defaults to 0. */

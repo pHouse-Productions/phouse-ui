@@ -345,6 +345,7 @@ These hold the behavior of our own components and draw nothing. Import them from
 | `useFocusChain`       | `RecordForm`                        | `fields` (`name`, `multiline`, `disabled`, `isText`), `onDone`, `moveOnReturn`                                                                                                                                                                                                                                                  | `focused`, `focus`, `getInputProps(name)`, `getToolbarProps`                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `useFileField`        | `FileField`                         | `value`, `onValueChange`, `upload`, `read`, `onPickFiles`, `onBusy`, `accept`, `multiple`, `maxFiles`, `disabled`                                                                                                                                                                                                               | `items`, `isBusy`, `notice`, `dismissNotice`, `canAdd`, `addFiles`, `isPicking`, `pickFiles`, `removeFile`, `retryUpload`, `retryRead`, `getPreviewUrl`                                                                                                                                                                                                                                                                                                                                                                    |
 | `useUnsavedChanges`   | A screen with a draft               | `isDirty` as the first argument, then `confirm`, `onLeave`, `isActive`                                                                                                                                                                                                                                                          | `isDirty`, `isBlocking`, `isConfirming`, `confirmLeave`, `leave`, `stay`, `allowLeave`                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `useRecordActions`    | `RecordShell`                       | `actions`, `dirty`, `busy`, `dirtyMessage`, `confirmDiscard`, `onError`, `limits`                                                                                                                                                                                                                                               | `footer`, `bar`, `menu`, `run`, `pendingId`, `discardDialog`                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `useKeyboardShortcut` | Your own screen                     | keys and what to run, then `enabled`, `allowInInputs`, `allowInOverlays`, `allowRepeat`                                                                                                                                                                                                                                         |
 
 ```tsx
@@ -501,6 +502,10 @@ Presets: `executiveLight` (default), `executiveDark`, `warmLight`, `warmDark`,
 | `FilterBar`                                       | Search, filter chips and "Clear all" above a list     | `facets` or `filters` (from `useFilterBar`), `presentation`, `activeFilters`, `searchDebounceMs`, `resultCount`, `searchable`, `searchPlaceholder`, `chipLayout`, `trayLabel`, `actions`                                                                                                                                                                                                                                                                                                        |
 | `SearchableFilter`                                | One toolbar chip that opens a list to search and tick | `label`, `value`, `onValueChange`, `options` or `searchFn`, `selectAll`, `onCreate`, `multiple` (on by default)                                                                                                                                                                                                                                                                                                                                                                                 |
 | `RecordDetailView`                                | One record, in a `Drawer` or a page                   | `title`, `subtitle`, `subtitleHref`, `onSubtitlePress`, `breadcrumbs`, `status`, `badge`, `badges`, `aiAction`, `primaryAction`, `secondaryActions` (`priority`, `href`, `destructive`), `overflowActions`, `headerExtra` (non-action content only), `metadata` (`fullWidth`), `tabs` (`badge`), `unmountInactiveTabs`, `loading`, `missing`, `missingMessage`, `error`, `onRetry`, `scrollRef`, `scrollEnabled`, `footer`, `expandable` (on by default) and the other expand props of `Drawer` |
+| `RecordShell`                                     | A `RecordDetailView` with one list of actions         | `actions`, `dirty`, `busy`, `save` (`onSave`, `onDiscard`, `blocked`, `summary`), `dirtyMessage`, `confirmDiscard`, `onActionError`, `limits`, and the other props of `RecordDetailView`                                                                                                                                                                                                                                                                                                        |
+| `RecordActionBar`                                 | A record's visible actions, in your own frame         | `placement` (`"bar"` or `"footer"`), `actions`, `run`, `pendingId`, `busy`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `RecordActionMenu`                                | A record's other actions, in your own frame           | `actions`, `run`, `pendingId`, `busy`, and the other props of `ActionMenu`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `RecordSaveBar`                                   | Save and Discard, only while there are edits          | `dirty`, `onSave`, `onDiscard`, `busy`, `disabled`, `blocked`, `summary`, `saveLabel`, `discardLabel`                                                                                                                                                                                                                                                                                                                                                                                           |
 | `ActivityTimeline`                                | What happened to a record                             | `items` with `title`, `time`, `tone`, `dateGroup`, `badge`, `detail`, `onPress`, `href`; `hasMore`, `onLoadMore`, `loadingMore`, `loadMoreError`, `totalCount`                                                                                                                                                                                                                                                                                                                                  |
 | `AiFillBar`                                       | Pasted text to field values, in your own form         | `fill` (from `useAiFormFill`), `samples`, `onPickAttachment`, `renderAttachmentAction`, `collapsible`, `expanded`, `defaultExpanded`, `onExpandedChange`, `submitOnEnter`                                                                                                                                                                                                                                                                                                                       |
 | `AiChatPanel`                                     | An assistant that asks before it acts                 | `onSend`, `onApproveAction`, `suggestions`, `draft`, `onDraftChange`, `onStop`, `maxLength`, `onAskAgainAction`, `presentation` embedded, overlay                                                                                                                                                                                                                                                                                                                                               |
@@ -1366,6 +1371,68 @@ with `expandable`. Phones never show it, because their sheet is already full wid
 - Outside a `Drawer`, as beside the list of a `DataScreen`, there is nothing to widen. The
   view then shows the button only with `onExpand` or `expandHref`.
 - Escape, `dirty` and the pinned footer work the same at both widths.
+
+### Record actions
+
+```tsx
+const actions: RecordAction[] = [
+  {
+    id: "finish",
+    slot: "footer",
+    tone: "primary",
+    label: "Mark done",
+    icon: Check,
+    run: () => finish.mutateAsync(job.id),
+  },
+  {
+    id: "copy",
+    slot: "bar",
+    label: "Duplicate",
+    icon: Copy,
+    keepsEdits: true,
+    run: openCopy,
+  },
+  {
+    id: "delete",
+    slot: "menu",
+    tone: "danger",
+    label: "Delete job",
+    icon: Trash2,
+    unavailable: job.isBilled ? "A billed job cannot be deleted." : undefined,
+    run: askToDelete,
+  },
+];
+
+<RecordShell
+  title={job.title}
+  actions={actions}
+  dirty={form.isDirty}
+  busy={saving}
+  save={{ onSave, onDiscard: form.reset, blocked: form.problem }}
+  onActionError={showError}
+>
+  {fields}
+</RecordShell>;
+```
+
+| Slot     | Use it for                                   | Room                |
+| -------- | -------------------------------------------- | ------------------- |
+| `footer` | The next step. The primary action goes last  | 2, else in the menu |
+| `bar`    | Handy actions, above the content             | 2, else in the menu |
+| `menu`   | Rare or risky actions, behind "More actions" | Any number          |
+
+- **Tone:** `primary` is filled, `default` has an outline and `danger` is red. In the menu,
+  `danger` goes last, below a line, and `primary` looks like the rest.
+- Leave out an action this person may never use. When it cannot run right now, set
+  `unavailable` to the reason. It shows disabled, with that reason.
+- `description` shows under a menu item and above the footer's buttons.
+- With `dirty`, an action asks first. `keepsEdits` skips the question. The question only
+  asks, so reset your draft in `run` when the record stays open.
+- Return the promise from `run`. The action then shows as busy and nothing else runs until
+  it ends. A rejection goes to `onError`, or to `onActionError` on `RecordShell`.
+- `RecordShell` does not guard `onBack` and `onClose`. See "Unsaved changes".
+- In your own frame, call `useRecordActions`, pass its `footer`, `bar` and `menu` to
+  `RecordActionBar` and `RecordActionMenu`, and render its `discardDialog`.
 
 ### AI form fill
 

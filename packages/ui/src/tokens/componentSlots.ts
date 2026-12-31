@@ -494,6 +494,12 @@ export type ComponentSlots = {
     optionLabel: TextStyle;
     optionDescription: TextStyle;
   };
+  RecordActionBar: {
+    root: ViewStyle;
+    actions: ViewStyle;
+    /** Why an action cannot run, or what a footer action does. */
+    hint: TextStyle;
+  };
   RecordDetailView: {
     root: ViewStyle;
     header: ViewStyle;
@@ -533,6 +539,14 @@ export type ComponentSlots = {
     footer: ViewStyle;
     /** The bar around the footer with `pinnedFooter`. */
     pinnedFooter: ViewStyle;
+  };
+  RecordSaveBar: {
+    root: ViewStyle;
+    /** Holds the summary and the reason. */
+    summary: ViewStyle;
+    /** Why it cannot be saved yet. */
+    blocked: TextStyle;
+    actions: ViewStyle;
   };
   RecordTable: {
     root: ViewStyle;
