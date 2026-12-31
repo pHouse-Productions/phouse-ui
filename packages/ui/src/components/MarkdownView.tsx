@@ -1,6 +1,6 @@
 import Check from "lucide-react-native/icons/check";
 import Copy from "lucide-react-native/icons/copy";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useContext, useEffect, useMemo, useState } from "react";
 import {
   Linking,
   Platform,
@@ -18,6 +18,7 @@ import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { Button } from "./Button";
 import { CheckMark } from "./CheckMark";
 import { getLinkProps } from "./linkProps";
+import { MarkdownConfigContext, type MarkdownConfig } from "./markdownConfig";
 import {
   parseMarkdown,
   toPlainText,
@@ -28,17 +29,13 @@ import {
 import { useScrollFade } from "./ScrollRow";
 import { Heading, Text } from "./Text";
 
-export type MarkdownViewProps = SlotProps<"MarkdownView"> & {
-  /** The Markdown. Nothing shows while it is empty. */
-  value: string | null | undefined;
-  /**
-   * Opens a link your own way, such as inside the app. Without it, a browser opens a
-   * new tab and a phone asks the system. Only `http:`, `https:` and `mailto:` addresses
-   * become links.
-   */
-  onLinkPress?: (href: string) => void;
-  testID?: string;
-};
+/** `onLinkPress` and `prepare` win over the ones on `UIProvider`. */
+export type MarkdownViewProps = SlotProps<"MarkdownView"> &
+  MarkdownConfig & {
+    /** The Markdown. Nothing shows while it is empty. */
+    value: string | null | undefined;
+    testID?: string;
+  };
 
 type Shared = {
   slot: SlotResolver<"MarkdownView">;
@@ -48,14 +45,21 @@ type Shared = {
 /** Shows Markdown as text and views. It never runs or draws HTML. */
 export const MarkdownView = ({
   value,
-  onLinkPress,
+  onLinkPress: ownLinkPress,
+  prepare: ownPrepare,
   testID,
   styles: slotStyles,
   style,
 }: MarkdownViewProps) => {
   const styles = useStyles();
   const slot = useSlots("MarkdownView", slotStyles);
-  const blocks = useMemo(() => parseMarkdown(value ?? ""), [value]);
+  const config = useContext(MarkdownConfigContext);
+  const onLinkPress = ownLinkPress ?? config?.onLinkPress;
+  const prepare = ownPrepare ?? config?.prepare;
+  const blocks = useMemo(
+    () => parseMarkdown(value && prepare ? prepare(value) : (value ?? "")),
+    [value, prepare],
+  );
   if (blocks.length === 0) return null;
   return (
     <View testID={testID} style={slot("root", styles.blocks, style)}>

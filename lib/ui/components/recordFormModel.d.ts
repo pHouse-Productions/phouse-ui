@@ -152,6 +152,18 @@ type RecordFormInputField<Name extends string = string, TValues = FormValues> = 
     type: "textarea";
     placeholder?: string;
     rows?: number;
+}
+/** A growing text area across all columns. It says that Markdown works. */
+ | {
+    type: "markdown";
+    placeholder?: string;
+    rows?: number;
+}
+/** `markdown` when the schema has `.meta({ markdown: true })`, else `text`. */
+ | {
+    type?: undefined;
+    placeholder?: string;
+    rows?: number;
 } | ({
     type: "select";
     options: readonly SelectOption[];
@@ -225,6 +237,11 @@ export declare const isPlainObject: (value: unknown) => value is Record<string, 
 /** Cycle-safe structural equality for primitives, Dates, arrays and plain objects. */
 export declare const areValuesEqual: (a: unknown, b: unknown, seen?: WeakMap<object, WeakSet<object>>) => boolean;
 export declare const isFieldVisible: (field: RecordFormField, values: FormValues) => boolean;
+/**
+ * Gives each field without a `type` one from the schema, also in rows. A `type` that is
+ * there stays. Fields that need no change come back as they are.
+ */
+export declare const resolveFields: <Field extends RecordFormField>(schema: unknown, fields: readonly Field[]) => readonly Field[];
 /** Locks the fields that may not change once the record exists. */
 export declare const applyFormMode: <Field extends RecordFormField>(fields: readonly Field[], mode: RecordFormMode) => readonly Field[];
 /** The rows a draft holds. */

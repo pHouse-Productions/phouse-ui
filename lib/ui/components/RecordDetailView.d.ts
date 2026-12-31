@@ -37,7 +37,15 @@ export type DetailAction = {
 export type DetailMetadata = {
     label: string;
     value: ReactNode;
+    /** Spans all columns. On by default for Markdown. */
     fullWidth?: boolean;
+    /**
+     * The field in `schema`. Text shows as Markdown when that field has
+     * `.meta({ markdown: true })`.
+     */
+    name?: string;
+    /** Shows text as Markdown without a `schema`. */
+    format?: "markdown";
 };
 export type DetailTab<Value extends string = string> = {
     value: Value;
@@ -78,6 +86,8 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
     onBack?: () => void;
     onClose?: () => void;
     metadata?: readonly DetailMetadata[];
+    /** The record's Zod schema. It says which `metadata` with a `name` is Markdown. */
+    schema?: unknown;
     /** Columns by the view's own width, so a drawer gets fewer. */
     metadataColumns?: GridColumns;
     tabs?: readonly DetailTab<Tab>[];
@@ -108,4 +118,4 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
  * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`. There it
  * also has a button that widens the drawer to the whole window.
  */
-export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, subtitleHref, onSubtitlePress, breadcrumbs, status, badge, badges, aiAction, primaryAction, secondaryActions, overflowActions, headerExtra, onBack, onClose, metadata, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, unmountInactiveTabs, loading, missing, missingMessage, error, onRetry, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;
+export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, subtitleHref, onSubtitlePress, breadcrumbs, status, badge, badges, aiAction, primaryAction, secondaryActions, overflowActions, headerExtra, onBack, onClose, metadata, schema, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, unmountInactiveTabs, loading, missing, missingMessage, error, onRetry, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;

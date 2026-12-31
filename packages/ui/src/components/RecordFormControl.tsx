@@ -189,9 +189,16 @@ export const FormControl = <
         />
       );
     case "textarea":
+    case "markdown":
       return (
         <TextArea
           {...shared}
+          {...(field.type === "markdown" && {
+            autoGrow: true,
+            // Pass "" to show nothing.
+            helperText:
+              (field.helperText ?? "Markdown works here.") || undefined,
+          })}
           {...inputProps}
           value={text}
           onChangeText={onChange}
@@ -201,6 +208,8 @@ export const FormControl = <
           testID={testID}
         />
       );
+    // `RecordForm` has given every field a type by now.
+    case undefined:
     case "text":
     case "email":
     case "number":

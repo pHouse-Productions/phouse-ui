@@ -31,7 +31,11 @@ export const JobEditSchema = z.object({
   quote: z.number().positive("Enter an amount above $0"),
   due: z.iso.date("Use the format YYYY-MM-DD"),
   urgent: z.boolean(),
-  notes: z.string().max(400, "Keep notes under 400 characters").optional(),
+  notes: z
+    .string()
+    .max(400, "Keep notes under 400 characters")
+    .meta({ markdown: true })
+    .optional(),
 });
 export type JobEdit = z.output<typeof JobEditSchema>;
 
@@ -146,7 +150,8 @@ export const jobFields: RecordFormField<keyof JobEdit>[] = [
     required: true,
   },
   { name: "urgent", label: "Urgent", type: "switch" },
-  { name: "notes", label: "Notes", type: "textarea", rows: 3 },
+  // The schema says this is Markdown, so it needs no type.
+  { name: "notes", label: "Notes", rows: 3 },
 ];
 
 /** The fictional company's "today", so overdue jobs stay the same. */

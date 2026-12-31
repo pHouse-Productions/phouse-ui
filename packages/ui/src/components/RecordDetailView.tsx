@@ -28,6 +28,7 @@ import { Breadcrumbs, type Breadcrumb } from "./Breadcrumbs";
 import { Button, type ButtonProps } from "./Button";
 import { useContentExpand } from "./drawerExpand";
 import { EmptyState } from "./EmptyState";
+import { isMarkdownField } from "./fieldFormat";
 import {
   AiActionButton,
   HeaderSubtitle,
@@ -36,6 +37,7 @@ import {
 } from "./headerParts";
 import type { IconComponent } from "./icon";
 import { IconButton } from "./IconButton";
+import { MarkdownView } from "./MarkdownView";
 import { ActionRow } from "./overlayParts";
 import {
   ResponsiveGrid,
@@ -74,7 +76,15 @@ export type DetailAction = {
 export type DetailMetadata = {
   label: string;
   value: ReactNode;
+  /** Spans all columns. On by default for Markdown. */
   fullWidth?: boolean;
+  /**
+   * The field in `schema`. Text shows as Markdown when that field has
+   * `.meta({ markdown: true })`.
+   */
+  name?: string;
+  /** Shows text as Markdown without a `schema`. */
+  format?: "markdown";
 };
 
 export type DetailTab<Value extends string = string> = {
@@ -120,6 +130,8 @@ export type RecordDetailViewProps<Tab extends string = string> =
       onBack?: () => void;
       onClose?: () => void;
       metadata?: readonly DetailMetadata[];
+      /** The record's Zod schema. It says which `metadata` with a `name` is Markdown. */
+      schema?: unknown;
       /** Columns by the view's own width, so a drawer gets fewer. */
       metadataColumns?: GridColumns;
       tabs?: readonly DetailTab<Tab>[];
@@ -168,6 +180,7 @@ export const RecordDetailView = <Tab extends string = string>({
   onBack,
   onClose,
   metadata = [],
+  schema,
   metadataColumns = { sm: 2, md: 3, lg: 4 },
   tabs = [],
   tab: controlledTab,
@@ -448,6 +461,7 @@ export const RecordDetailView = <Tab extends string = string>({
                 {metadata.length > 0 && (
                   <MetadataBlock
                     items={metadata}
+                    schema={schema}
                     columns={metadataColumns}
                     slot={slot}
                   />
@@ -520,12 +534,27 @@ const DetailStateView = ({
   );
 };
 
+const isMarkdownItem = (schema: unknown, item: DetailMetadata): boolean =>
+  typeof item.value === "string" &&
+  (item.format === "markdown" ||
+    (item.name !== undefined && isMarkdownField(schema, item.name)));
+
+/** Markdown needs the room, so it takes the full width unless told otherwise. */
+const toMarkdownItem = (item: DetailMetadata): DetailMetadata => {
+  const { value, fullWidth = true } = item;
+  return typeof value === "string" && value.trim() !== ""
+    ? { ...item, fullWidth, value: <MarkdownView value={value} /> }
+    : { ...item, fullWidth, value: "—" };
+};
+
 const MetadataBlock = ({
   items,
+  schema,
   columns,
   slot,
 }: {
   items: readonly DetailMetadata[];
+  schema: unknown;
   columns: GridColumns;
   slot: SlotResolver<"RecordDetailView">;
 }) => {
@@ -534,7 +563,8 @@ const MetadataBlock = ({
     | { full: true; item: DetailMetadata; i: number }
     | { full: false; items: DetailMetadata[]; i: number }
   )[] = [];
-  items.forEach((item, i) => {
+  items.forEach((given, i) => {
+    const item = isMarkdownItem(schema, given) ? toMarkdownItem(given) : given;
     const prev = runs.at(-1);
     if (item.fullWidth) runs.push({ full: true, item, i });
     else if (prev && !prev.full) prev.items.push(item);

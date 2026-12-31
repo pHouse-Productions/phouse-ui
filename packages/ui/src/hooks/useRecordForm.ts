@@ -6,6 +6,7 @@ import {
   createDraft,
   getRows,
   isFieldVisible,
+  resolveFields,
   validateDraft,
   type RecordFormDraft,
   type RecordFormErrors,
@@ -138,7 +139,7 @@ export function useRecordForm<
 >(options: UseRecordFormOptions<Schema>): RecordFormState<Schema, TValues>;
 export function useRecordForm({
   schema,
-  fields,
+  fields: givenFields,
   initialValues,
   defaultDraft,
   mode = "create",
@@ -150,6 +151,7 @@ export function useRecordForm({
   Record<string, unknown>
 > {
   type Name = keyof RecordFormInput<RecordFormSchema> & string;
+  const fields = resolveFields(schema, givenFields);
   const defaults = mode === "edit" ? {} : getDefined(defaultDraft);
   const createStart = () =>
     createDraft<Record<string, unknown>>(fields, {

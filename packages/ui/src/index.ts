@@ -405,10 +405,12 @@ export {
   type RecordFormLayout,
   type RecordFormProps,
 } from "./components/RecordForm";
+export { isMarkdownField } from "./components/fieldFormat";
 export { formatCents, parseCents } from "./components/money";
 export {
   areValuesEqual,
   createDraft,
+  resolveFields,
   validateDraft,
   type RecordFormCustomField,
   type RecordFormDraft,
@@ -552,6 +554,7 @@ export {
   type CommandPaletteProps,
 } from "./components/CommandPalette";
 export type { Command } from "./components/commandModel";
+export type { MarkdownConfig } from "./components/markdownConfig";
 export {
   MarkdownView,
   type MarkdownViewProps,

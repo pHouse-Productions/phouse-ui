@@ -96,11 +96,13 @@ export const JobInspector = ({
             disabled: job.status === "waiting",
           },
         ]}
+        schema={JobEditSchema}
         metadata={[
           { label: "Quote", value: formatCurrency(job.quote) },
           { label: "Due", value: formatDate(job.due) },
           { label: "Crew", value: crewNames[job.crew] },
           { label: "Priority", value: job.urgent ? "Urgent" : "Standard" },
+          { name: "notes", label: "Notes", value: job.notes ?? "" },
         ]}
         tab={tab}
         onTabChange={setTab}
@@ -120,12 +122,6 @@ export const JobInspector = ({
                     Site contact
                   </Text>
                   <Text>{job.contact}</Text>
-                </View>
-                <View style={{ gap: spacing.xs }}>
-                  <Text variant="label" tone="muted">
-                    Notes
-                  </Text>
-                  <Text>{job.notes ?? "No notes yet."}</Text>
                 </View>
               </View>
             ),

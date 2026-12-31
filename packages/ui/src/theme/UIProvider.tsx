@@ -3,6 +3,10 @@ import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
 } from "react-native-safe-area-context";
+import {
+  MarkdownConfigContext,
+  type MarkdownConfig,
+} from "../components/markdownConfig";
 import { ToastProvider } from "../components/ToastProvider";
 import { ShortcutProvider } from "../keyboard/shortcuts";
 import { ClipboardContext, type ClipboardAdapter } from "../platform/clipboard";
@@ -22,23 +26,31 @@ export type UIProviderProps = ThemeProviderProps & {
    * browser uses its own clipboard.
    */
   clipboard?: ClipboardAdapter;
+  /**
+   * How every `MarkdownView` opens links and prepares its text, also in record details
+   * and overlays. Its own props win.
+   */
+  markdown?: MarkdownConfig;
 };
 
 /** The one wrapper an app needs: theme, safe areas, overlays, toasts and shortcuts. */
 export const UIProvider = ({
   children,
   clipboard,
+  markdown,
   ...theme
 }: UIProviderProps) => (
   <ThemeProvider {...theme}>
     <ClipboardContext value={clipboard}>
-      <EnsureSafeArea>
-        <ToastProvider>
-          <ShortcutProvider>
-            <PortalProvider>{children}</PortalProvider>
-          </ShortcutProvider>
-        </ToastProvider>
-      </EnsureSafeArea>
+      <MarkdownConfigContext value={markdown}>
+        <EnsureSafeArea>
+          <ToastProvider>
+            <ShortcutProvider>
+              <PortalProvider>{children}</PortalProvider>
+            </ShortcutProvider>
+          </ToastProvider>
+        </EnsureSafeArea>
+      </MarkdownConfigContext>
     </ClipboardContext>
   </ThemeProvider>
 );

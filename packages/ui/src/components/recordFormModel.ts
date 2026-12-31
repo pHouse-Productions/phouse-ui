@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
 import type { SearchFn } from "../hooks/useLatestSearch";
+import {
+  getItemSchema,
+  isMarkdownField,
+  unwrapSchema,
+  type SchemaLayer,
+} from "./fieldFormat";
 import { formatCents, parseCents } from "./money";
 import type { SelectOption } from "./selectOptions";
 
@@ -184,6 +190,10 @@ type RecordFormInputField<
     | { type: "text" | "email"; placeholder?: string }
     | { type: "number"; placeholder?: string; prefix?: string }
     | { type: "textarea"; placeholder?: string; rows?: number }
+    /** A growing text area across all columns. It says that Markdown works. */
+    | { type: "markdown"; placeholder?: string; rows?: number }
+    /** `markdown` when the schema has `.meta({ markdown: true })`, else `text`. */
+    | { type?: undefined; placeholder?: string; rows?: number }
     | ({
         type: "select";
         options: readonly SelectOption[];
@@ -315,6 +325,40 @@ export const isFieldVisible = (
   values: FormValues,
 ): boolean => field.when?.(values) ?? true;
 
+const resolveField = <Field extends RecordFormField>(
+  schema: unknown,
+  field: Field,
+): Field => {
+  if (field.kind === "rows") {
+    const inner = resolveFields(
+      getItemSchema(schema, field.name),
+      field.fields,
+    );
+    return inner === field.fields ? field : { ...field, fields: inner };
+  }
+  if (field.kind !== undefined) return field;
+  const type =
+    field.type ?? (isMarkdownField(schema, field.name) ? "markdown" : "text");
+  const fullWidth = field.fullWidth ?? (type === "markdown" || undefined);
+  return type === field.type && fullWidth === field.fullWidth
+    ? field
+    : { ...field, type, fullWidth };
+};
+
+/**
+ * Gives each field without a `type` one from the schema, also in rows. A `type` that is
+ * there stays. Fields that need no change come back as they are.
+ */
+export const resolveFields = <Field extends RecordFormField>(
+  schema: unknown,
+  fields: readonly Field[],
+): readonly Field[] => {
+  const resolved = fields.map((field) => resolveField(schema, field));
+  return resolved.some((field, index) => field !== fields[index])
+    ? resolved
+    : fields;
+};
+
 /** Locks the fields that may not change once the record exists. */
 export const applyFormMode = <Field extends RecordFormField>(
   fields: readonly Field[],
@@ -393,7 +437,8 @@ export const coerceDraft = (
   schema: RecordFormSchema,
   fields: readonly RecordFormField[],
   draft: Readonly<Record<string, unknown>>,
-): Record<string, unknown> => coerceFields(getShape(schema), fields, draft);
+): Record<string, unknown> =>
+  coerceFields(getShape(schema), resolveFields(schema, fields), draft);
 
 const coerceFields = (
   shape: Shape | undefined,
@@ -425,7 +470,8 @@ const coerceFields = (
       if (type === "select") return [name, value === "" ? undefined : value];
       if (type === "date" || type === "time" || type === "combobox")
         return [name, value === "" ? getBlankValue(shape, name) : value];
-      const text = type === "textarea" ? value : value.trim();
+      const text =
+        type === "textarea" || type === "markdown" ? value : value.trim();
       const acceptsBlank = accepts(shape, name, undefined);
       return [name, text.trim() === "" && acceptsBlank ? undefined : text];
     }),
@@ -434,20 +480,16 @@ const coerceFields = (
 const getShape = (schema: RecordFormSchema): Shape =>
   "shape" in schema ? schema.shape : getShape(schema.innerType());
 
-/** The parts of an array schema, and of what can wrap one, in either Zod version. */
-type WrappedSchema = {
-  element?: object;
-  innerType?: () => WrappedSchema;
-  unwrap?: () => WrappedSchema;
-  removeDefault?: () => WrappedSchema;
-};
-
 /** The fields of one row, looking through `.optional()`, `.default()` and `.refine()`. */
 const getRowShape = (schema: FieldSchema | undefined): Shape | undefined => {
-  let current = schema as WrappedSchema | undefined;
-  while (current && !current.element)
-    current =
-      current.innerType?.() ?? current.unwrap?.() ?? current.removeDefault?.();
+  let current = schema as SchemaLayer | undefined;
+  // `z.lazy()` can lead back to itself.
+  const seen = new WeakSet<object>();
+  while (current && !current.element) {
+    if (seen.has(current)) return undefined;
+    seen.add(current);
+    current = unwrapSchema(current);
+  }
   const row = current?.element;
   return row && ("shape" in row || "innerType" in row)
     ? getShape(row as RecordFormSchema)

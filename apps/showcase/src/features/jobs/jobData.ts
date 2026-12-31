@@ -149,7 +149,8 @@ export const sampleJobs: readonly Job[] = rows.map(
       quote,
       due,
       urgent,
-      notes: "Check in at the front desk before starting.",
+      notes:
+        "Check in at the **front desk** before starting.\n\n- Bring a ladder\n- Park behind the building",
       activity: [
         {
           id: `${id}-2`,

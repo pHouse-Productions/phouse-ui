@@ -32,6 +32,7 @@ import {
   areValuesEqual,
   getRows,
   isFieldVisible,
+  resolveFields,
   type RecordFormDraft,
   type RecordFormField,
   type RecordFormFieldRenderProps,
@@ -117,17 +118,25 @@ export type RecordFormProps<
 /** A form driven from outside submits by itself. */
 const noSubmit = () => undefined;
 
+/** Return starts a new line in these. */
+const isMultiline = (field: RecordFormField) =>
+  field.kind === undefined &&
+  (field.type === "textarea" || field.type === "markdown");
+
 /** Fields someone types in. Pickers, switches and custom fields skip the text chain. */
 const isTextField = (field: RecordFormField) =>
   field.kind === "money" ||
+  isMultiline(field) ||
   (field.kind === undefined &&
-    ["text", "email", "number", "textarea"].includes(field.type));
+    (field.type === "text" ||
+      field.type === "email" ||
+      field.type === "number"));
 
 /** One stop for the keyboard. A row's field is known by its path. */
 const toChainField = (field: RecordFormField, name: string) => ({
   name,
   disabled: field.disabled,
-  multiline: field.kind === undefined && field.type === "textarea",
+  multiline: isMultiline(field),
   isText: isTextField(field),
 });
 
@@ -172,7 +181,10 @@ export const RecordForm = <
   const form = givenForm ?? ownForm;
   const { mode: aiFillMode, mapValue, ...aiFillBarProps } = aiFill ?? {};
   const mode = options.mode ?? form.mode ?? "create";
-  const fields = applyFormMode(options.fields, mode);
+  const fields = applyFormMode(
+    resolveFields(options.schema, options.fields),
+    mode,
+  );
   const visibleFields = fields.filter((field) =>
     isFieldVisible(field, form.draft),
   );

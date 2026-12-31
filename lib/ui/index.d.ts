@@ -107,8 +107,9 @@ export type { RecordBulkAction } from "./components/recordTableParts.js";
 export { columnFloors, getColumnFloor, getTableLayout, type TableLayout, } from "./components/tableLayout.js";
 export { filterRows, queryRows, searchRows, sortRows, toggleSort, type FilterSelection, type QueryColumn, type RecordFilter, type RecordValue, type SortDirection, type SortState, } from "./components/recordQuery.js";
 export { RecordForm, type RecordFormLayout, type RecordFormProps, } from "./components/RecordForm.js";
+export { isMarkdownField } from "./components/fieldFormat.js";
 export { formatCents, parseCents } from "./components/money.js";
-export { areValuesEqual, createDraft, validateDraft, type RecordFormCustomField, type RecordFormDraft, type RecordFormDraftValue, type RecordFormErrors, type RecordFormField, type RecordFormFieldRenderProps, type RecordFormMode, type RecordFormMoneyField, type RecordFormRowField, type RecordFormRowsField, type RecordFormResult, type RecordFormInput, type RecordFormOutput, type RecordFormSchema, } from "./components/recordFormModel.js";
+export { areValuesEqual, createDraft, resolveFields, validateDraft, type RecordFormCustomField, type RecordFormDraft, type RecordFormDraftValue, type RecordFormErrors, type RecordFormField, type RecordFormFieldRenderProps, type RecordFormMode, type RecordFormMoneyField, type RecordFormRowField, type RecordFormRowsField, type RecordFormResult, type RecordFormInput, type RecordFormOutput, type RecordFormSchema, } from "./components/recordFormModel.js";
 export { ResponsiveGrid, resolveColumns, useOwnWidth, type GridColumns, type ResponsiveGridProps, } from "./components/ResponsiveGrid.js";
 export { FilterBar, type FilterBarProps } from "./components/FilterBar.js";
 export { SearchableFilter, type SearchableFilterProps, type SearchableFilterSelection, } from "./components/SearchableFilter.js";
@@ -132,6 +133,7 @@ export { SettingsRow, type SettingsRowProps } from "./components/SettingsRow.js"
 export { ThemeSelector, type ThemeSelectorProps, } from "./components/ThemeSelector.js";
 export { CommandPalette, type CommandPaletteProps, } from "./components/CommandPalette.js";
 export type { Command } from "./components/commandModel.js";
+export type { MarkdownConfig } from "./components/markdownConfig.js";
 export { MarkdownView, type MarkdownViewProps, } from "./components/MarkdownView.js";
 export { McpConnectionsPanel, type McpClient, type McpConnectionsPanelProps, type McpConnectionStatus, } from "./components/McpConnectionsPanel.js";
 export { OAuthConsentCard, type OAuthConsentCardProps, type OAuthScope, } from "./components/OAuthConsentCard.js";

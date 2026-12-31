@@ -248,7 +248,8 @@ The package also has parts for business apps:
 - **Charts:** `TimeSeriesChart` for lines and bars over time, and `Sparkline` for a trend in
   a table cell. They use `react-native-svg` and no chart library.
 - **Markdown:** `MarkdownView` shows comments and descriptions on web and phones. It never
-  runs HTML, and only web and email addresses become links.
+  runs HTML, and only web and email addresses become links. Add `.meta({ markdown: true })`
+  to a Zod 4 field, and `RecordForm` and `RecordDetailView` treat it as Markdown.
 - **Commands:** `CommandPalette` finds and runs a command. `useKeyboardShortcut` adds keys
   such as Cmd+K or C in a browser, and stays out of the way while someone types.
 - **People:** `Avatar`, with a picture, an icon or initials.
