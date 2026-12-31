@@ -12,9 +12,10 @@ export declare const getHiddenEnds: ({ offset, width, content }: Box) => {
 };
 /**
  * Follows a box that scrolls sideways, and fades the ends that have more. The
- * fade is a browser mask, so it fits any background. Phones cut content off.
+ * fade is a browser mask, so it fits any background. Phones cut content off. Give
+ * `pinnedWidth` when a column stays at the start, so the fade begins after it.
  */
-export declare const useScrollFade: () => {
+export declare const useScrollFade: (pinnedWidth?: number) => {
     /** Null until the box is on screen. */
     readonly width: number | null;
     readonly fadeStyle: (ViewStyle & import("react-native").TextStyle) | undefined;

@@ -482,7 +482,7 @@ Presets: `executiveLight` (default), `executiveDark`, `warmLight`, `warmDark`,
 | `Avatar`                                          | A person's or a thing's face                          | `name` (required), `uri`, `icon`, `children`, `size` xs, sm, md, lg; `shape` circle, rounded; `tone`, `status`, `statusLabel`, `aria-label`                                                                                                                                                                                                                                                                                                                                                                                 |
 | `Sparkline`                                       | A trend in a cell or beside a figure                  | `values`, `tone`, `color`, `area`, `width` (96, or "fill"), `height`, `min`, `max`                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `TimeSeriesChart`                                 | Lines or bars over time                               | `aria-label` (required), `series`, `variant` line, bar; `area`, `height`, `min`, `max`, `formatValue`, `formatTime`, `loading`, `empty`                                                                                                                                                                                                                                                                                                                                                                                     |
-| `MarkdownView`                                    | Markdown from a comment or description                | `value`, `onLinkPress`, `prepare`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `MarkdownView`                                    | Markdown from a comment or description                | `value`, `onLinkPress`, `links`, `prepare`, `selectable`, `renderTableCell`                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `CommandPalette`                                  | Finding and running any command                       | `visible`, `onClose`, `commands` with `group`, `icon`, `badge`, `shortcut`, `keywords`, `disabled`; `title`, `searchPlaceholder`, `emptyText`                                                                                                                                                                                                                                                                                                                                                                               |
 | `Input`                                           | One line of text                                      | `label`, `helperText`, `error`, `size`, `clearable`, `leftIcon`, `leftSlot`, `rightSlot`                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `TextArea`                                        | Several lines of text                                 | `label`, `helperText`, `error`, `rows`, `autoGrow`, `maxAutoGrowHeight`. It has no icon, slot or clear button                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -1661,9 +1661,11 @@ throws. It resolves to false when it did not work.
 
 - It shows headings, lists, tasks, quotes, tables, code and links. It never runs HTML, so
   text from other people is safe to show.
-- Only `http:`, `https:` and `mailto:` addresses become links. Turn an address inside your
-  app, such as `/issue/12`, into a full one first.
+- Only `http:`, `https:` and `mailto:` addresses become links. With `onLinkPress`, so do
+  paths in your app, such as `/issue/12`. `//host`, backslashes and `javascript:` never do.
 - Leave `onLinkPress` out to open a new tab, or the phone's own browser.
+- People can select the text on web and phones. `selectable={false}` turns that off, except
+  for code.
 - A picture becomes a link to it, so nothing loads by itself.
 - Line breaks are kept, as in a GitHub comment. Indented code and `[text][1]` links are not
   read. Use a fence and full links.
@@ -1706,18 +1708,75 @@ const JobSchema = z.object({
 - In your own components, use `isMarkdownField(schema, name)` and
   `resolveFields(schema, fields)`.
 
-**Links inside your app.** Set them once. They also reach drawers on phones, and props on a
-`MarkdownView` win:
+**Links.** Set them once. They also reach drawers on phones, and props on a `MarkdownView`
+win:
 
 ```tsx
 // Outside the component, so text is not read again on each render.
 const prepare = (text: string) =>
-  text.replaceAll("](/", "](https://app.example.com/");
+  text.replace(/\bJOB-(\d+)\b/g, "[JOB-$1](/jobs/$1)");
 
-<UIProvider markdown={{ onLinkPress: openInApp, prepare }}>{app}</UIProvider>;
+<UIProvider
+  markdown={{
+    links: "confirm",
+    onLinkPress: (href) => router.push(href),
+    prepare,
+  }}
+>
+  {app}
+</UIProvider>;
 ```
 
-`prepare` changes the text before it is read. Its result is checked like any other text.
+| `links`         | Web and email addresses                                 | Paths such as `/jobs/12`    |
+| --------------- | ------------------------------------------------------- | --------------------------- |
+| `all` (default) | Go to `onLinkPress`, or open a new tab without it       | Go to `onLinkPress` at once |
+| `confirm`       | A dialog shows the website and full address, then opens | Go to `onLinkPress` at once |
+| `none`          | Only words                                              | Only words                  |
+
+- Use `confirm` for text you did not write, such as an AI answer. There, `onLinkPress` gets
+  only paths, so a full address of your own app also asks. Write those as paths.
+- Paths are only words without `onLinkPress`.
+- `prepare` changes the text before it is read. Its result is checked like any other text.
+
+**Tables.** Columns wrap to fit first. A table too wide even then scrolls sideways. In a
+browser its first column stays in view.
+
+- Columns of money, percentages, hours or counts go to the right by themselves. `:---` and
+  `:---:` always win.
+- For a narrow panel, make the text and padding smaller. Column widths follow. Four columns
+  of money then fit in 367px:
+
+```tsx
+<MarkdownView
+  value={answer}
+  styles={{
+    tableCell: { paddingHorizontal: 6, paddingVertical: 7 },
+    tableHeaderText: { fontSize: 12, lineHeight: 16 },
+    tableCellText: { fontSize: 12, lineHeight: 16 },
+  }}
+  renderTableCell={({ text }) =>
+    text === "Overdue" ? <Badge tone="danger">{text}</Badge> : undefined
+  }
+/>
+```
+
+- `renderTableCell` draws a cell your own way, and `undefined` keeps the usual text. It gets
+  `text`, `row`, `column`, `header` and `align`. The column gets room for `text` on one line
+  with a badge around it, so keep your label about as long.
+
+**Plain text.** For exports, subtitles and previews, also on a server:
+
+```ts
+import { markdownToPlainText } from "@phouse/ui/markdown";
+
+markdownToPlainText("## **Bay 4** [manual](https://a.co)"); // "Bay 4 manual"
+```
+
+- It loads no React. In a Server Component, import it from here and not from `@phouse/ui`.
+- Numbered lists keep their numbers. A table gives a line per row, with tabs between cells.
+- For one line, add `.replace(/\s+/g, " ")`.
+- It does not make text safe for a spreadsheet. Your CSV writer still has to quote it and
+  deal with cells that start with `=`.
 
 ### Commands and shortcuts
 

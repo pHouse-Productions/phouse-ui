@@ -554,7 +554,12 @@ export {
   type CommandPaletteProps,
 } from "./components/CommandPalette";
 export type { Command } from "./components/commandModel";
-export type { MarkdownConfig } from "./components/markdownConfig";
+export type {
+  MarkdownConfig,
+  MarkdownLinks,
+} from "./components/markdownConfig";
+export { markdownToPlainText } from "./components/markdownModel";
+export type { MarkdownTableCell } from "./components/markdownTable";
 export {
   MarkdownView,
   type MarkdownViewProps,

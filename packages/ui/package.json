@@ -12,6 +12,7 @@
     "./tokens/*": "./src/tokens/*.ts",
     "./theme/*": "./src/theme/*.ts",
     "./utils/*": "./src/utils/*.ts",
+    "./markdown": "./src/components/markdownModel.ts",
     "./components/recordFormModel": "./src/components/recordFormModel.ts",
     "./AGENT_GUIDE.md": "./AGENT_GUIDE.md"
   },

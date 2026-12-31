@@ -23,6 +23,7 @@ needs no build tools for it.
 | `phouse-ui`                | `@phouse/ui`                | Components, themes and hooks                  |
 | `phouse-ui/app-kit`        | `@phouse/app-kit`           | Server lists, screens and forms               |
 | `phouse-ui/utils/dateOnly` | `@phouse/ui/utils/dateOnly` | Date functions without React, for servers too |
+| `phouse-ui/markdown`       | `@phouse/ui/markdown`       | Markdown to plain text without React          |
 | `phouse-ui/next`           | `@phouse/next`              | `withPhouseUi()` for your `next.config` file  |
 
 The guides and the examples below use the workspace names. In your app, use the import
@@ -248,7 +249,8 @@ The package also has parts for business apps:
 - **Charts:** `TimeSeriesChart` for lines and bars over time, and `Sparkline` for a trend in
   a table cell. They use `react-native-svg` and no chart library.
 - **Markdown:** `MarkdownView` shows comments and descriptions on web and phones. It never
-  runs HTML, and only web and email addresses become links. Add `.meta({ markdown: true })`
+  runs HTML. Links can ask before they leave your app, tables wrap to fit, and
+  `markdownToPlainText` gives only the words, also on a server. Add `.meta({ markdown: true })`
   to a Zod 4 field, and `RecordForm` and `RecordDetailView` treat it as Markdown.
 - **Commands:** `CommandPalette` finds and runs a command. `useKeyboardShortcut` adds keys
   such as Cmd+K or C in a browser, and stays out of the way while someone types.

@@ -1,10 +1,13 @@
 import {
+  Badge,
   Button,
   Card,
   CardContent,
   CommandPalette,
   createThemedStyles,
+  markdownToPlainText,
   MarkdownView,
+  type MarkdownViewProps,
   ResponsiveGrid,
   Text,
   TextArea,
@@ -47,6 +50,33 @@ doorctl reset --bay 4 --torque 38
 
 #### Not a link
 [This one](javascript:alert(1)) has an address that is not safe.`;
+
+const costs = `**Open jobs**, with links to [Harbor Bridge](/data) in the app and to the [supplier](https://supplier.example.com/orders?ref=harbor-bridge).
+
+| Project | Contract Value | Billed to Date | Actual Cost |
+| --- | --- | --- | --- |
+| Newark Museum Annex | $240,000.00 | $0.00 | $138,400.00 |
+| Vesuvio Medical Wing | $480,000.00 | $144,000.00 | $132,845.00 |
+| Waterfront Tower | $1,250,000.00 | $625,000.00 | $958,366.75 |
+| **Total** | **$1,970,000.00** | **$769,000.00** | **$1,229,711.75** |
+
+| Task | State | Owner | Due | Hours | Budget | Supplier | Estimate |
+| --- | --- | --- | :---: | --- | --- | --- | --- |
+| Repair the guardrail | Blocked | Ana Ruiz | Dec 24 | 12 h | 40% | Northside Steel | $1,840.00 |
+| Replace the spring | In progress | Sam Lee | Jan 8 | 3.5 h | 100% | Doorworks | $184.00 |
+| Order switches | Overdue | Kim Park | Dec 2 | 1 h | 7.5% | Brightline Electric | $42.50 |`;
+
+const compactTables: MarkdownViewProps["styles"] = {
+  tableCell: { paddingHorizontal: 6, paddingVertical: 7 },
+  tableHeaderText: { fontSize: 12, lineHeight: 16 },
+  tableCellText: { fontSize: 12, lineHeight: 16 },
+};
+const renderState: MarkdownViewProps["renderTableCell"] = ({ text }) =>
+  text === "Blocked" || text === "Overdue" ? (
+    <Badge size="sm" tone="danger">
+      {text}
+    </Badge>
+  ) : undefined;
 
 const visits = ["Bay door 4", "Roof unit 2", "Loading dock", "Boiler room"];
 
@@ -185,6 +215,28 @@ const CommandsAndMarkdown = () => {
           </Card>
         </ResponsiveGrid>
       </Section>
+      <Section
+        stacked
+        title="Markdown in a narrow panel"
+        description="Tables wrap first and scroll when they must. Figures line up on the right, and a link to another website asks before it opens."
+      >
+        <View style={styles.panel}>
+          <MarkdownView
+            value={costs}
+            links="confirm"
+            onLinkPress={(href) => router.navigate(href as "/data")}
+            renderTableCell={renderState}
+            styles={compactTables}
+            testID="markdown-panel"
+          />
+        </View>
+        <Text variant="label" tone="muted">
+          The same text without marks, from markdownToPlainText
+        </Text>
+        <Text variant="caption" testID="markdown-plain">
+          {markdownToPlainText(costs)}
+        </Text>
+      </Section>
     </Page>
   );
 };
@@ -198,6 +250,7 @@ const useStyles = createThemedStyles(({ colors, radii, spacing }) => ({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  panel: { maxWidth: 367, width: "100%" },
   current: { backgroundColor: colors.surfaceHover },
 }));
 

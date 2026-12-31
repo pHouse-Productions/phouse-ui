@@ -133,7 +133,9 @@ export { SettingsRow, type SettingsRowProps } from "./components/SettingsRow.js"
 export { ThemeSelector, type ThemeSelectorProps, } from "./components/ThemeSelector.js";
 export { CommandPalette, type CommandPaletteProps, } from "./components/CommandPalette.js";
 export type { Command } from "./components/commandModel.js";
-export type { MarkdownConfig } from "./components/markdownConfig.js";
+export type { MarkdownConfig, MarkdownLinks, } from "./components/markdownConfig.js";
+export { markdownToPlainText } from "./components/markdownModel.js";
+export type { MarkdownTableCell } from "./components/markdownTable.js";
 export { MarkdownView, type MarkdownViewProps, } from "./components/MarkdownView.js";
 export { McpConnectionsPanel, type McpClient, type McpConnectionsPanelProps, type McpConnectionStatus, } from "./components/McpConnectionsPanel.js";
 export { OAuthConsentCard, type OAuthConsentCardProps, type OAuthScope, } from "./components/OAuthConsentCard.js";

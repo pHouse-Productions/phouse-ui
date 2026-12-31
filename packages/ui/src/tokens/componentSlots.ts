@@ -448,7 +448,10 @@ export type ComponentSlots = {
     codeText: TextStyle;
     table: ViewStyle;
     tableHeader: ViewStyle;
+    /** Its padding, and the font sizes below, also decide how wide columns are. */
     tableCell: ViewStyle;
+    tableHeaderText: TextStyle;
+    tableCellText: TextStyle;
   };
   McpConnectionsPanel: {
     root: ViewStyle;

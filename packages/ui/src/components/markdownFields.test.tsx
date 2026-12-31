@@ -285,10 +285,13 @@ describe("the markdown setting of UIProvider", () => {
       ),
     );
     const links = container.querySelectorAll("a");
-    expect(links).toHaveLength(1);
+    expect(links).toHaveLength(2);
     press(links[0]);
     expect(own).toHaveBeenCalledExactlyOnceWith("https://a.co/jobs/12");
     expect(shared).not.toHaveBeenCalled();
+    // Its own `prepare` leaves the path, which is a link in the app.
+    press(links[1]);
+    expect(shared).toHaveBeenCalledExactlyOnceWith("/jobs/12");
   });
 
   it("cannot make an unsafe address a link", () => {

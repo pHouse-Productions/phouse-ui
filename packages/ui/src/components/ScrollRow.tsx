@@ -14,9 +14,10 @@ export const getHiddenEnds = ({ offset, width, content }: Box) => ({
 
 /**
  * Follows a box that scrolls sideways, and fades the ends that have more. The
- * fade is a browser mask, so it fits any background. Phones cut content off.
+ * fade is a browser mask, so it fits any background. Phones cut content off. Give
+ * `pinnedWidth` when a column stays at the start, so the fade begins after it.
  */
-export const useScrollFade = () => {
+export const useScrollFade = (pinnedWidth = 0) => {
   const box = useRef<Box>({ offset: 0, width: 0, content: 0 });
   const [ends, setEnds] = useState({ start: false, end: false });
   const [width, setWidth] = useState<number | null>(null);
@@ -27,7 +28,12 @@ export const useScrollFade = () => {
       current.start === next.start && current.end === next.end ? current : next,
     );
   };
-  const mask = `linear-gradient(to right, ${ends.start ? "transparent" : "#000"}, #000 ${fadeWidth}px, #000 calc(100% - ${fadeWidth}px), ${ends.end ? "transparent" : "#000"})`;
+  const startColor = ends.start ? "transparent" : "#000";
+  const start =
+    pinnedWidth > 0
+      ? `#000 ${pinnedWidth}px, ${startColor} ${pinnedWidth}px`
+      : startColor;
+  const mask = `linear-gradient(to right, ${start}, #000 ${pinnedWidth + fadeWidth}px, #000 calc(100% - ${fadeWidth}px), ${ends.end ? "transparent" : "#000"})`;
   return {
     /** Null until the box is on screen. */
     width,

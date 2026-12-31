@@ -19,7 +19,10 @@ const isCheck = process.argv.includes("--check");
 /** Runs in Node, so it must not be marked as a client module. */
 const nodeLibrary = "next";
 /** Plain functions that Server Components may call too. They import nothing. */
-const serverSafeFiles = ["ui/utils/dateOnly.js"];
+const serverSafeFiles = [
+  "ui/utils/dateOnly.js",
+  "ui/components/markdownModel.js",
+];
 const libraries = ["ui", "app-kit", nodeLibrary];
 const workspacePackages = new Map(
   libraries.map((name) => [`@phouse/${name}`, `${name}/index.js`]),

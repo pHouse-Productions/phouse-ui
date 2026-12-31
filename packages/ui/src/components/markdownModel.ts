@@ -12,7 +12,7 @@ export type MarkdownItem = {
   checked: boolean | null;
   blocks: readonly MarkdownBlock[];
 };
-type Align = "left" | "center" | "right";
+export type MarkdownAlign = "left" | "center" | "right";
 
 export type MarkdownBlock =
   | { type: "heading"; level: 1 | 2 | 3 | 4; children: MarkdownInline[] }
@@ -28,10 +28,13 @@ export type MarkdownBlock =
   | { type: "rule" }
   | {
       type: "table";
-      align: Align[];
+      /** Undefined where the author gave a column no colons. */
+      align: (MarkdownAlign | undefined)[];
       header: MarkdownInline[][];
       rows: MarkdownInline[][][];
     };
+
+export type MarkdownTable = Extract<MarkdownBlock, { type: "table" }>;
 
 /** Deeper than anyone writes. Below it, marks stay as they were typed. */
 const maxDepth = 12;
@@ -45,6 +48,18 @@ export const getSafeHref = (address: string): string | null => {
   // Browsers skip control characters, so they could hide another scheme.
   return /^(?:https?:\/\/|mailto:)[^\s\u0000-\u001f\u007f]+$/i.test(href)
     ? href
+    : null;
+};
+
+/**
+ * A path inside the app, such as `/clients/12`, or null. A browser reads `//host` and
+ * `/\host` as another website, so slashes may not repeat and backslashes are out.
+ */
+export const getAppPath = (address: string): string | null => {
+  const path = address.trim();
+  return /^\/[^\s\\\u0000-\u001f\u007f]*$/.test(path) &&
+    !/^[^?#]*\/\//.test(path)
+    ? path
     : null;
 };
 
@@ -123,7 +138,12 @@ const trimBareLink = (address: string): string => {
   return address.slice(0, end);
 };
 
-const splitPieces = (text: string, depth: number, inLink: boolean): Piece[] => {
+const splitPieces = (
+  text: string,
+  depth: number,
+  inLink: boolean,
+  isPlain: boolean,
+): Piece[] => {
   const pieces: Piece[] = [];
   const brackets = pairBrackets(text);
   /** Lengths of backtick runs with no partner further on. */
@@ -143,8 +163,11 @@ const splitPieces = (text: string, depth: number, inLink: boolean): Piece[] => {
     end: number,
     address: string,
     children: MarkdownInline[],
+    canBePath = false,
   ) => {
-    const href = inLink ? null : getSafeHref(address);
+    const href = inLink
+      ? null
+      : (getSafeHref(address) ?? (canBePath ? getAppPath(address) : null));
     // Without a safe address, the words stay and the link goes.
     if (href) add(end, { type: "link", href, children });
     else add(end, ...children);
@@ -185,16 +208,18 @@ const splitPieces = (text: string, depth: number, inLink: boolean): Piece[] => {
       const target =
         end === undefined ? null : matchAt(patterns.target, text, end + 1);
       if (end !== undefined && target && depth < maxDepth) {
-        const address = (target[1] ?? target[2] ?? "").replace(
-          /\\([!-/:-@[-`{-~])/g,
-          "$1",
-        );
+        const typed = target[1] ?? target[2] ?? "";
+        const address = typed.replace(/\\([!-/:-@[-`{-~])/g, "$1");
         // A picture becomes a link to it, so nothing loads by itself.
-        const words = text.slice(start + 1, end) || address;
+        // Without a label it shows its address, except in plain text.
+        const isSilent = isPlain && char === "!";
+        const words = text.slice(start + 1, end) || (isSilent ? "" : address);
         addLink(
           end + 1 + target[0].length,
           address,
-          parseInline(words, depth + 1, true),
+          parseInline(words, depth + 1, true, isPlain),
+          // Nobody escapes a slash, except to hide where a path goes.
+          !/\\[\\/]/.test(typed),
         );
         continue;
       }
@@ -356,7 +381,10 @@ export const parseInline = (
   text: string,
   depth = 0,
   inLink = false,
-): MarkdownInline[] => resolveRuns(splitPieces(text, depth, inLink), depth);
+  /** Leaves out the address of a picture without a label. */
+  isPlain = false,
+): MarkdownInline[] =>
+  resolveRuns(splitPieces(text, depth, inLink, isPlain), depth);
 
 /** Only the words, without any marks. */
 export const toPlainText = (nodes: readonly MarkdownInline[]): string =>
@@ -399,9 +427,9 @@ const getTableStart = (line: string, next: string | undefined) => {
   if (!marks.every((mark) => /^:?-+:?$/.test(mark))) return null;
   const header = splitRow(line);
   if (header.length !== marks.length) return null;
-  const align = marks.map((mark): Align => {
-    if (!mark.endsWith(":")) return "left";
-    return mark.startsWith(":") ? "center" : "right";
+  const align = marks.map((mark): MarkdownAlign | undefined => {
+    if (mark.endsWith(":")) return mark.startsWith(":") ? "center" : "right";
+    return mark.startsWith(":") ? "left" : undefined;
   });
   return { header, align };
 };
@@ -423,10 +451,12 @@ const startsBlock = (line: string, next: string | undefined): boolean => {
 const parseBlocks = (
   lines: readonly string[],
   depth: number,
+  isPlain: boolean,
 ): MarkdownBlock[] => {
+  const readInline = (text: string) => parseInline(text, 0, false, isPlain);
   const paragraph = (text: string): MarkdownBlock => ({
     type: "paragraph",
-    children: parseInline(text),
+    children: readInline(text),
   });
   if (depth >= maxDepth) return [paragraph(lines.join("\n").trim())];
   const blocks: MarkdownBlock[] = [];
@@ -463,7 +493,10 @@ const parseBlocks = (
       if (inner === undefined && !goesOn) break;
       quoted.push(inner ?? line);
     }
-    blocks.push({ type: "quote", blocks: parseBlocks(quoted, depth + 1) });
+    blocks.push({
+      type: "quote",
+      blocks: parseBlocks(quoted, depth + 1, isPlain),
+    });
   };
 
   const takeList = (first: RegExpExecArray) => {
@@ -515,24 +548,27 @@ const parseBlocks = (
         const task = linePatterns.task.exec(head);
         return {
           checked: task ? task[1] !== " " : null,
-          blocks: parseBlocks([task?.[2] ?? head, ...more], depth + 1),
+          blocks: parseBlocks([task?.[2] ?? head, ...more], depth + 1, isPlain),
         };
       }),
     });
   };
 
-  const takeTable = (header: readonly string[], align: Align[]) => {
+  const takeTable = (
+    header: readonly string[],
+    align: MarkdownTable["align"],
+  ) => {
     const rows: MarkdownInline[][][] = [];
     for (index += 2; index < lines.length; index++) {
       const line = at() ?? "";
       if (isBlank(line) || startsBlock(line, undefined)) break;
       const cells = splitRow(line);
-      rows.push(header.map((_, column) => parseInline(cells[column] ?? "")));
+      rows.push(header.map((_, column) => readInline(cells[column] ?? "")));
     }
     blocks.push({
       type: "table",
       align,
-      header: header.map((cell) => parseInline(cell)),
+      header: header.map((cell) => readInline(cell)),
       rows,
     });
   };
@@ -540,7 +576,7 @@ const parseBlocks = (
   const heading = (level: number, text: string): MarkdownBlock => ({
     type: "heading",
     level: Math.min(level, 4) as 1 | 2 | 3 | 4,
-    children: parseInline(text),
+    children: readInline(text),
   });
 
   const takeParagraph = () => {
@@ -591,10 +627,64 @@ const parseBlocks = (
   return blocks;
 };
 
+const splitLines = (source: string): string[] =>
+  source.replace(/\t/g, "    ").split(/\r\n?|\n/);
+
 /**
  * Reads the Markdown people write in comments and descriptions. Any text gives a
  * result: what is not Markdown stays as it was typed. HTML is never run, and line
  * breaks are kept, as in a GitHub comment.
  */
 export const parseMarkdown = (source: string): MarkdownBlock[] =>
-  parseBlocks(source.replace(/\t/g, "    ").split(/\r\n?|\n/), 0);
+  parseBlocks(splitLines(source), 0, false);
+
+const blockToText = (block: MarkdownBlock): string => {
+  switch (block.type) {
+    case "heading":
+    case "paragraph":
+      return toPlainText(block.children);
+    case "code":
+      return block.text;
+    case "quote":
+      return blocksToText(block.blocks);
+    case "list":
+      return block.items
+        .map((item, index) => {
+          const text = blocksToText(item.blocks, "\n");
+          // A number is content: "2024. A good year" has to keep its year.
+          return block.start === null
+            ? text
+            : `${block.start + index}. ${text}`;
+        })
+        .join("\n");
+    case "rule":
+      return "";
+    case "table":
+      return [block.header, ...block.rows]
+        .map((row) =>
+          row
+            .map((cell) => toPlainText(cell).replace(/\s+/g, " ").trim())
+            .join("\t")
+            .trimEnd(),
+        )
+        .filter((row) => row !== "")
+        .join("\n");
+  }
+};
+
+const blocksToText = (
+  blocks: readonly MarkdownBlock[],
+  separator = "\n\n",
+): string =>
+  blocks
+    .map(blockToText)
+    .filter((text) => text.trim() !== "")
+    .join(separator);
+
+/**
+ * The words of Markdown without its marks, for exports, subtitles and previews. Links and
+ * pictures leave their label, and a picture without one leaves nothing. Numbered lists keep their numbers. A table gives one line
+ * per row, with a tab between cells. For a single line, also replace `/\s+/g` with a space.
+ */
+export const markdownToPlainText = (source: string): string =>
+  blocksToText(parseBlocks(splitLines(source), 0, true)).trim();
