@@ -43,6 +43,7 @@ const InputsAndControls = () => {
   const [digest, setDigest] = useState(false);
   const [photos, setPhotos] = useState(true);
   const [signoff, setSignoff] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [mode, setMode] = useState("auto");
   const [unit, setUnit] = useState("days");
   const [stage, setStage] = useState<string | null>("open");
@@ -208,6 +209,7 @@ const InputsAndControls = () => {
           />
           <Checkbox
             label="Request supervisor sign-off"
+            hint="The report waits until they answer."
             checked={signoff}
             onCheckedChange={setSignoff}
           />
@@ -217,6 +219,12 @@ const InputsAndControls = () => {
             checked
             onCheckedChange={() => undefined}
             disabled
+          />
+          <Checkbox
+            label="Pin this report"
+            hideLabel
+            checked={pinned}
+            onCheckedChange={setPinned}
           />
         </View>
       </Section>

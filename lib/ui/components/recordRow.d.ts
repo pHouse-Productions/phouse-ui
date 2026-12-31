@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { type GestureResponderEvent, type ViewStyle } from "react-native";
+import { useInteraction } from "../platform/useInteraction.js";
 import { type SlotResolver } from "../theme/slots.js";
 import { type RecordColumn } from "./recordColumn.js";
 import type { SortState } from "./recordQuery.js";
+import { type RowNavigation } from "./useRowNavigation.js";
 /** How far each level of `getRowDepth` moves the first cell to the right. */
 export declare const indentStep = 20;
 /** The room a row's box takes. Its press area reaches further on phones. */
@@ -32,6 +34,16 @@ export type RowProps<Row> = {
     /** Ticks or unticks the row. Undefined when rows have no box. */
     onToggle?: () => void;
     rowActions?: (row: Row) => ReactNode;
+    navigation: RowNavigation;
+};
+/** Lets a row that nothing opens take the focus, so the arrow keys work there too. */
+export declare const getRowFocus: ({ hasKeys, isTabStop }: RowNavigation, { onFocus, onBlur }: ReturnType<typeof useInteraction>["interactionProps"]) => false | {
+    tabIndex: 0 | -1;
+    onFocus: (event: {
+        target: unknown;
+        currentTarget: unknown;
+    }) => void;
+    onBlur: () => void;
 };
 /**
  * What a press on a row does, or undefined when nothing opens it. A link leaves
@@ -48,7 +60,7 @@ export declare const getOpener: <Row>({ row, href, onPress, }: Pick<RowProps<Row
 } | undefined;
 /** Marks the open row for screen readers. */
 export declare const currentRow: (active: boolean) => object;
-export declare const TableRow: <Row>({ row, columns, index, label, active, selected, slot, onPress, href, depth, onToggle, rowActions, rowActionsWidth, layoutOf, endsFrame, }: RowProps<Row> & {
+export declare const TableRow: <Row>({ row, columns, index, label, active, selected, slot, onPress, href, depth, onToggle, rowActions, rowActionsWidth, layoutOf, endsFrame, navigation, }: RowProps<Row> & {
     rowActionsWidth: number;
     /** Nothing comes after it, so its fill follows the frame's round corners. */
     endsFrame?: boolean;

@@ -11,6 +11,7 @@ import Check from "lucide-react-native/icons/check";
 import Clock from "lucide-react-native/icons/clock";
 import Copy from "lucide-react-native/icons/copy";
 import FileText from "lucide-react-native/icons/file-text";
+import Send from "lucide-react-native/icons/send";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
 import { View } from "react-native";
@@ -24,9 +25,16 @@ export const RecordActionsDemo = () => {
   const toast = useToast();
   const [saved, setSaved] = useState(savedNote);
   const [note, setNote] = useState(saved);
-  const [isSaving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"save" | "send" | null>(null);
   const [isBilled, setBilled] = useState(true);
   const dirty = note !== saved;
+  const save = async (kind: "save" | "send") => {
+    setSaving(kind);
+    await pause(700);
+    setSaved(note);
+    setSaving(null);
+    if (kind === "send") toast.show({ title: "Note sent (demo only)" });
+  };
   const say = (title: string) => () => {
     toast.show({ title });
   };
@@ -104,17 +112,20 @@ export const RecordActionsDemo = () => {
         ]}
         actions={actions}
         dirty={dirty}
-        busy={isSaving}
+        busy={saving !== null}
+        summary="Total $4,200"
         dirtyMessage="Your note is not saved yet."
         save={{
           blocked: note.trim() ? undefined : "Write a note first.",
-          summary: "1 change",
+          summary: "Total $4,200, 1 change",
           onDiscard: () => setNote(saved),
-          onSave: async () => {
-            setSaving(true);
-            await pause(700);
-            setSaved(note);
-            setSaving(false);
+          onSave: () => void save("save"),
+          secondarySave: {
+            label: "Save and send",
+            icon: Send,
+            busy: saving === "send",
+            blocked: note.trim() ? undefined : "Write a note first.",
+            onPress: () => void save("send"),
           },
         }}
       >

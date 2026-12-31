@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   useRecordActions,
   type UseRecordActionsOptions,
@@ -9,6 +10,7 @@ import {
   type RecordDetailViewProps,
 } from "./RecordDetailView";
 import { RecordSaveBar, type RecordSaveBarProps } from "./RecordSaveBar";
+import { hasContent } from "./summaryContent";
 
 export type RecordShellProps<Tab extends string = string> = Omit<
   RecordDetailViewProps<Tab>,
@@ -22,6 +24,11 @@ export type RecordShellProps<Tab extends string = string> = Omit<
      * it out for a record nobody can edit here.
      */
     save?: Omit<RecordSaveBarProps, "dirty" | "busy" | "disabled">;
+    /**
+     * Stays in the footer with and without edits, such as a total. `save.summary`
+     * replaces it while the save bar shows.
+     */
+    summary?: ReactNode;
   };
 
 /**
@@ -31,15 +38,18 @@ export type RecordShellProps<Tab extends string = string> = Omit<
 export const RecordShell = <Tab extends string = string>({
   actions,
   dirty = false,
-  busy = false,
+  busy: isBusy = false,
   dirtyMessage,
   confirmDiscard,
   onActionError,
   limits,
   save,
+  summary,
   children,
   ...view
 }: RecordShellProps<Tab>) => {
+  // No action may run during either save.
+  const busy = isBusy || save?.secondarySave?.busy === true;
   const { footer, bar, menu, run, pendingId, discardDialog } = useRecordActions(
     {
       actions,
@@ -55,8 +65,9 @@ export const RecordShell = <Tab extends string = string>({
   const saveBar = dirty && save && (
     <RecordSaveBar
       {...save}
+      summary={save.summary ?? summary}
       dirty
-      busy={busy}
+      busy={isBusy}
       disabled={pendingId !== undefined}
     />
   );
@@ -69,8 +80,13 @@ export const RecordShell = <Tab extends string = string>({
         )}
         footer={
           saveBar ||
-          (footer.length > 0 && (
-            <RecordActionBar placement="footer" actions={footer} {...shared} />
+          ((footer.length > 0 || hasContent(summary)) && (
+            <RecordActionBar
+              placement="footer"
+              actions={footer}
+              summary={summary}
+              {...shared}
+            />
           ))
         }
       >

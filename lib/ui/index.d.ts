@@ -117,7 +117,7 @@ export { RecordDetailView, type DetailAction, type DetailBadge, type DetailMetad
 export { placeRecordActions, type PlacedRecordActions, type RecordAction, type RecordActionLimits, type RecordActionSlot, type RecordActionTone, } from "./components/recordActionModel.js";
 export { RecordActionBar, type RecordActionBarProps, } from "./components/RecordActionBar.js";
 export { RecordActionMenu, type RecordActionMenuProps, } from "./components/RecordActionMenu.js";
-export { RecordSaveBar, type RecordSaveBarProps, } from "./components/RecordSaveBar.js";
+export { RecordSaveBar, type RecordSaveBarProps, type RecordSecondarySave, } from "./components/RecordSaveBar.js";
 export { RecordShell, type RecordShellProps } from "./components/RecordShell.js";
 export { ActivityTimeline, type ActivityItem, type ActivityTimelineProps, } from "./components/ActivityTimeline.js";
 export { AiFillBar, type AiFillBarOptions, type AiFillBarProps, } from "./components/AiFillBar.js";

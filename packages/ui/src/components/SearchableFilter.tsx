@@ -14,6 +14,7 @@ import {
   FilterOptionList,
   needsSearch,
   type FilterListOptions,
+  type FilterPaging,
 } from "./FilterOptionList";
 import type { IconComponent } from "./icon";
 import type { SelectOption } from "./Select";
@@ -64,7 +65,8 @@ export type FilterOptionsProps = SearchableFilterSelection &
   };
 
 export type SearchableFilterProps = SlotProps<"SearchableFilter"> &
-  FilterOptionsProps & {
+  FilterOptionsProps &
+  FilterPaging & {
     /** Shown before the label. */
     icon?: IconComponent;
     /** Adds an × to the chip while something is chosen. Defaults to true. */
@@ -197,7 +199,7 @@ export const SearchableFilter = (props: SearchableFilterProps) => {
       hasDone={multiple}
       compact={compact}
     >
-      <FilterOptionList {...listProps} slot={listSlot} />
+      <FilterOptionList {...listProps} slot={listSlot} paging={props} />
     </FilterChip>
   );
 };

@@ -10,6 +10,7 @@ import {
   RecordShell,
   UIProvider,
   type RecordAction,
+  type RecordSecondarySave,
   type RecordShellProps,
 } from "../index";
 import { createDeferred } from "../testing/deferred";
@@ -78,6 +79,40 @@ describe("RecordActionBar", () => {
       ),
     );
     expect(container.textContent).toBe("It is over.Finish");
+  });
+
+  it.each([1280, 390])("puts a summary before the footer at %ipx", (width) => {
+    setWindowWidth(width);
+    const show = (
+      placement: "bar" | "footer",
+      actions: RecordAction[],
+      summary: ReactNode,
+    ) =>
+      app(
+        <RecordActionBar
+          placement={placement}
+          run={noop}
+          actions={actions}
+          summary={summary}
+        />,
+      );
+    const finish = [make("Finish", "footer")];
+    const warn = vi.spyOn(console, "error").mockImplementation(noop);
+    const { container, rerender } = render(show("footer", finish, "$120"));
+    expect(container.textContent).toBe("$120Finish");
+    rerender(show("footer", [], 0));
+    expect(container.textContent).toBe("0");
+    expect(queryRole("group", "Summary")).toBeDefined();
+    rerender(show("bar", finish, "$120"));
+    expect(container.textContent).toBe("Finish");
+    for (const empty of ["", null, false, undefined]) {
+      rerender(show("footer", finish, empty));
+      expect(container.textContent).toBe("Finish");
+      rerender(show("footer", [], empty));
+      expect(queryRole("group", "Summary")).toBeUndefined();
+    }
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("marks the pending action busy and turns the others off", () => {
@@ -200,6 +235,84 @@ describe("RecordSaveBar", () => {
     expect(getRole("button", "Finish").hasAttribute("aria-describedby")).toBe(
       false,
     );
+  });
+
+  describe("with a second save", () => {
+    const second = (
+      extra: Partial<RecordSecondarySave> = {},
+      props: Partial<Parameters<typeof RecordSaveBar>[0]> = {},
+    ) =>
+      bar({
+        ...props,
+        secondarySave: { label: "Save and send", onPress: noop, ...extra },
+      });
+    const isSpinning = (name: string) =>
+      getRole("button", name).getAttribute("aria-busy") === "true";
+
+    it.each([1280, 390])("puts it before the main one at %ipx", (width) => {
+      setWindowWidth(width);
+      const onPress = vi.fn();
+      const onSave = vi.fn();
+      render(second({ onPress, icon: Ban }, { onSave }));
+      expect(
+        [...document.querySelectorAll("button")].map((el) => el.textContent),
+      ).toEqual(["Discard", "Save and send", "Save changes"]);
+      press(getTestId("record-save-secondary"));
+      expect(onPress).toHaveBeenCalledExactlyOnceWith();
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it("has its own reason, and leaves the main one on", () => {
+      const onPress = vi.fn();
+      render(second({ onPress, blocked: "Add an email." }));
+      expect(isOff("Save and send")).toBe(true);
+      expect(isOff("Save changes")).toBe(false);
+      expect(describedBy(getRole("button", "Save and send"))).toBe(
+        "Save and send: Add an email.",
+      );
+      press(getRole("button", "Save and send"));
+      expect(onPress).not.toHaveBeenCalled();
+    });
+
+    it("names the button of each reason, and says a shared one once", () => {
+      const { container, rerender } = render(
+        second({ blocked: "Add an email." }, { blocked: "Pick a site." }),
+      );
+      expect(describedBy(getRole("button", "Save changes"))).toBe(
+        "Save changes: Pick a site.",
+      );
+      rerender(
+        second({ blocked: "Pick a site." }, { blocked: "Pick a site." }),
+      );
+      expect(container.textContent?.match(/Pick a site/g)).toHaveLength(1);
+      for (const name of ["Save changes", "Save and send"])
+        expect(describedBy(getRole("button", name))).toBe("Pick a site.");
+    });
+
+    it("turns off without a spinner while the main save runs", () => {
+      render(second({}, { busy: true }));
+      expect(isOff("Save and send")).toBe(true);
+      expect(isSpinning("Save and send")).toBe(false);
+      expect(isSpinning("Save changes")).toBe(true);
+    });
+
+    it.each([true, false])("spins alone, with busy=%s on the bar", (busy) => {
+      render(second({ busy: true }, { busy }));
+      expect(isSpinning("Save and send")).toBe(true);
+      expect(isSpinning("Save changes")).toBe(false);
+      for (const name of ["Discard", "Save changes", "Save and send"])
+        expect(isOff(name)).toBe(true);
+    });
+
+    it("can be disabled, and an empty reason does nothing", () => {
+      const { rerender } = render(second({ disabled: true }));
+      expect(isOff("Save and send")).toBe(true);
+      rerender(second({ blocked: "" }));
+      expect(isOff("Save and send")).toBe(false);
+      expect(
+        getRole("button", "Save and send").hasAttribute("aria-describedby"),
+      ).toBe(false);
+    });
   });
 
   it("turns both off while saving", () => {
@@ -328,6 +441,61 @@ describe("RecordShell", () => {
       expect(onDiscard).toHaveBeenCalledOnce();
     },
   );
+
+  it("shows a summary with and without edits", () => {
+    const { container, rerender } = render(shell({ save, summary: "$120" }));
+    expect(container.textContent).toContain("$120");
+    rerender(shell({ save, summary: "$120", dirty: true }));
+    expect(container.textContent).toContain("$120");
+    rerender(
+      shell({
+        save: { ...save, summary: "$90" },
+        summary: "$120",
+        dirty: true,
+      }),
+    );
+    expect(container.textContent).toContain("$90");
+    expect(container.textContent).not.toContain("$120");
+  });
+
+  it("turns the second save off, without a spinner, while an action runs", async () => {
+    const work = createDeferred();
+    const onPress = vi.fn();
+    render(
+      shell({
+        actions: [
+          make("Send", "bar", { keepsEdits: true, run: () => work.promise }),
+        ],
+        dirty: true,
+        save: { ...save, secondarySave: { label: "Save and send", onPress } },
+      }),
+    );
+    press(getRole("button", "Send"));
+    const button = getTestId("record-save-secondary");
+    expect(isOff("Save and send")).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("false");
+    press(button);
+    expect(onPress).not.toHaveBeenCalled();
+    await work.resolve();
+    press(button);
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it("runs no action while the second save runs", () => {
+    const send = make("Send", "bar", { keepsEdits: true });
+    render(
+      shell({
+        actions: [send],
+        dirty: true,
+        save: {
+          ...save,
+          secondarySave: { label: "Save and send", onPress: noop, busy: true },
+        },
+      }),
+    );
+    expect(isOff("Send")).toBe(true);
+    expect(getTestId("record-save").getAttribute("aria-busy")).toBe("false");
+  });
 
   it("keeps what the content holds when the bar goes away", () => {
     const Note = () => {

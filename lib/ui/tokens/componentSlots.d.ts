@@ -269,6 +269,7 @@ export type ComponentSlots = {
         icon: IconStyle;
         label: TextStyle;
         description: TextStyle;
+        hint: TextStyle;
     };
     Collapsible: {
         /** The box that changes height. */
@@ -401,6 +402,10 @@ export type ComponentSlots = {
         resultLink: ViewStyle;
     };
     IconButton: ButtonSlots & {
+        /**
+         * A theme's `color` is for plain buttons. Disabled, filled and red ones keep their
+         * own.
+         */
         icon: IconStyle;
     };
     Input: InputSlots;
@@ -497,6 +502,8 @@ export type ComponentSlots = {
     };
     RecordActionBar: {
         root: ViewStyle;
+        /** Before the footer's buttons. */
+        summary: ViewStyle;
         actions: ViewStyle;
         /** Why an action cannot run, or what a footer action does. */
         hint: TextStyle;
@@ -651,6 +658,8 @@ export type ComponentSlots = {
         /** The line with the count, "Select all" and "Clear". */
         actions: ViewStyle;
         actionsText: TextStyle;
+        /** Holds "Load more", under the options. */
+        loadMore: ViewStyle;
         /** The box before each option. `check` is the tick in it. */
         checkbox: ViewStyle;
         checkboxSelected: ViewStyle;

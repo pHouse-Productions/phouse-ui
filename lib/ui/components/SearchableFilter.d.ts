@@ -1,6 +1,6 @@
 import { type ComboboxBehavior } from "../hooks/useCombobox.js";
 import { type SlotProps } from "../theme/slots.js";
-import { type FilterListOptions } from "./FilterOptionList.js";
+import { type FilterListOptions, type FilterPaging } from "./FilterOptionList.js";
 import type { IconComponent } from "./icon.js";
 import type { SelectOption } from "./Select.js";
 /** Several values, or one with `multiple={false}`. Names come along. */
@@ -24,7 +24,7 @@ export type FilterOptionsProps = SearchableFilterSelection & FilterListOptions &
      */
     atDefault?: boolean;
 };
-export type SearchableFilterProps = SlotProps<"SearchableFilter"> & FilterOptionsProps & {
+export type SearchableFilterProps = SlotProps<"SearchableFilter"> & FilterOptionsProps & FilterPaging & {
     /** Shown before the label. */
     icon?: IconComponent;
     /** Adds an × to the chip while something is chosen. Defaults to true. */

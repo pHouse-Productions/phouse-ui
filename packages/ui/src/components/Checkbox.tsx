@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Pressable, View } from "react-native";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useCssTransition } from "../platform/useMotion";
@@ -12,6 +13,10 @@ import { Text } from "./Text";
 export type CheckboxProps = SlotProps<"Checkbox"> & {
   label: string;
   description?: string;
+  /** Hides the label. Screen readers still say it. */
+  hideLabel?: boolean;
+  /** Help under the label, which screen readers say after it. */
+  hint?: string;
   checked: boolean;
   /** Shows a dash for "some of them". A press still reports `!checked`. */
   indeterminate?: boolean;
@@ -25,6 +30,8 @@ export type CheckboxProps = SlotProps<"Checkbox"> & {
 export const Checkbox = ({
   label,
   description,
+  hideLabel = false,
+  hint,
   checked,
   indeterminate = false,
   onCheckedChange,
@@ -40,6 +47,9 @@ export const Checkbox = ({
   const { touch } = useResponsive();
   const { hovered, focusVisible, interactionProps } = useInteraction();
   const focusRing = useFocusRing(focusVisible);
+  const hintId = useId();
+  const height = getControlHeight("sm", touch, density);
+  const hasText = !hideLabel || Boolean(description) || Boolean(hint);
   const toggle = () => onCheckedChange(!checked);
   const danger = tone === "danger";
   const fill = danger ? colors.danger : colors.accent;
@@ -61,6 +71,7 @@ export const Checkbox = ({
     <Pressable
       {...interactionProps}
       {...webProps({
+        "aria-describedby": hint ? hintId : undefined,
         onKeyDown: (event) => {
           if (event.key !== " " || disabled) return;
           event.preventDefault();
@@ -70,7 +81,9 @@ export const Checkbox = ({
       role="checkbox"
       aria-label={label}
       aria-checked={mark}
-      accessibilityHint={description}
+      accessibilityHint={
+        hint ? [description, hint].filter(Boolean).join(" ") : description
+      }
       disabled={disabled}
       onPress={toggle}
       testID={testID}
@@ -81,12 +94,11 @@ export const Checkbox = ({
           {
             paddingVertical: Math.max(
               0,
-              (getControlHeight("sm", touch, density) -
-                typeScale.body.lineHeight) /
-                2,
+              (height - typeScale.body.lineHeight) / 2,
             ),
           },
           danger && styles.danger,
+          !hasText && [styles.bare, { minWidth: height }],
           focusRing,
         ],
         style,
@@ -99,23 +111,37 @@ export const Checkbox = ({
           style={slot("icon")}
         />
       </View>
-      <View style={styles.text}>
-        <Text
-          tone={disabled ? "subtle" : "default"}
-          style={slot("label", styles.label)}
-        >
-          {label}
-        </Text>
-        {description && (
-          <Text
-            variant="label"
-            tone="subtle"
-            style={slot("description", styles.description)}
-          >
-            {description}
-          </Text>
-        )}
-      </View>
+      {hasText && (
+        <View style={styles.text}>
+          {!hideLabel && (
+            <Text
+              tone={disabled ? "subtle" : "default"}
+              style={slot("label", styles.label)}
+            >
+              {label}
+            </Text>
+          )}
+          {Boolean(description) && (
+            <Text
+              variant="label"
+              tone="subtle"
+              style={slot("description", styles.description)}
+            >
+              {description}
+            </Text>
+          )}
+          {Boolean(hint) && (
+            <Text
+              id={hintId}
+              variant="caption"
+              tone={disabled ? "subtle" : "muted"}
+              style={slot("hint")}
+            >
+              {hint}
+            </Text>
+          )}
+        </View>
+      )}
     </Pressable>
   );
 };
@@ -129,6 +155,8 @@ const useStyles = createThemedStyles(
       flexDirection: "row",
       gap: spacing.md,
     },
+    // Only the box is left, so the row hugs it, with room to hit it.
+    bare: { alignSelf: "flex-start" },
     danger: {
       backgroundColor: colors.dangerSoft,
       paddingHorizontal: spacing.md,

@@ -37,7 +37,7 @@ type OptionListState = Pick<ReturnType<typeof useSelect<SelectOption>>, "options
     };
 };
 /** The search field and options inside a picker's popover or sheet. */
-export declare const OptionList: ({ name, select, slot, searchable, autoFocusSearch, searchPlaceholder, emptyText, before, after, searchAccessory, pinnedCount, renderMark, }: {
+export declare const OptionList: ({ name, select, slot, searchable, autoFocusSearch, searchPlaceholder, emptyText, before, after, end, searchAccessory, pinnedCount, renderMark, }: {
     name: string;
     select: OptionListState;
     slot: ListSlotResolver;
@@ -51,6 +51,8 @@ export declare const OptionList: ({ name, select, slot, searchable, autoFocusSea
     before?: ReactNode;
     /** More options, after the last one. */
     after?: ReactNode;
+    /** Scrolls with the options but is not one of them, such as "Load more". */
+    end?: ReactNode;
     /** At the end of the search field, such as a clear button. */
     searchAccessory?: ReactNode;
     /** How many options at the start are picks, under a "Selected" heading. */

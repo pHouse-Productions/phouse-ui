@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { InsidePressableContext } from "../platform/InsidePressable";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import type { SlotResolver } from "../theme/slots";
+import { noOutline } from "../platform/web";
 import { createThemedStyles } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
 import { textSize } from "../tokens/scales";
@@ -15,6 +16,7 @@ import {
 } from "./recordColumn";
 import {
   currentRow,
+  getRowFocus,
   getOpener,
   isWords,
   TotalText,
@@ -22,6 +24,7 @@ import {
 } from "./recordRow";
 import { SelectBox } from "./recordTableParts";
 import { Text } from "./Text";
+import { rowFocusMark } from "./useRowNavigation";
 
 type Slot = SlotResolver<"RecordTable">;
 
@@ -126,6 +129,7 @@ export const RecordCard = <Row,>({
   onToggle,
   rowActions,
   rowActionsPlacement,
+  navigation,
 }: RowProps<Row> & { rowActionsPlacement: "corner" | "inline" }) => {
   const styles = useStyles();
   const { pressed, focusVisible, interactionProps } = useInteraction();
@@ -213,6 +217,7 @@ export const RecordCard = <Row,>({
       )}
     </InsidePressableContext.Provider>
   );
+  const cardFocus = !open && getRowFocus(navigation, interactionProps);
   const cardStyle = slot(
     [
       "card",
@@ -227,11 +232,12 @@ export const RecordCard = <Row,>({
       pressed && styles.pressed,
       selected && styles.selected,
       active && styles.active,
-      !isSplit && focusRing,
+      (!isSplit || cardFocus) && focusRing,
     ],
   );
   const opener = open && {
     ...interactionProps,
+    ...(navigation.hasKeys && rowFocusMark),
     role: "button" as const,
     "aria-label": label,
     ...open,
@@ -239,12 +245,16 @@ export const RecordCard = <Row,>({
   return (
     <View
       {...currentRow(active)}
+      {...cardFocus}
+      ref={navigation.frameRef}
       role="listitem"
-      style={
+      style={[
         depth > 0 && {
           marginLeft: Math.min(depth, maxCardDepth) * cardIndentStep,
-        }
-      }
+        },
+        // The card inside draws the ring.
+        cardFocus && noOutline,
+      ]}
       testID="record-card"
     >
       {!isSplit ? (

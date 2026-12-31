@@ -237,6 +237,7 @@ export const OptionList = ({
   emptyText,
   before,
   after,
+  end,
   searchAccessory,
   pinnedCount = 0,
   renderMark,
@@ -254,6 +255,8 @@ export const OptionList = ({
   before?: ReactNode;
   /** More options, after the last one. */
   after?: ReactNode;
+  /** Scrolls with the options but is not one of them, such as "Load more". */
+  end?: ReactNode;
   /** At the end of the search field, such as a clear button. */
   searchAccessory?: ReactNode;
   /** How many options at the start are picks, under a "Selected" heading. */
@@ -371,6 +374,7 @@ export const OptionList = ({
             {emptyText ?? `No matches for “${query.trim()}”`}
           </Text>
         )}
+        {end}
       </ScrollView>
     </>
   );

@@ -238,8 +238,8 @@ The package also has parts for business apps:
   which also holds the sort.
 - **Record actions:** `RecordShell` draws a record from one list of `RecordAction`s. Each names
   its slot: footer, bar or menu. It asks about unsaved edits first, and shows Save and
-  Discard while there are some. `useRecordActions`, `RecordActionBar`, `RecordActionMenu`
-  and `RecordSaveBar` do the same in your own frame.
+  Discard while there are some, with room for a second save and a total. `useRecordActions`,
+  `RecordActionBar`, `RecordActionMenu` and `RecordSaveBar` do the same in your own frame.
 - **Workflows:** `RecordDetailView`, `ActivityTimeline` and `ResponsiveGrid`.
 - **AI:** `RecordForm` fills itself from pasted text, and `AiChatPanel` asks a person
   before it changes or sends anything. You bring the backend.

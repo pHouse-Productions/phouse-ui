@@ -63,6 +63,15 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTab
     recordNoun?: RecordNoun;
     /** Marks the row whose record is open beside the list or over it. */
     activeRowId?: string | null;
+    /**
+     * Scrolls to the active row when it changes, as little as needed. Only browsers can.
+     */
+    keepActiveRowVisible?: boolean;
+    /**
+     * Turns on the Up and Down keys while a row has the focus. Gets the id of the row
+     * they move to, so set `activeRowId` to it. Web only.
+     */
+    onActiveRowChange?: (key: string) => void;
     /** Buttons for one row, such as an `ActionMenu`. They never open the row. */
     rowActions?: (row: Row) => ReactNode;
     /**
@@ -115,4 +124,4 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> & Pick<UseRecordTab
  * pages `rows` itself. With `mode="server"` it shows `rows` as they are, and your
  * server does that work.
  */
-export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, getRowHref, getRowDepth, summaryRow, loadMoreError, onRetryLoadMore, footerLabel, footer: ownFooter, hideFooter, responsiveBy, recordNoun, activeRowId, rowActions, rowActionsPlacement, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;
+export declare const RecordTable: <Row>({ "aria-label": ariaLabel, rows, columns: allColumns, mode, getRowId, getRowLabel, onRowPress, getRowHref, getRowDepth, summaryRow, loadMoreError, onRetryLoadMore, footerLabel, footer: ownFooter, hideFooter, responsiveBy, recordNoun, activeRowId, keepActiveRowVisible, onActiveRowChange, rowActions, rowActionsPlacement, rowActionsWidth, filterState, searchable, searchPlaceholder, filters, emptyState, loading, refreshing, loadingMore, error, onRetry, onRefresh, display, selectable, selectedIds, onSelectedIdsChange, bulkActions, styles: slotStyles, style, ...query }: RecordTableProps<Row>) => import("react").JSX.Element;

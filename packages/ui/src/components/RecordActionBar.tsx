@@ -1,10 +1,12 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { View } from "react-native";
+import { useResponsive } from "../platform/useResponsive";
 import { useSlots, type SlotProps } from "../theme/slots";
 import { createThemedStyles } from "../theme/ThemeProvider";
 import { Button, type ButtonProps } from "./Button";
 import { ActionRow } from "./overlayParts";
 import type { RecordAction, RecordActionTone } from "./recordActionModel";
+import { hasContent, SummaryContent } from "./summaryContent";
 import { Text } from "./Text";
 
 export type RecordActionBarProps = SlotProps<"RecordActionBar"> & {
@@ -16,6 +18,8 @@ export type RecordActionBarProps = SlotProps<"RecordActionBar"> & {
   /** Shows a spinner on this action and turns the others off. */
   pendingId?: string;
   busy?: boolean;
+  /** Before the footer's buttons, such as a total. The `bar` does not show it. */
+  summary?: ReactNode;
   testID?: string;
 };
 
@@ -35,6 +39,7 @@ export const RecordActionBar = ({
   run,
   pendingId,
   busy = false,
+  summary,
   testID,
   styles: slotStyles,
   style,
@@ -42,9 +47,11 @@ export const RecordActionBar = ({
   const styles = useStyles();
   const slot = useSlots("RecordActionBar", slotStyles);
   const baseId = useId();
-  if (actions.length === 0) return null;
-
+  const { isWide } = useResponsive();
   const isFooter = placement === "footer";
+  const hasSummary = isFooter && hasContent(summary);
+  if (actions.length === 0 && !hasSummary) return null;
+
   const hintId = (action: RecordAction) => `${baseId}-${action.id}`;
   const getHint = ({ label, description, unavailable }: RecordAction) => {
     if (!unavailable) return isFooter ? description : undefined;
@@ -86,16 +93,28 @@ export const RecordActionBar = ({
       {action.label}
     </Button>
   ));
+  const footerRow = actions.length > 0 && (
+    <ActionRow style={slot("actions")}>{buttons}</ActionRow>
+  );
   return (
     <View
       role="group"
-      aria-label="Actions"
+      aria-label={actions.length > 0 ? "Actions" : "Summary"}
       style={slot("root", styles.root, style)}
       testID={testID}
     >
       {isFooter && hints}
       {isFooter ? (
-        <ActionRow style={slot("actions")}>{buttons}</ActionRow>
+        hasSummary ? (
+          <View style={[styles.footer, isWide && styles.footerWide]}>
+            <View style={slot("summary", [isWide && styles.summaryWide])}>
+              <SummaryContent>{summary}</SummaryContent>
+            </View>
+            {footerRow}
+          </View>
+        ) : (
+          footerRow
+        )
       ) : (
         <View style={slot("actions", styles.bar)}>{buttons}</View>
       )}
@@ -106,5 +125,13 @@ export const RecordActionBar = ({
 
 const useStyles = createThemedStyles(({ spacing }) => ({
   root: { gap: spacing.sm, width: "100%" },
+  footer: { gap: spacing.sm },
+  footerWide: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+  },
+  summaryWide: { flexBasis: 200, flexGrow: 1, flexShrink: 1 },
   bar: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
 }));

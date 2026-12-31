@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";
 import type { ComboboxState } from "../hooks/useCombobox";
 import { useResponsive } from "../platform/useResponsive";
@@ -25,6 +26,18 @@ export type FilterListOptions = {
   createLabel?: (query: string) => string;
 };
 
+/** For a list that arrives page by page in `options`. */
+export type FilterPaging = {
+  /** The server has more options. Shows a button under the list. */
+  hasMore?: boolean;
+  /** Add the next page to `options`. */
+  onLoadMore?: () => void;
+  /** The next page is on its way. */
+  loadingMore?: boolean;
+  /** Defaults to "Load more". */
+  loadMoreLabel?: string;
+};
+
 /** The search, the count and the options to tick, in a popover or a sheet. */
 export const FilterOptionList = ({
   label,
@@ -36,6 +49,7 @@ export const FilterOptionList = ({
   createLabel = (query) => `Create “${query}”`,
   canClear = true,
   onSelectAll,
+  paging,
 }: FilterListOptions & {
   label: string;
   combobox: ComboboxState;
@@ -44,6 +58,7 @@ export const FilterOptionList = ({
   canClear?: boolean;
   /** Shows "Select all". */
   onSelectAll?: () => void;
+  paging?: FilterPaging;
 }) => {
   const { colors, density } = useTheme();
   const styles = useStyles();
@@ -161,6 +176,22 @@ export const FilterOptionList = ({
           />
         )
       }
+      end={
+        paging?.hasMore &&
+        paging.onLoadMore &&
+        // The first page has its own "Searching" line.
+        (hasMatches || !isSearching || paging.loadingMore) && (
+          <View style={slot("loadMore", styles.loadMore)}>
+            <MoreOptions
+              onLoadMore={paging.onLoadMore}
+              loading={paging.loadingMore === true}
+              // The next page of a list that is being replaced helps nobody.
+              disabled={isSearching}
+              label={paging.loadMoreLabel}
+            />
+          </View>
+        )
+      }
       renderMark={(selected) => (
         <View
           style={slot(
@@ -182,6 +213,46 @@ export const FilterOptionList = ({
         </View>
       )}
     />
+  );
+};
+
+const MoreOptions = ({
+  onLoadMore,
+  loading,
+  disabled,
+  label = "Load more",
+}: {
+  onLoadMore: () => unknown;
+  loading: boolean;
+  disabled: boolean;
+  label?: string;
+}) => {
+  const running = useRef(false);
+  useEffect(() => {
+    running.current = false;
+  }, [loading]);
+  // Two presses can land before `loading` turns the button off.
+  const loadOnce = async () => {
+    if (loading || running.current) return;
+    running.current = true;
+    try {
+      await onLoadMore();
+    } finally {
+      running.current = false;
+    }
+  };
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      fullWidth
+      loading={loading}
+      disabled={disabled && !loading}
+      onPress={() => void loadOnce()}
+      testID="filter-options-load-more"
+    >
+      {label}
+    </Button>
   );
 };
 
@@ -223,6 +294,10 @@ const useStyles = createThemedStyles(
       paddingRight: spacing.md,
     },
     actionsText: { flex: 1 },
+    loadMore: {
+      paddingHorizontal: spacing.xs,
+      paddingVertical: spacing.sm,
+    },
     box: {
       alignItems: "center",
       backgroundColor: colors.surface,

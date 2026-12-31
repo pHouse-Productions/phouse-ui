@@ -49,6 +49,7 @@ import { useScrollFade } from "./ScrollRow";
 import { getTableLayout } from "./tableLayout";
 import { RefreshButton, TableTools } from "./tableTools";
 import { Text } from "./Text";
+import { useRowNavigation } from "./useRowNavigation";
 
 export type { RecordColumn } from "./recordColumn";
 
@@ -126,6 +127,15 @@ export type RecordTableProps<Row> = SlotProps<"RecordTable"> &
     recordNoun?: RecordNoun;
     /** Marks the row whose record is open beside the list or over it. */
     activeRowId?: string | null;
+    /**
+     * Scrolls to the active row when it changes, as little as needed. Only browsers can.
+     */
+    keepActiveRowVisible?: boolean;
+    /**
+     * Turns on the Up and Down keys while a row has the focus. Gets the id of the row
+     * they move to, so set `activeRowId` to it. Web only.
+     */
+    onActiveRowChange?: (key: string) => void;
     /** Buttons for one row, such as an `ActionMenu`. They never open the row. */
     rowActions?: (row: Row) => ReactNode;
     /**
@@ -198,6 +208,8 @@ export const RecordTable = <Row,>({
   responsiveBy = "viewport",
   recordNoun,
   activeRowId = null,
+  keepActiveRowVisible = false,
+  onActiveRowChange,
   rowActions,
   rowActionsPlacement = "corner",
   rowActionsWidth = 44,
@@ -247,8 +259,16 @@ export const RecordTable = <Row,>({
     loadingMore,
   });
   const { filteredCount, sort, visibleRows } = table;
+  const visibleIds = visibleRows.map(getRowId);
+  const { listProps, getRowNavigation } = useRowNavigation({
+    ids: visibleIds,
+    activeId: activeRowId,
+    view,
+    keepVisible: keepActiveRowVisible,
+    onChange: onActiveRowChange,
+  });
   const selection = useRowSelection({
-    visibleIds: visibleRows.map(getRowId),
+    visibleIds,
     // A deleted row must not stay ticked. A server may just not have sent it yet.
     knownIds: isServer ? undefined : rows.map(getRowId),
     selectedIds,
@@ -317,6 +337,7 @@ export const RecordTable = <Row,>({
       active: activeRowId !== null && id === activeRowId,
       selected: selectable && selection.isSelected(id),
       onToggle: selectable ? () => selection.toggle(id) : undefined,
+      navigation: getRowNavigation(id),
     };
   };
   const selectAll = selectable && (
@@ -582,6 +603,7 @@ export const RecordTable = <Row,>({
         >
           <TableGrid
             label={ariaLabel}
+            listProps={listProps}
             columns={columns}
             rows={visibleRows}
             slot={slot}
@@ -696,7 +718,12 @@ export const RecordTable = <Row,>({
               </View>
             </View>
           )}
-          <View role="list" aria-label={ariaLabel} testID="record-cards">
+          <View
+            {...listProps}
+            role="list"
+            aria-label={ariaLabel}
+            testID="record-cards"
+          >
             {isWide ? (
               <ResponsiveGrid
                 measure="container"
@@ -750,6 +777,7 @@ export const RecordTable = <Row,>({
  */
 const TableGrid = <Row,>({
   label,
+  listProps,
   columns,
   rows,
   slot,
@@ -758,6 +786,8 @@ const TableGrid = <Row,>({
   children,
 }: {
   label: string;
+  /** From `useRowNavigation`. */
+  listProps: object;
   columns: readonly RecordColumn<Row>[];
   rows: readonly Row[];
   slot: SlotResolver<"RecordTable">;
@@ -803,6 +833,7 @@ const TableGrid = <Row,>({
       testID="record-scroll"
     >
       <View
+        {...listProps}
         role="table"
         aria-label={label}
         style={styles.table}

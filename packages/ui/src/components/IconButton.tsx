@@ -104,7 +104,19 @@ export const IconButton = ({
     tone,
   );
   const side = getControlHeight(size, touch, density);
-  const iconStyle = slot("icon");
+  // A theme's icon color is for a plain button. It would hide that a button is off, red
+  // or filled, so there only the button's own `styles` can change the color.
+  const hasStateColor =
+    disabled ||
+    tone === "danger" ||
+    variant === "primary" ||
+    variant === "danger";
+  const iconStyle = [
+    slot("icon"),
+    hasStateColor && {
+      color: splitIconStyle(slotStyles?.icon, palette.content).color,
+    },
+  ];
   const frame = slot(
     [
       "root",

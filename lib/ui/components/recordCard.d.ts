@@ -7,7 +7,7 @@ type Slot = SlotResolver<"RecordTable">;
  * One record on a card: its title and status, then what it is about, then its
  * number, date and amount.
  */
-export declare const RecordCard: <Row>({ row, columns, index, label, active, selected, slot, onPress, href, depth, onToggle, rowActions, rowActionsPlacement, }: RowProps<Row> & {
+export declare const RecordCard: <Row>({ row, columns, index, label, active, selected, slot, onPress, href, depth, onToggle, rowActions, rowActionsPlacement, navigation, }: RowProps<Row> & {
     rowActionsPlacement: "corner" | "inline";
 }) => import("react").JSX.Element;
 /** The totals on a card of their own, each with its column's name. */

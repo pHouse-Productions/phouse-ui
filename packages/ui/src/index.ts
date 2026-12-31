@@ -485,6 +485,7 @@ export {
 export {
   RecordSaveBar,
   type RecordSaveBarProps,
+  type RecordSecondarySave,
 } from "./components/RecordSaveBar";
 export { RecordShell, type RecordShellProps } from "./components/RecordShell";
 export {

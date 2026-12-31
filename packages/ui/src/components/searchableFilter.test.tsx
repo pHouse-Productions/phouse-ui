@@ -356,3 +356,64 @@ it.each(["ios", "web"] as const)(
     expect(options()).toEqual(names);
   },
 );
+
+describe("paging", () => {
+  const more = () => queryTestId("filter-options-load-more");
+
+  it("is off unless there is more to load", async () => {
+    const { update } = mount({ onLoadMore: vi.fn() });
+    await open();
+    expect(more()).toBeNull();
+    update({ hasMore: true });
+    expect(more()).toBeNull();
+    update({ hasMore: true, onLoadMore: vi.fn() });
+    expect(more()?.textContent).toBe("Load more");
+  });
+
+  it.each([1280, 390])(
+    "asks once at %ipx, after the options",
+    async (width) => {
+      setWindowWidth(width);
+      const onLoadMore = vi.fn();
+      const paging = { hasMore: true, onLoadMore, loadMoreLabel: "More trees" };
+      const { update } = mount(paging);
+      await open();
+      expect(more()?.textContent).toBe("More trees");
+      // A button is not an option, and its Enter must not pick one.
+      expect(more()?.closest('[role="listbox"]')).toBeNull();
+      act(() => {
+        more()?.click();
+        more()?.click();
+      });
+      expect(onLoadMore).toHaveBeenCalledOnce();
+
+      update({ ...paging, loadingMore: true });
+      expect(more()?.getAttribute("aria-busy")).toBe("true");
+      press(more());
+      expect(onLoadMore).toHaveBeenCalledOnce();
+
+      const oak = { value: "oak", label: "Oak" };
+      update({ ...paging, options: [...trees, oak] });
+      expect(options()).toContain("Oak");
+      press(more());
+      expect(onLoadMore).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("stays while a search finds nothing in the loaded options", async () => {
+    mount({ hasMore: true, onLoadMore: vi.fn() });
+    await open();
+    type(search(), "Zelkova");
+    expect(options()).toEqual([]);
+    expect(more()).not.toBeNull();
+  });
+
+  it("waits for a new search and hides behind the first page", async () => {
+    const paging = { hasMore: true, onLoadMore: vi.fn(), loading: true };
+    const { update } = mount(paging);
+    await open();
+    expect(more()?.getAttribute("aria-disabled")).toBe("true");
+    update({ ...paging, options: [] });
+    expect(more()).toBeNull();
+  });
+});

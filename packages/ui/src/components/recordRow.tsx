@@ -12,7 +12,7 @@ import {
 import { InsidePressableContext } from "../platform/InsidePressable";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useResponsive } from "../platform/useResponsive";
-import { webProps } from "../platform/web";
+import { webProps, webStyle } from "../platform/web";
 import { splitIconStyle, type SlotResolver } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
@@ -26,6 +26,7 @@ import {
 } from "./recordColumn";
 import type { SortState } from "./recordQuery";
 import { SelectBox } from "./recordTableParts";
+import { rowFocusMark, type RowNavigation } from "./useRowNavigation";
 import { opensElsewhere } from "./sideMenuModel";
 import { Text } from "./Text";
 
@@ -131,7 +132,23 @@ export type RowProps<Row> = {
   /** Ticks or unticks the row. Undefined when rows have no box. */
   onToggle?: () => void;
   rowActions?: (row: Row) => ReactNode;
+  navigation: RowNavigation;
 };
+
+/** Lets a row that nothing opens take the focus, so the arrow keys work there too. */
+export const getRowFocus = (
+  { hasKeys, isTabStop }: RowNavigation,
+  { onFocus, onBlur }: ReturnType<typeof useInteraction>["interactionProps"],
+) =>
+  hasKeys && {
+    ...rowFocusMark,
+    tabIndex: isTabStop ? (0 as const) : (-1 as const),
+    onFocus: (event: { target: unknown; currentTarget: unknown }) => {
+      // A button in the row draws its own ring.
+      if (event.target === event.currentTarget) onFocus(event);
+    },
+    onBlur,
+  };
 
 /**
  * What a press on a row does, or undefined when nothing opens it. A link leaves
@@ -206,6 +223,7 @@ export const TableRow = <Row,>({
   rowActionsWidth,
   layoutOf,
   endsFrame = false,
+  navigation,
 }: RowProps<Row> & {
   rowActionsWidth: number;
   /** Nothing comes after it, so its fill follows the frame's round corners. */
@@ -219,6 +237,9 @@ export const TableRow = <Row,>({
   // The box and the actions need a place beside the part that opens the row.
   const isSplit = onToggle !== undefined || rowActions !== undefined;
   const opener = getOpener({ row, href, onPress });
+  const { frameRef } = navigation;
+  const openerMark = navigation.hasKeys && rowFocusMark;
+  const rowFocus = !opener && getRowFocus(navigation, interactionProps);
   const isHovered = hovered && opener !== undefined;
   const rowStyle = slot(
     [
@@ -236,7 +257,8 @@ export const TableRow = <Row,>({
       isHovered && styles.rowHovered,
       selected && styles.rowSelected,
       active && styles.rowActive,
-      !isSplit && focusRing,
+      frameRef && styles.rowReveal,
+      (!isSplit || rowFocus) && focusRing,
     ],
   );
   const title = getTitleColumn(columns);
@@ -273,9 +295,15 @@ export const TableRow = <Row,>({
     // The link fills the row, which stays a row for screen readers.
     if (opener && "href" in opener)
       return (
-        <View {...currentRow(active)} role="row">
+        <View
+          {...currentRow(active)}
+          ref={frameRef}
+          role="row"
+          style={frameRef && styles.rowReveal}
+        >
           <Pressable
             {...interactionProps}
+            {...openerMark}
             {...opener}
             aria-label={label}
             style={rowStyle}
@@ -289,7 +317,9 @@ export const TableRow = <Row,>({
       <Pressable
         {...interactionProps}
         {...currentRow(active)}
+        {...openerMark}
         {...opener}
+        ref={frameRef}
         role="row"
         aria-label={label}
         style={rowStyle}
@@ -299,6 +329,8 @@ export const TableRow = <Row,>({
     ) : (
       <View
         {...currentRow(active)}
+        {...rowFocus}
+        ref={frameRef}
         role="row"
         aria-label={label}
         style={rowStyle}
@@ -312,6 +344,8 @@ export const TableRow = <Row,>({
   return (
     <View
       {...currentRow(active)}
+      {...rowFocus}
+      ref={frameRef}
       role="row"
       aria-selected={onToggle ? selected : undefined}
       style={rowStyle}
@@ -330,6 +364,7 @@ export const TableRow = <Row,>({
       {opener ? (
         <Pressable
           {...interactionProps}
+          {...openerMark}
           {...opener}
           aria-label={label}
           style={[styles.rowPress, { gap }, focusRing]}
@@ -454,7 +489,7 @@ export const useRowMetrics = (slot: SlotResolver<"RecordTable">) => {
 
 const useStyles = createThemedStyles(
   ({ borders, colors, density, radii, spacing, typography }) => {
-    const { space, tableRow } = getDensityScale(density);
+    const { space, tableHeader, tableRow } = getDensityScale(density);
     const corner = Math.max(0, radii.lg - borders.width);
     return {
       headerCell: { justifyContent: "center" },
@@ -486,6 +521,8 @@ const useStyles = createThemedStyles(
         borderBottomLeftRadius: corner,
         borderBottomRightRadius: corner,
       },
+      // The header sticks to the top and would cover a row that scrolls up to it.
+      rowReveal: webStyle({ scrollMarginTop: tableHeader }),
       rowHovered: { backgroundColor: colors.surfaceSubtle },
       rowSelected: { backgroundColor: colors.surfaceSubtle },
       rowActive: {
