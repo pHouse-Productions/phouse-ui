@@ -21,7 +21,7 @@ Neither package has a router, sign-in or HTTP client. Pass your own functions in
 ## Setup
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.11
+npm install github:pHouse-Productions/phouse-ui#v0.1.12
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
 ```

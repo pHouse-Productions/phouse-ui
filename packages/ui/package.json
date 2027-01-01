@@ -1,6 +1,6 @@
 {
   "name": "@phouse/ui",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": true,
   "description": "Universal React Native and web components with curated themes.",
   "type": "module",
