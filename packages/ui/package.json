@@ -15,6 +15,8 @@
     "./markdown": "./src/components/markdownModel.ts",
     "./records": "./src/records/index.ts",
     "./records/core": "./src/records/core/index.ts",
+    "./entities": "./src/entities/index.ts",
+    "./entities/core": "./src/entities/core/index.ts",
     "./components/recordFormModel": "./src/components/recordFormModel.ts",
     "./AGENT_GUIDE.md": "./AGENT_GUIDE.md"
   },

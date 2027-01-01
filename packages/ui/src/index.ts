@@ -404,6 +404,7 @@ export {
   RecordForm,
   type RecordFormLayout,
   type RecordFormProps,
+  type RecordFormSection,
 } from "./components/RecordForm";
 export { isMarkdownField } from "./components/fieldFormat";
 export { formatCents, parseCents } from "./components/money";

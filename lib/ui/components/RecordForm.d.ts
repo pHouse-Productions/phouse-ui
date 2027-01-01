@@ -4,7 +4,7 @@ import { type UseAiFormFillOptions } from "../hooks/useAiFormFill.js";
 import { type RecordFormState, type UseRecordFormOptions } from "../hooks/useRecordForm.js";
 import { type SlotProps } from "../theme/slots.js";
 import { type AiFillBarOptions } from "./AiFillBar.js";
-import { type RecordFormFieldRenderProps, type RecordFormInput, type RecordFormSchema } from "./recordFormModel.js";
+import { type RecordFormField, type RecordFormFieldRenderProps, type RecordFormInput, type RecordFormSchema } from "./recordFormModel.js";
 import { type GridColumns } from "./ResponsiveGrid.js";
 /** The parts of a form, to place yourself. */
 export type RecordFormLayout = {
@@ -15,7 +15,28 @@ export type RecordFormLayout = {
     isDirty: boolean;
     isSubmitting: boolean;
 };
-export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>> = Omit<UseRecordFormOptions<Schema>, "onInvalid" | "onSubmit"> & ({
+/** One visual group of fields inside `RecordForm`. */
+export type RecordFormSection<Name extends string = string, TValues = Readonly<Record<string, unknown>>> = {
+    /** Optional heading shown above the section's fields. */
+    title?: string;
+    /** Field names (referencing `fields`) or inline `RecordFormField` definitions. */
+    fields: readonly (Name | RecordFormField<Name, TValues>)[];
+    /**
+     * Makes this section collapsible behind a toggle header.
+     * `true` starts closed; `false` starts open; omit for a static section.
+     */
+    collapsed?: boolean;
+};
+type RecordFormFieldsProp<Name extends string, TValues> = {
+    fields: readonly RecordFormField<Name>[];
+    /** Optional titled and/or collapsible groups. Refer to `fields` by name or inline them. */
+    sections?: readonly RecordFormSection<Name, TValues>[];
+} | {
+    fields?: readonly RecordFormField<Name>[];
+    /** Titled and/or collapsible field groups. */
+    sections: readonly RecordFormSection<Name, TValues>[];
+};
+export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>> = Omit<UseRecordFormOptions<Schema>, "onInvalid" | "onSubmit" | "fields"> & RecordFormFieldsProp<keyof RecordFormInput<Schema> & string, TValues> & ({
     onSubmit: UseRecordFormOptions<Schema>["onSubmit"];
     form?: undefined;
 } | {
@@ -63,4 +84,5 @@ export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Rea
     /** More controls above the buttons, such as a `FileField`. */
     children?: ReactNode;
 };
-export declare const RecordForm: <Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>>({ onCancel, submitLabel, cancelLabel, onAiFill, aiFill, renderField, columns, scrollRef, scrollEnabled, footerSlot, pinnedFooter, renderLayout, keyboardToolbar, waitingFor, children, form: givenForm, onSubmit, styles: slotStyles, style, ...options }: RecordFormProps<Schema, TValues>) => string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
+export declare const RecordForm: <Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>>({ onCancel, submitLabel, cancelLabel, onAiFill, aiFill, renderField, columns, scrollRef, scrollEnabled, footerSlot, pinnedFooter, renderLayout, keyboardToolbar, waitingFor, children, form: givenForm, onSubmit, styles: slotStyles, style, fields: givenFields, sections, ...options }: RecordFormProps<Schema, TValues>) => string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
+export {};

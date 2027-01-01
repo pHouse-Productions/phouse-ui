@@ -24,8 +24,12 @@ const serverSafeFiles = [
   "ui/components/markdownModel.js",
 ];
 /** Server-safe subtrees whose modules may only import other modules inside the same subtree. */
-const serverSafeSubtrees = ["ui/records/core/"];
-const serverSafeEntries = [...serverSafeFiles, "ui/records/core/index.js"];
+const serverSafeSubtrees = ["ui/records/core/", "ui/entities/core/"];
+const serverSafeEntries = [
+  ...serverSafeFiles,
+  "ui/records/core/index.js",
+  "ui/entities/core/index.js",
+];
 const libraries = ["ui", "app-kit", nodeLibrary];
 const workspacePackages = new Map(
   libraries.map((name) => [`@phouse/${name}`, `${name}/index.js`]),

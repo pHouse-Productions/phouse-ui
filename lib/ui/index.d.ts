@@ -106,7 +106,7 @@ export type { RecordColumnKind } from "./components/recordColumn.js";
 export type { RecordBulkAction } from "./components/recordTableParts.js";
 export { columnFloors, getColumnFloor, getTableLayout, type TableLayout, } from "./components/tableLayout.js";
 export { filterRows, queryRows, searchRows, sortRows, toggleSort, type FilterSelection, type QueryColumn, type RecordFilter, type RecordValue, type SortDirection, type SortState, } from "./components/recordQuery.js";
-export { RecordForm, type RecordFormLayout, type RecordFormProps, } from "./components/RecordForm.js";
+export { RecordForm, type RecordFormLayout, type RecordFormProps, type RecordFormSection, } from "./components/RecordForm.js";
 export { isMarkdownField } from "./components/fieldFormat.js";
 export { formatCents, parseCents } from "./components/money.js";
 export { areValuesEqual, createDraft, resolveFields, validateDraft, type RecordFormCustomField, type RecordFormDraft, type RecordFormDraftValue, type RecordFormErrors, type RecordFormField, type RecordFormFieldRenderProps, type RecordFormMode, type RecordFormMoneyField, type RecordFormRowField, type RecordFormRowsField, type RecordFormResult, type RecordFormInput, type RecordFormOutput, type RecordFormSchema, } from "./components/recordFormModel.js";

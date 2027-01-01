@@ -538,6 +538,10 @@ export type ComponentSlots = {
   };
   RecordForm: {
     root: ViewStyle;
+    section: ViewStyle;
+    sectionHeader: ViewStyle;
+    sectionTitle: TextStyle;
+    sectionContent: ViewStyle;
     field: ViewStyle;
     fieldFullWidth: ViewStyle;
     /** A field that shows an AI suggestion. */

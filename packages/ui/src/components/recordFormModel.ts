@@ -477,8 +477,39 @@ const coerceFields = (
     }),
   );
 
-const getShape = (schema: RecordFormSchema): Shape =>
-  "shape" in schema ? schema.shape : getShape(schema.innerType());
+const getShape = (
+  schema: unknown,
+  seen: WeakSet<object> = new WeakSet(),
+): Shape | undefined => {
+  if (typeof schema !== "object" || schema === null || seen.has(schema))
+    return undefined;
+  seen.add(schema);
+  const layer = schema as {
+    shape?: Shape;
+    innerType?: () => unknown;
+    in?: unknown;
+    out?: unknown;
+    _def?: { schema?: unknown; in?: unknown; out?: unknown };
+  };
+  if (layer.shape) return layer.shape;
+  if (typeof layer.innerType === "function")
+    return getShape(layer.innerType(), seen);
+  if (layer.in) {
+    const inShape = getShape(layer.in, seen);
+    if (inShape) return inShape;
+  }
+  if (layer.out) {
+    const outShape = getShape(layer.out, seen);
+    if (outShape) return outShape;
+  }
+  if (layer._def?.schema) return getShape(layer._def.schema, seen);
+  if (layer._def?.in) {
+    const inShape = getShape(layer._def.in, seen);
+    if (inShape) return inShape;
+  }
+  if (layer._def?.out) return getShape(layer._def.out, seen);
+  return undefined;
+};
 
 /** The fields of one row, looking through `.optional()`, `.default()` and `.refine()`. */
 const getRowShape = (schema: FieldSchema | undefined): Shape | undefined => {
@@ -491,9 +522,7 @@ const getRowShape = (schema: FieldSchema | undefined): Shape | undefined => {
     current = unwrapSchema(current);
   }
   const row = current?.element;
-  return row && ("shape" in row || "innerType" in row)
-    ? getShape(row as RecordFormSchema)
-    : undefined;
+  return row ? getShape(row) : undefined;
 };
 
 const accepts = (shape: Shape | undefined, name: string, value: unknown) =>
@@ -521,12 +550,66 @@ const withoutRequired = (
   schema: RecordFormSchema,
   names: readonly string[],
 ): RecordFormSchema => {
+  const customRelax = (
+    schema as {
+      __phouseRelax?: (
+        relax: (inner: RecordFormSchema) => RecordFormSchema,
+      ) => RecordFormSchema;
+    }
+  ).__phouseRelax;
+  if (typeof customRelax === "function") {
+    return customRelax((inner) => withoutRequired(inner, names));
+  }
   if (!("shape" in schema)) {
-    const refined = schema as unknown as RebuildableSchema;
-    return new refined.constructor({
-      ...refined._def,
-      schema: withoutRequired(schema.innerType(), names),
-    });
+    if ("innerType" in schema && typeof schema.innerType === "function") {
+      const refined = schema as unknown as Partial<RebuildableSchema>;
+      if (
+        refined._def &&
+        typeof refined.constructor === "function" &&
+        (refined.constructor as unknown) !== Object
+      ) {
+        return new refined.constructor({
+          ...refined._def,
+          schema: withoutRequired(schema.innerType(), names),
+        });
+      }
+      return withoutRequired(schema.innerType(), names);
+    }
+    // Zod 4 pipes (e.g. `.transform()` or `z.preprocess()`): relax whichever side holds the object shape.
+    const pipe = schema as unknown as {
+      in?: RecordFormSchema;
+      out?: RecordFormSchema;
+    };
+    if (pipe.in && getShape(pipe.in)) {
+      const relaxedIn = withoutRequired(pipe.in, names);
+      return {
+        _input: schema._input,
+        _output: schema._output,
+        shape: getShape(relaxedIn) ?? {},
+        safeParse: (value, params) => {
+          const parsedIn = relaxedIn.safeParse(value, params);
+          if (!parsedIn.success) return parsedIn;
+          if (typeof pipe.out?.safeParse === "function") {
+            return pipe.out.safeParse(parsedIn.data, params);
+          }
+          return parsedIn;
+        },
+      };
+    }
+    if (pipe.in && pipe.out && getShape(pipe.out)) {
+      const relaxedOut = withoutRequired(pipe.out, names);
+      return {
+        _input: schema._input,
+        _output: schema._output,
+        shape: getShape(relaxedOut) ?? {},
+        safeParse: (value, params) => {
+          const parsedIn = pipe.in!.safeParse(value, params);
+          if (!parsedIn.success) return parsedIn;
+          return relaxedOut.safeParse(parsedIn.data, params);
+        },
+      };
+    }
+    return schema;
   }
   const object = schema as unknown as ExtendableSchema;
   const optional = Object.fromEntries(

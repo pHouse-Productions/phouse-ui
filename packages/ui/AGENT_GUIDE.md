@@ -514,7 +514,7 @@ Presets: `executiveLight` (default), `executiveDark`, `warmLight`, `warmDark`,
 | `Banner`                                          | A message tied to nearby content                      | `tone`, `title`, `action`, `onDismiss`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `EmptyState`                                      | Nothing to show yet                                   | `icon`, `title`, `description`, `action`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `RecordTable`                                     | Lists of records. Cards below 768px                   | `rows`, `columns`, `filters`, `filterState`, `onRowPress`, `getRowHref`, `getRowLabel`, `getRowDepth`, `summaryRow`, `footerLabel`, `footer`, `loadMoreError`, `onRetryLoadMore`, `pageSize`, `mode`, `selectable`, `bulkActions`, `activeRowId`, `keepActiveRowVisible`, `onActiveRowChange`, `rowActions`, `rowActionsPlacement`, `display`, `onRefresh`, `refreshing`, `hideFooter`, `allowSortReset`, `responsiveBy`, `recordNoun`                                                                                                 |
-| `RecordForm`                                      | Create and edit forms                                 | `schema`, `fields`, `onSubmit` or `form`, `initialValues`, `defaultDraft`, `mode` create, edit; `pinnedFooter`, `renderLayout`, `waitingFor`, `children`, `onAiFill`, `aiFill`, `keyboardToolbar`                                                                                                                                                                                                                                                                                                                                      |
+| `RecordForm`                                      | Create and edit forms                                 | `schema`, `fields`, `sections`, `onSubmit` or `form`, `initialValues`, `defaultDraft`, `mode` create, edit; `pinnedFooter`, `renderLayout`, `waitingFor`, `children`, `onAiFill`, `aiFill`, `keyboardToolbar`                                                                                                                                                                                                                                                                                                                          |
 | `ResponsiveGrid`                                  | Cards in 1 to 4 columns                               | `columns` by `sm`, `md`, `lg`, `xl`; `gap`; `measure` window, container                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `FilterBar`                                       | Search, filter chips and "Clear all" above a list     | `facets` or `filters` (from `useFilterBar`), `presentation`, `activeFilters`, `searchDebounceMs`, `resultCount`, `searchable`, `searchPlaceholder`, `chipLayout`, `trayLabel`, `actions`                                                                                                                                                                                                                                                                                                                                               |
 | `SearchableFilter`                                | One toolbar chip that opens a list to search and tick | `label`, `value`, `onValueChange`, `options` or `searchFn`, `selectAll`, `hasMore`, `onLoadMore`, `onCreate`, `multiple` (on by default)                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -1067,6 +1067,7 @@ Reject its promise to show a save error.
 - `useRecordForm` and `RecordForm` accept generic `<Schema, TValues>` with `RecordFormDraft<TValues>` holding `unknown` values, compared structurally with `areValuesEqual`.
 - Define custom controls with `kind: "custom"` (and optional `defaultValue`, `formatValue`, and `renderField`), or pass a form-level `renderField`.
 - Set `fullWidth: true` on fields that should span all columns when `columns` is set.
+- Pass `sections` (`{ title?, fields, collapsed? }[]`) to group fields under titled headers or collapsible toggles. Each section's `fields` accepts either field names referencing `fields` or inline `RecordFormField` entries; a collapsed section opens automatically when submission fails validation on one of its fields.
 - Pass `scrollRef` and `scrollEnabled={false}` when embedding a drawing or signature pad.
 - Pass `footerSlot` to place extra status or actions beside Save/Cancel.
 
@@ -1971,6 +1972,55 @@ const records = createRecordEngine(adapter);
 - `RelationshipPage` validates `adapter.isValidId(ref, id)` (supporting composite IDs), checks visibility/scope, renders the exact same not-found state for missing and hidden targets, preserves stale loaded data during failed background refetches, and resets mounted list/view/panel state when switching parents or relationships.
 - `useBreadcrumbs` walks up to 3 parents safely (cycle-guarded), validates `?via=` against `inScope` and parent visibility, and supports `adapter.trimTrail`.
 - `buildCreatePayload({ defaults, mapped, fixed, allowedKeys })` always applies locked `fixed` values last so defaults and user edits cannot overwrite parent keys, ignoring `undefined` values while preserving `null`.
+
+### Generated entity UI (`phouse-ui/entities`)
+
+Import `bindEntityUi` and `createEntityUi` from `phouse-ui/entities` (or pure TypeScript structural types and formatters from `phouse-ui/entities/core` with zero React or React Native imports).
+
+```tsx
+import {
+  bindEntityUi,
+  createEntityUi,
+  type EntitySource,
+} from "phouse-ui/entities";
+
+const expenseUi = bindEntityUi(ExpenseEntity, {
+  // (a) Per-field cell, detail, or form editor override
+  fields: {
+    receipt: { cell: ({ row }) => <ReceiptBadge receipt={row.receipt} /> },
+    category: { editor: (props) => <CategoryPicker {...props} /> },
+  },
+  // (b) Inline/page panels, list summary (filtered rows), actions, alternate views, form Extra/Footer
+  panels: [{ key: "receipt", title: "Receipt", Component: ReceiptPanel }],
+  summaries: { expenseTotals: ExpenseTotals },
+  actions: ({ row }) => [/* RecordAction[] */],
+  form: { Extra: ReceiptUploadExtra, Footer: DraftTotalFooter },
+  // (c) Custom mutation or EntitySource override
+  remove: deleteWithCleanup,
+});
+
+export const entities = createEntityUi<Viewer, EntityRef>({
+  entities: { client: ClientEntity, expense: expenseUi },
+  // (d) Plain navigation nodes without ui/schemas share menu, commands, RecordLink, breadcrumbs, and relationships
+  nodes: { project: ProjectNode, ops: OpsNode },
+  source: sourceOf,
+  useViewer,
+  matchesAudience: (viewer, audience) =>
+    Boolean(viewer && audience.includes(viewer.role)),
+  router,
+  icons,
+  storage,
+});
+// { List, Detail, Form, Hub, RelatedPage, RecordLink, menu, commands, engine }
+```
+
+- `EntityLike` and `NodeLike` are purely structural and accept Zod 3 or Zod 4 schemas (including `.refine()` and `.transform()`) without casts. Shared code never reads `viewer.role`; pass `matchesAudience` from the app.
+- `EntitySource<Row, Create, Update>` (`{ useRow, useRows, useCount, mutate: { create, update, remove } }`) decouples screens from remote or local storage. Minimal sources without `getRow`/`getCount` work in `Hub` and `RelatedPage` as well, including while refreshing existing rows (`{ data, loading: true }`).
+- All level (a)–(b) slots (`cell`, `mobileCell`, `detail`, `editor`, `panels`, `summary`/`summaries`, `views`, `form.Extra`, `form.Footer`) accept React 19 `React.FC` and `ComponentType` components and render as JSX elements.
+- `List` checks audience before querying rows, applies locked `scoped.criteria` last, derives `RecordColumn[]` (honoring `format`, `sortBy`, `hidden` -> `defaultHidden`, `mobile` card slots, and `<rel>.count` gated by target audience and `relationship.visible` with per-relationship row filtering and a stable component tree across row changes via `useColumnCounts`), excludes hidden fields from search, gates reference labels by target audience, supports top-level `useRefLabels` (batch hook) or per-cell `useRefLabel`, facets, default sort, `summary`/`summaries` receiving filtered rows, alternate `views`, and viewer-gated Create/Delete dialogs.
+- `Detail` checks audience before querying rows, distinguishes failed initial loads (error banner + Retry) from missing/hidden records, gates `subtitle`, `badge`, metadata, reference labels, and reference pickers by visibility and target audience, renders computed fields, `ref` `RecordLink`s (resolving custom `record.path` passively from `row`, `useLookup`, or cached `recordQuery` / built-in record cache when the target is in audience — never calling `source.getRow` during render — and falling back to `${node.path}/${id}` otherwise), Markdown fields, inline `panels`, custom `RecordAction[]`, viewer-gated Edit/Delete actions, breadcrumbs, and `Hub` (`RelationshipList`, omitted when all relationships are hidden).
+- `Form` enforces `access.create`/`access.update`, keys drafts by entity/mode/row/fixed parent, locks visible `fixed` fields, injects omitted `fixed` parent keys only when declared on the form schema (so strict schemas never reject undeclared fixed keys while `buildCreatePayload` still merges them on submit), preserves `defaults()` for keys not on the form (when no custom `toInput` owns the payload) without resurrecting cleared or `when`-hidden fields, derives titled and collapsible `RecordForm` sections (auto-expanding all invalid collapsed sections on submit), `when`, `note`, `width`, `readOnly` (`true | "on-edit"`), `toDraft` / `toInput` / `defaults`, `Extra` (`registerAfterSave`, `reset`) with a saved-ID retry guard (retrying sends changed and explicitly cleared fields through `update` without duplicate creates, or locks fields when `update` is unavailable), and `Footer`.
+- `Hub`, `RelatedPage`, and `RecordLink` wire directly through `phouse-ui/records` (`createRecordEngine`, `RelationshipList`, `RelationshipPage`, `useBreadcrumbs`, `useRelationshipCounts`).
 
 ### AI connections and consent
 

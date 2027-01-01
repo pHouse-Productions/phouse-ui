@@ -1,5 +1,17 @@
-import { useEffect, useRef, type ReactNode, type Ref } from "react";
-import { ScrollView, View, type ScrollViewInstance } from "react-native";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
+import {
+  Pressable,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+} from "react-native";
 import {
   useAiFormFill,
   type UseAiFormFillOptions,
@@ -13,7 +25,9 @@ import { keyboardScrollProps } from "../keyboard/keyboard";
 import { KeyboardToolbar } from "../keyboard/KeyboardToolbar";
 import { KeyboardStickyFooter } from "../keyboard/KeyboardStickyFooter";
 import { useFocusChain } from "../keyboard/useFocusChain";
+import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useResponsive } from "../platform/useResponsive";
+import { webProps } from "../platform/web";
 import { useSlots, type SlotProps, type SlotResolver } from "../theme/slots";
 import { createThemedStyles, useTheme } from "../theme/ThemeProvider";
 import { getDensityScale } from "../tokens/density";
@@ -22,6 +36,7 @@ import { describeDraftValue, type AiProposal } from "./aiFillModel";
 import { Badge } from "./Badge";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
+import { Chevron } from "./Chevron";
 import { Collapsible } from "./Collapsible";
 import { getClearedNames } from "./fieldOrder";
 import { ActionRow } from "./overlayParts";
@@ -33,6 +48,7 @@ import {
   getRows,
   isFieldVisible,
   resolveFields,
+  validateDraft,
   type RecordFormDraft,
   type RecordFormField,
   type RecordFormFieldRenderProps,
@@ -52,10 +68,39 @@ export type RecordFormLayout = {
   isSubmitting: boolean;
 };
 
+/** One visual group of fields inside `RecordForm`. */
+export type RecordFormSection<
+  Name extends string = string,
+  TValues = Readonly<Record<string, unknown>>,
+> = {
+  /** Optional heading shown above the section's fields. */
+  title?: string;
+  /** Field names (referencing `fields`) or inline `RecordFormField` definitions. */
+  fields: readonly (Name | RecordFormField<Name, TValues>)[];
+  /**
+   * Makes this section collapsible behind a toggle header.
+   * `true` starts closed; `false` starts open; omit for a static section.
+   */
+  collapsed?: boolean;
+};
+
+type RecordFormFieldsProp<Name extends string, TValues> =
+  | {
+      fields: readonly RecordFormField<Name>[];
+      /** Optional titled and/or collapsible groups. Refer to `fields` by name or inline them. */
+      sections?: readonly RecordFormSection<Name, TValues>[];
+    }
+  | {
+      fields?: readonly RecordFormField<Name>[];
+      /** Titled and/or collapsible field groups. */
+      sections: readonly RecordFormSection<Name, TValues>[];
+    };
+
 export type RecordFormProps<
   Schema extends RecordFormSchema,
   TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
-> = Omit<UseRecordFormOptions<Schema>, "onInvalid" | "onSubmit"> &
+> = Omit<UseRecordFormOptions<Schema>, "onInvalid" | "onSubmit" | "fields"> &
+  RecordFormFieldsProp<keyof RecordFormInput<Schema> & string, TValues> &
   (
     | {
         onSubmit: UseRecordFormOptions<Schema>["onSubmit"];
@@ -146,6 +191,46 @@ const hasPreviousValue = (value: unknown): boolean =>
   value !== "" &&
   !(Array.isArray(value) && value.length === 0);
 
+const collectFields = <Name extends string>(
+  givenFields: readonly RecordFormField<Name>[] | undefined,
+  sections: readonly RecordFormSection<Name, any>[] | undefined,
+): readonly RecordFormField<Name>[] => {
+  if (!sections) return givenFields ?? [];
+  const byName = new Map<string, RecordFormField<Name>>();
+  for (const field of givenFields ?? []) byName.set(field.name, field);
+  const ordered: RecordFormField<Name>[] = [];
+  const seen = new Set<string>();
+  const push = (field: RecordFormField<Name>) => {
+    if (seen.has(field.name)) return;
+    seen.add(field.name);
+    ordered.push(field);
+  };
+  for (const section of sections) {
+    for (const item of section.fields) {
+      if (typeof item === "string") {
+        const found = byName.get(item);
+        if (found) push(found);
+      } else {
+        byName.set(item.name, item);
+        push(item);
+      }
+    }
+  }
+  for (const field of givenFields ?? []) push(field);
+  return ordered;
+};
+
+const initialSectionOpenMap = (
+  sections: readonly RecordFormSection<any, any>[] | undefined,
+): Readonly<Record<number, boolean>> => {
+  if (!sections) return {};
+  const map: Record<number, boolean> = {};
+  sections.forEach((section, index) => {
+    if (section.collapsed !== undefined) map[index] = !section.collapsed;
+  });
+  return map;
+};
+
 export const RecordForm = <
   Schema extends RecordFormSchema,
   TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>,
@@ -169,6 +254,8 @@ export const RecordForm = <
   onSubmit = noSubmit,
   styles: slotStyles,
   style,
+  fields: givenFields,
+  sections,
   ...options
 }: RecordFormProps<Schema, TValues>) => {
   type Name = keyof RecordFormInput<Schema> & string;
@@ -177,17 +264,23 @@ export const RecordForm = <
   const { isWide, touch } = useResponsive();
   const { density, spacing } = useTheme();
   const gap = getDensityScale(density).space(spacing.lg);
-  const ownForm = useRecordForm<Schema, TValues>({ ...options, onSubmit });
+  const flatFields = collectFields<Name>(givenFields, sections);
+  const ownForm = useRecordForm<Schema, TValues>({
+    ...options,
+    fields: flatFields,
+    onSubmit,
+  });
   const form = givenForm ?? ownForm;
   const { mode: aiFillMode, mapValue, ...aiFillBarProps } = aiFill ?? {};
   const mode = options.mode ?? form.mode ?? "create";
-  const fields = applyFormMode(
-    resolveFields(options.schema, options.fields),
-    mode,
-  );
+  const fields = applyFormMode(resolveFields(options.schema, flatFields), mode);
+  const fieldByName = new Map(fields.map((field) => [field.name, field]));
   const visibleFields = fields.filter((field) =>
     isFieldVisible(field, form.draft),
   );
+  const [openSections, setOpenSections] = useState<
+    Readonly<Record<number, boolean>>
+  >(() => initialSectionOpenMap(sections));
   const ai = useAiFormFill<Name, RecordFormDraft<TValues>>({
     fields,
     values: form.draft,
@@ -211,13 +304,43 @@ export const RecordForm = <
     if (form.resetCount === prevResetCount.current) return;
     prevResetCount.current = form.resetCount;
     ai.reset();
+    setOpenSections(initialSectionOpenMap(sections));
   }, [form.resetCount]);
   // A suggestion nobody has checked must never be saved.
   const needsReview = ai.pendingCount > 0;
+  const openSectionsWithErrors = (firstInvalidName: string) => {
+    if (!sections) return;
+    const check = validateDraft(options.schema, fields, form.draft);
+    const invalidRoots = new Set<string>([firstInvalidName]);
+    if (!check.success) {
+      for (const path of Object.keys(check.errors)) {
+        const rootName = path.split(".")[0];
+        if (rootName) invalidRoots.add(rootName);
+      }
+    }
+    setOpenSections((current) => {
+      let changed = false;
+      const next: Record<number, boolean> = { ...current };
+      sections.forEach((section, index) => {
+        if (section.collapsed === undefined) return;
+        const hasInvalid = section.fields.some((item) =>
+          invalidRoots.has(typeof item === "string" ? item : item.name),
+        );
+        if (hasInvalid && !next[index]) {
+          next[index] = true;
+          changed = true;
+        }
+      });
+      return changed ? next : current;
+    });
+  };
   const submit = () => {
     if (needsReview || ai.isFilling || waitingFor) return;
     void form.handleSubmit({
-      onInvalid: (name, path) => chain.focus(path ?? name),
+      onInvalid: (name, path) => {
+        openSectionsWithErrors(name);
+        chain.focus(path ?? name);
+      },
     });
   };
   const chain = useFocusChain<string>({
@@ -327,13 +450,16 @@ export const RecordForm = <
     );
   };
 
-  const renderFields = () => {
-    if (!columns) return visibleFields.map(renderFormField);
+  const renderFieldList = (
+    list: readonly RecordFormField<Name>[],
+    keyPrefix = "grid",
+  ) => {
+    if (!columns) return list.map(renderFormField);
     const runs: (
       | { full: true; field: RecordFormField<Name> }
       | { full: false; fields: RecordFormField<Name>[] }
     )[] = [];
-    for (const field of visibleFields) {
+    for (const field of list) {
       const prev = runs.at(-1);
       if (field.fullWidth) runs.push({ full: true, field });
       else if (prev && !prev.full) prev.fields.push(field);
@@ -344,7 +470,7 @@ export const RecordForm = <
         renderFormField(run.field)
       ) : (
         <ResponsiveGrid
-          key={`grid-${index}`}
+          key={`${keyPrefix}-${index}`}
           columns={columns}
           measure="container"
         >
@@ -352,6 +478,56 @@ export const RecordForm = <
         </ResponsiveGrid>
       ),
     );
+  };
+
+  const renderFields = () => {
+    if (!sections) return renderFieldList(visibleFields);
+    return sections.map((section, index) => {
+      const sectionFields = section.fields
+        .map((item) =>
+          fieldByName.get(typeof item === "string" ? item : item.name),
+        )
+        .filter(
+          (field): field is RecordFormField<Name> =>
+            field !== undefined && isFieldVisible(field, form.draft),
+        );
+      if (sectionFields.length === 0) return null;
+      const body = renderFieldList(sectionFields, `s${index}-grid`);
+      if (!section.title && section.collapsed === undefined) {
+        return (
+          <View
+            key={`section-${index}`}
+            testID={`form-section-${index}`}
+            style={slot("section", styles.section)}
+          >
+            {body}
+          </View>
+        );
+      }
+      const isCollapsible = section.collapsed !== undefined;
+      const isOpen = isCollapsible
+        ? (openSections[index] ?? !section.collapsed)
+        : true;
+      return (
+        <FormSection
+          key={`section-${index}`}
+          index={index}
+          title={section.title ?? "More options"}
+          collapsible={isCollapsible}
+          open={isOpen}
+          gap={gap}
+          slot={slot}
+          onToggle={() =>
+            setOpenSections((current) => ({
+              ...current,
+              [index]: !(current[index] ?? !section.collapsed),
+            }))
+          }
+        >
+          {body}
+        </FormSection>
+      );
+    });
   };
 
   const actions = (
@@ -476,6 +652,105 @@ export const RecordForm = <
 
 type RenderAnyField = (props: RecordFormFieldRenderProps) => ReactNode;
 
+const FormSection = ({
+  index,
+  title,
+  collapsible,
+  open,
+  gap,
+  slot,
+  onToggle,
+  children,
+}: {
+  index: number;
+  title: string;
+  collapsible: boolean;
+  open: boolean;
+  gap: number;
+  slot: SlotResolver<"RecordForm">;
+  onToggle: () => void;
+  children: ReactNode;
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { hovered, pressed, focusVisible, interactionProps } = useInteraction();
+  const focusRing = useFocusRing(focusVisible);
+  const contentId = useId();
+  const heading = (
+    <Text variant="label" style={slot("sectionTitle", styles.sectionTitle)}>
+      {title}
+    </Text>
+  );
+
+  if (!collapsible) {
+    return (
+      <View
+        testID={`form-section-${index}`}
+        style={slot("section", [styles.section, styles.sectionDivider])}
+      >
+        <View
+          role="heading"
+          {...webProps({ "aria-level": 3 })}
+          style={slot("sectionHeader", styles.sectionHeader)}
+        >
+          {heading}
+        </View>
+        <View style={slot("sectionContent", styles.sectionContent)}>
+          {children}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      testID={`form-section-${index}`}
+      style={slot("section", [styles.section, styles.sectionDivider])}
+    >
+      <View role="heading" {...webProps({ "aria-level": 3 })}>
+        <Pressable
+          {...interactionProps}
+          {...webProps({ "aria-controls": contentId })}
+          role="button"
+          aria-label={title}
+          aria-expanded={open}
+          onPress={onToggle}
+          testID={`form-section-toggle-${index}`}
+          style={slot("sectionHeader", [
+            styles.sectionToggle,
+            hovered && styles.sectionToggleHovered,
+            pressed && styles.sectionTogglePressed,
+            focusRing,
+          ])}
+        >
+          {heading}
+          <Chevron
+            open={open}
+            size={16}
+            color={colors.textMuted}
+            style={undefined}
+          />
+        </Pressable>
+      </View>
+      <Collapsible
+        open={open}
+        gap={gap}
+        slide
+        id={contentId}
+        testID={`form-section-content-${index}`}
+      >
+        <View
+          role="region"
+          aria-label={title}
+          style={slot("sectionContent", styles.sectionContent)}
+        >
+          {children}
+        </View>
+      </Collapsible>
+    </View>
+  );
+};
+
 const SuggestionRow = <Name extends string>({
   field,
   proposal: { previousValue, confidence, reason },
@@ -541,56 +816,93 @@ const SuggestionRow = <Name extends string>({
   );
 };
 
-const useStyles = createThemedStyles(({ colors, density, radii, spacing }) => ({
-  scrollRoot: { alignSelf: "stretch", flex: 1, minHeight: 0 },
-  scrollBody: { flex: 1, minHeight: 0 },
-  form: {
-    alignSelf: "stretch",
-    gap: getDensityScale(density).space(spacing.lg),
+const useStyles = createThemedStyles(
+  ({ borders, colors, density, radii, spacing }) => {
+    const { space } = getDensityScale(density);
+    return {
+      scrollRoot: { alignSelf: "stretch", flex: 1, minHeight: 0 },
+      scrollBody: { flex: 1, minHeight: 0 },
+      form: {
+        alignSelf: "stretch",
+        gap: space(spacing.lg),
+      },
+      section: {
+        alignSelf: "stretch",
+        gap: space(spacing.lg),
+      },
+      sectionDivider: {
+        borderTopColor: colors.border,
+        borderTopWidth: borders.width,
+        paddingTop: space(spacing.lg),
+      },
+      sectionHeader: {
+        alignItems: "center",
+        flexDirection: "row",
+        justifyContent: "space-between",
+      },
+      sectionToggle: {
+        alignItems: "center",
+        borderRadius: radii.sm,
+        flexDirection: "row",
+        gap: spacing.sm,
+        justifyContent: "space-between",
+        marginHorizontal: -spacing.xs,
+        marginVertical: -spacing.xs,
+        paddingHorizontal: spacing.xs,
+        paddingVertical: spacing.xs,
+      },
+      sectionToggleHovered: { backgroundColor: colors.surfaceHover },
+      sectionTogglePressed: { backgroundColor: colors.surfacePressed },
+      sectionTitle: { color: colors.text, fontWeight: "600" },
+      sectionContent: {
+        alignSelf: "stretch",
+        gap: space(spacing.lg),
+      },
+      field: { alignSelf: "stretch" },
+      fieldFullWidth: { alignSelf: "stretch", width: "100%" },
+      fieldSuggested: {
+        backgroundColor: colors.accentSoft,
+        borderLeftColor: colors.accent,
+        borderLeftWidth: 3,
+        borderRadius: radii.sm,
+        gap: spacing.sm,
+        padding: spacing.md,
+      },
+      suggestion: {
+        alignItems: "center",
+        columnGap: spacing.md,
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "space-between",
+        rowGap: spacing.xs,
+      },
+      suggestionText: {
+        alignItems: "center",
+        columnGap: spacing.sm,
+        flexDirection: "row",
+        flexGrow: 1,
+        flexShrink: 1,
+        flexWrap: "wrap",
+        rowGap: spacing.xs,
+      },
+      // The field around it already has the badge's own tint.
+      suggestionBadge: { backgroundColor: colors.surface },
+      suggestionDetail: { flexShrink: 1 },
+      suggestionActions: { flexDirection: "row", gap: spacing.xs },
+      footerWide: {
+        alignItems: "center",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: spacing.md,
+        justifyContent: "space-between",
+      },
+      footerNarrow: { alignSelf: "stretch", gap: spacing.md },
+      footerSlot: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+      actionsTrailing: { marginLeft: "auto" },
+      scrollPinned: { paddingBottom: spacing.lg },
+      note: { marginTop: spacing.xs },
+      pinned: { paddingHorizontal: 0 },
+      footerStack: { gap: space(spacing.md) },
+    };
   },
-  field: { alignSelf: "stretch" },
-  fieldFullWidth: { alignSelf: "stretch", width: "100%" },
-  fieldSuggested: {
-    backgroundColor: colors.accentSoft,
-    borderLeftColor: colors.accent,
-    borderLeftWidth: 3,
-    borderRadius: radii.sm,
-    gap: spacing.sm,
-    padding: spacing.md,
-  },
-  suggestion: {
-    alignItems: "center",
-    columnGap: spacing.md,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: spacing.xs,
-  },
-  suggestionText: {
-    alignItems: "center",
-    columnGap: spacing.sm,
-    flexDirection: "row",
-    flexGrow: 1,
-    flexShrink: 1,
-    flexWrap: "wrap",
-    rowGap: spacing.xs,
-  },
-  // The field around it already has the badge's own tint.
-  suggestionBadge: { backgroundColor: colors.surface },
-  suggestionDetail: { flexShrink: 1 },
-  suggestionActions: { flexDirection: "row", gap: spacing.xs },
-  footerWide: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.md,
-    justifyContent: "space-between",
-  },
-  footerNarrow: { alignSelf: "stretch", gap: spacing.md },
-  footerSlot: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  actionsTrailing: { marginLeft: "auto" },
-  scrollPinned: { paddingBottom: spacing.lg },
-  note: { marginTop: spacing.xs },
-  pinned: { paddingHorizontal: 0 },
-  footerStack: { gap: getDensityScale(density).space(spacing.md) },
-}));
+);
