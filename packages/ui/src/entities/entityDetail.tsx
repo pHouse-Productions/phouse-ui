@@ -546,6 +546,7 @@ export const GeneratedEntityDetail = <Viewer, Ref extends string>({
           visible={deleteOpen}
           onClose={() => setDeleteOpen(false)}
           onConfirm={confirmDelete}
+          formatError={config.formatError}
           variant="destructive"
           title={`Delete ${entity.noun.singular}?`}
           description={entity.ui.copy?.deleteWarning}

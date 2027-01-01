@@ -46,7 +46,7 @@ type ConfirmDialogBaseProps = SlotProps<"ConfirmDialog"> & {
    * Turns what `onConfirm` threw into words for people. Without it, or without an
    * answer, the message asks to check the connection.
    */
-  formatError?: (error: unknown) => string;
+  formatError?: (error: unknown) => string | undefined;
   /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
   dismissKeyboardOnOpen?: boolean;
 };
@@ -125,7 +125,8 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
     error !== undefined
       ? error || null
       : hitl.hasFailed
-        ? formatError?.(hitl.error) || "Check your connection and try again."
+        ? formatError?.(hitl.error)?.trim() ||
+          "Check your connection and try again."
         : null;
   const hasBody = Boolean(children) || needsAcknowledgement || problem !== null;
   return (

@@ -40,6 +40,16 @@ export type UseRecordFormOptions<Schema extends RecordFormSchema> = {
   ) => void;
   /** Goes back to `initialValues` after a successful submit. */
   resetOnSubmit?: boolean;
+  /**
+   * Turns what `onSubmit` threw into words for people, shown as `submitError`.
+   * Without it, or without an answer, the message is a general one.
+   */
+  formatError?: (error: unknown) => string | undefined;
+  /**
+   * Something outside `fields` changed too, such as a picked file. Counts towards
+   * `isDirty`. You own it, so set it to false after a save or a reset.
+   */
+  extraDirty?: boolean;
 };
 
 export type SetValueOptions = {
@@ -72,7 +82,7 @@ export type RecordFormState<
   /** A problem with the whole form or with saving it. */
   submitError: string | null;
   isValid: boolean;
-  /** The draft differs from the initial or last submitted values. */
+  /** The draft differs from the initial or last submitted values, or `extraDirty` is on. */
   isDirty: boolean;
   isSubmitting: boolean;
   /** Increments on each `reset()` so companions like `useAiFormFill` can reset too. */
@@ -80,11 +90,14 @@ export type RecordFormState<
   mode?: RecordFormMode;
   /** What the form started with, when it has a `defaultDraft`. */
   seededValues?: Readonly<Record<string, unknown>>;
-  /** Checks, then submits once. Resolves to true when it was saved. */
+  /**
+   * Checks, then submits once. Resolves to true when it was saved, and to false when
+   * `reset` ran before the save ended.
+   */
   handleSubmit: (
     options?: Pick<UseRecordFormOptions<Schema>, "onInvalid">,
   ) => Promise<boolean>;
-  /** Goes back to the current `initialValues`. */
+  /** Goes back to the current `initialValues`, and ignores a save that still runs. */
   reset: () => void;
 };
 
@@ -146,6 +159,8 @@ export function useRecordForm({
   onSubmit,
   onInvalid,
   resetOnSubmit = false,
+  formatError,
+  extraDirty = false,
 }: UseRecordFormOptions<RecordFormSchema>): RecordFormState<
   RecordFormSchema,
   Record<string, unknown>
@@ -187,6 +202,8 @@ export function useRecordForm({
   const [isSubmitting, setSubmitting] = useState(false);
   const [resetCount, setResetCount] = useState(0);
   const running = useRef(false);
+  // A reset starts over, so a save that was still running then no longer counts.
+  const submitGeneration = useRef(0);
 
   useEffect(() => {
     const keep = owned.current;
@@ -216,6 +233,9 @@ export function useRecordForm({
   const blurField = (...names: string[]) =>
     setTouched((current) => new Set([...current, ...names]));
   const reset = () => {
+    submitGeneration.current += 1;
+    running.current = false;
+    setSubmitting(false);
     const next = createStart();
     seeded.current = next;
     owned.current = new Set();
@@ -289,7 +309,7 @@ export function useRecordForm({
     errors,
     submitError,
     isValid: result.success,
-    isDirty: !isSameDraft(draft, saved),
+    isDirty: Boolean(extraDirty) || !isSameDraft(draft, saved),
     isSubmitting,
     resetCount,
     mode,
@@ -319,23 +339,30 @@ export function useRecordForm({
         setSubmitError(result.formError);
         return false;
       }
+      const gen = submitGeneration.current;
+      const isCurrent = () => submitGeneration.current === gen;
       running.current = true;
       setSubmitting(true);
       setSubmitError(null);
       try {
         await onSubmit(result.data);
+        if (!isCurrent()) return false;
         if (resetOnSubmit) reset();
         else {
           setSaved(draft);
           owned.current = null;
         }
         return true;
-      } catch {
-        setSubmitError("Your changes were not saved. Try again.");
+      } catch (err) {
+        if (!isCurrent()) return false;
+        const formatted = formatError?.(err)?.trim();
+        setSubmitError(formatted || "Your changes were not saved. Try again.");
         return false;
       } finally {
-        running.current = false;
-        setSubmitting(false);
+        if (isCurrent()) {
+          running.current = false;
+          setSubmitting(false);
+        }
       }
     },
     reset,

@@ -19,6 +19,16 @@ export type UseRecordFormOptions<Schema extends RecordFormSchema> = {
     path?: string) => void;
     /** Goes back to `initialValues` after a successful submit. */
     resetOnSubmit?: boolean;
+    /**
+     * Turns what `onSubmit` threw into words for people, shown as `submitError`.
+     * Without it, or without an answer, the message is a general one.
+     */
+    formatError?: (error: unknown) => string | undefined;
+    /**
+     * Something outside `fields` changed too, such as a picked file. Counts towards
+     * `isDirty`. You own it, so set it to false after a save or a reset.
+     */
+    extraDirty?: boolean;
 };
 export type SetValueOptions = {
     /**
@@ -39,7 +49,7 @@ export type RecordFormState<Schema extends RecordFormSchema, TValues extends Rea
     /** A problem with the whole form or with saving it. */
     submitError: string | null;
     isValid: boolean;
-    /** The draft differs from the initial or last submitted values. */
+    /** The draft differs from the initial or last submitted values, or `extraDirty` is on. */
     isDirty: boolean;
     isSubmitting: boolean;
     /** Increments on each `reset()` so companions like `useAiFormFill` can reset too. */
@@ -47,9 +57,12 @@ export type RecordFormState<Schema extends RecordFormSchema, TValues extends Rea
     mode?: RecordFormMode;
     /** What the form started with, when it has a `defaultDraft`. */
     seededValues?: Readonly<Record<string, unknown>>;
-    /** Checks, then submits once. Resolves to true when it was saved. */
+    /**
+     * Checks, then submits once. Resolves to true when it was saved, and to false when
+     * `reset` ran before the save ended.
+     */
     handleSubmit: (options?: Pick<UseRecordFormOptions<Schema>, "onInvalid">) => Promise<boolean>;
-    /** Goes back to the current `initialValues`. */
+    /** Goes back to the current `initialValues`, and ignores a save that still runs. */
     reset: () => void;
 };
 /**

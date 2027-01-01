@@ -14,6 +14,8 @@ export type RecordFormLayout = {
     footer: ReactNode;
     isDirty: boolean;
     isSubmitting: boolean;
+    /** The record was saved, but a step after it failed. Saving again retries that step. */
+    afterSavePending?: boolean;
 };
 /** One visual group of fields inside `RecordForm`. */
 export type RecordFormSection<Name extends string = string, TValues = Readonly<Record<string, unknown>>> = {
@@ -42,7 +44,7 @@ export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Rea
 } | {
     /**
      * Drives the form from outside, such as with `useOperationForm` in
-     * app-kit. It brings its own `onSubmit`.
+     * app-kit. It brings its own `onSubmit` and `formatError`.
      */
     form: RecordFormState<Schema, TValues>;
     onSubmit?: undefined;
@@ -77,6 +79,13 @@ export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Rea
      * with `footerDock={footer}`.
      */
     renderLayout?: (layout: RecordFormLayout) => ReactNode;
+    /** Passed on to `renderLayout`, for a form that saves in two steps. */
+    afterSavePending?: boolean;
+    /**
+     * Runs with true once there are unsaved changes, and with false when they are
+     * saved, undone or gone with the form.
+     */
+    onDirtyChange?: (dirty: boolean) => void;
     /** Set false to leave out the iOS bar with Previous, Next and Done. */
     keyboardToolbar?: boolean;
     /** Turns off saving and says why, such as "Files are still uploading." */
@@ -84,5 +93,5 @@ export type RecordFormProps<Schema extends RecordFormSchema, TValues extends Rea
     /** More controls above the buttons, such as a `FileField`. */
     children?: ReactNode;
 };
-export declare const RecordForm: <Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>>({ onCancel, submitLabel, cancelLabel, onAiFill, aiFill, renderField, columns, scrollRef, scrollEnabled, footerSlot, pinnedFooter, renderLayout, keyboardToolbar, waitingFor, children, form: givenForm, onSubmit, styles: slotStyles, style, fields: givenFields, sections, ...options }: RecordFormProps<Schema, TValues>) => string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
+export declare const RecordForm: <Schema extends RecordFormSchema, TValues extends Readonly<Record<string, unknown>> = Record<string, unknown>>({ onCancel, submitLabel, cancelLabel, onAiFill, aiFill, renderField, columns, scrollRef, scrollEnabled, footerSlot, pinnedFooter, renderLayout, afterSavePending, onDirtyChange, keyboardToolbar, waitingFor, children, form: givenForm, onSubmit, styles: slotStyles, style, fields: givenFields, sections, ...options }: RecordFormProps<Schema, TValues>) => string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
 export {};

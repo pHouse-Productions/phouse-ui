@@ -31,7 +31,7 @@ type ConfirmDialogBaseProps = SlotProps<"ConfirmDialog"> & {
      * Turns what `onConfirm` threw into words for people. Without it, or without an
      * answer, the message asks to check the connection.
      */
-    formatError?: (error: unknown) => string;
+    formatError?: (error: unknown) => string | undefined;
     /** Closes the phone keyboard on open. Turn it off to keep someone typing. */
     dismissKeyboardOnOpen?: boolean;
 };

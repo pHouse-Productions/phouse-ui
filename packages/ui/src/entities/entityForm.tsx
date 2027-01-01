@@ -374,12 +374,16 @@ const toRecordFormField = <Viewer, Ref extends string>(
       : undefined,
   };
 
+  // A cleared reference is no reference. Where null is allowed, save that.
+  const blankAsNull = hint.format?.as === "ref" ? true : undefined;
+
   // Escape-hatch level (a): per-field custom editor rendered as JSX element.
   if (binding?.editor) {
     const Editor = binding.editor;
     return {
       ...base,
       kind: "custom",
+      blankAsNull,
       renderField: (renderProps) => <Editor {...renderProps} />,
     };
   }
@@ -388,7 +392,7 @@ const toRecordFormField = <Viewer, Ref extends string>(
   const widget = hint.widget;
 
   if (widget === "custom" || format?.as === "custom") {
-    return { ...base, kind: "custom" };
+    return { ...base, kind: "custom", blankAsNull };
   }
   if (widget === "money" || format?.as === "money") {
     return { ...base, kind: "money", placeholder: hint.placeholder };
@@ -415,6 +419,7 @@ const toRecordFormField = <Viewer, Ref extends string>(
     return {
       ...base,
       kind: "custom",
+      blankAsNull,
       defaultValue: "",
       renderField: (renderProps) => (
         <RefPickerControl
@@ -546,7 +551,7 @@ export const GeneratedEntityForm = <Viewer, Ref extends string>({
   const source = bindings.source ?? resolveSource(props.of);
 
   // Saved-ID retry guard + last-saved payload snapshot so a failing `afterSave`
-  // never creates a duplicate row on retry and syncs edits when `update` exists.
+  // never saves the same values twice on retry and syncs edits when `update` exists.
   const guardRef = useRef(createAfterSaveGuard<Record<string, unknown>>());
   const savedPayloadRef = useRef<Record<string, unknown> | null>(null);
   const [pendingAfterSaveRow, setPendingAfterSaveRow] = useState<Record<
@@ -557,6 +562,7 @@ export const GeneratedEntityForm = <Viewer, Ref extends string>({
     ((row: Record<string, unknown>) => void | Promise<void>) | null
   >(null);
   const [waitingFor, setWaitingFor] = useState<string | undefined>(undefined);
+  const [extraDirty, setExtraDirty] = useState(false);
 
   const registerAfterSave = useCallback(
     (fn: ((row: any) => void | Promise<void>) | null) => {
@@ -668,6 +674,11 @@ export const GeneratedEntityForm = <Viewer, Ref extends string>({
       });
     }
 
+    /** Saves for the first time. */
+    let save: () => Promise<Record<string, unknown>>;
+    // Edit-style snapshot preserving explicit `undefined` keys so clearing an
+    // optional field on a post-failed-`afterSave` retry is sent to `update`.
+    let snapshot: Record<string, unknown>;
     if (mode === "create") {
       // Preserve defaults ONLY for keys not rendered on the form (and when no
       // custom `toInput` mapper owns the final key set), so cleared optional
@@ -685,65 +696,63 @@ export const GeneratedEntityForm = <Viewer, Ref extends string>({
         mapped,
         fixed: props.fixed,
       });
-      // Edit-style snapshot preserving explicit `undefined` keys so clearing an
-      // optional field on a post-failed-`afterSave` retry is sent to `update`.
-      const retryPatch: Record<string, unknown> = {
-        ...(nonFormDefaults ?? {}),
-        ...mapped,
-        ...(props.fixed ?? {}),
-      };
       const createFn = bindings.create ?? source.mutate.create;
-      try {
-        const saved = await guardRef.current.run({
-          create: async () => {
-            const created = await createFn(createPayload);
-            savedPayloadRef.current = retryPatch;
-            setPendingAfterSaveRow(created);
-            return created;
-          },
-          onRetryExisting: async (existing) => {
-            const prevSnapshot = savedPayloadRef.current ?? {};
-            const patchToSend: Record<string, unknown> = { ...retryPatch };
-            for (const prevKey of Object.keys(prevSnapshot)) {
-              if (!Object.hasOwn(patchToSend, prevKey)) {
-                patchToSend[prevKey] = undefined;
-              }
-            }
-            if (
-              typeof updateFn === "function" &&
-              entity.access.update(viewer, existing) &&
-              !areValuesEqual(patchToSend, prevSnapshot)
-            ) {
-              const updated = await updateFn(
-                getEntityKey(entity, existing),
-                patchToSend,
-              );
-              savedPayloadRef.current = patchToSend;
-              setPendingAfterSaveRow(updated);
-              return updated;
-            }
-            return existing;
-          },
-          steps: afterSaveSteps,
-        });
-        savedPayloadRef.current = null;
-        setPendingAfterSaveRow(null);
-        props.onSaved?.(saved);
-        return;
-      } catch (err) {
-        const saved = guardRef.current.getSavedRow();
-        if (saved) setPendingAfterSaveRow(saved);
-        throw err;
-      }
+      save = () => createFn(createPayload);
+      snapshot = { ...nonFormDefaults, ...mapped, ...props.fixed };
+    } else {
+      const patch = props.fixed ? { ...mapped, ...props.fixed } : mapped;
+      const id = props.row ? getEntityKey(entity, props.row) : "";
+      save = () => updateFn(id, patch);
+      snapshot = patch;
     }
 
-    const patch = props.fixed ? { ...mapped, ...props.fixed } : mapped;
-    const id = props.row ? getEntityKey(entity, props.row) : "";
-    const saved = await updateFn(id, patch);
-    for (const step of afterSaveSteps) {
-      await step.fn(saved);
+    // A reset, record switch or unmount replaces the guard, so a save that was still
+    // running then cannot leave its state on the next record or report it as saved.
+    const guard = guardRef.current;
+    const isCurrent = () => guardRef.current === guard;
+    let saved: Record<string, unknown>;
+    try {
+      saved = await guard.run({
+        create: async () => {
+          const first = await save();
+          if (isCurrent()) savedPayloadRef.current = snapshot;
+          return first;
+        },
+        onRetryExisting: async (existing) => {
+          const prevSnapshot = savedPayloadRef.current ?? {};
+          const patchToSend: Record<string, unknown> = { ...snapshot };
+          for (const prevKey of Object.keys(prevSnapshot)) {
+            if (!Object.hasOwn(patchToSend, prevKey)) {
+              patchToSend[prevKey] = undefined;
+            }
+          }
+          if (
+            typeof updateFn === "function" &&
+            entity.access.update(viewer, existing) &&
+            !areValuesEqual(patchToSend, prevSnapshot)
+          ) {
+            const updated = await updateFn(
+              getEntityKey(entity, existing),
+              patchToSend,
+            );
+            if (isCurrent()) savedPayloadRef.current = patchToSend;
+            return updated;
+          }
+          return existing;
+        },
+        steps: afterSaveSteps,
+      });
+    } catch (err) {
+      const savedRow = guard.getSavedRow();
+      if (savedRow && isCurrent()) setPendingAfterSaveRow(savedRow);
+      throw err;
     }
-    props.onSaved?.(saved);
+    if (isCurrent()) {
+      savedPayloadRef.current = null;
+      setPendingAfterSaveRow(null);
+      setExtraDirty(false);
+      props.onSaved?.(saved);
+    }
   };
 
   const form = useRecordForm({
@@ -752,13 +761,33 @@ export const GeneratedEntityForm = <Viewer, Ref extends string>({
     mode,
     initialValues,
     onSubmit: handleSubmit,
+    formatError: config.formatError,
+    extraDirty,
   });
 
-  useEffect(() => {
-    guardRef.current.reset();
-    savedPayloadRef.current = null;
+  // Cleared while rendering, before the effects of `Extra` run, so what `Extra`
+  // reports for the next record is kept.
+  const draftKey = serializeKeyPart([
+    props.of,
+    mode,
+    rowKey,
+    fixedKey,
+    form.resetCount,
+  ]);
+  const [lastDraftKey, setLastDraftKey] = useState(draftKey);
+  if (draftKey !== lastDraftKey) {
+    setLastDraftKey(draftKey);
     setPendingAfterSaveRow(null);
-  }, [props.of, mode, rowKey, fixedKey, form.resetCount]);
+    setExtraDirty(false);
+  }
+  // A cleanup, so it also runs when the form goes away with a save still running.
+  useEffect(
+    () => () => {
+      guardRef.current = createAfterSaveGuard();
+      savedPayloadRef.current = null;
+    },
+    [props.of, mode, rowKey, fixedKey, form.resetCount],
+  );
 
   const Extra = bindings.form?.Extra;
   const Footer = bindings.form?.Footer;
@@ -778,6 +807,8 @@ export const GeneratedEntityForm = <Viewer, Ref extends string>({
       cancelLabel={props.cancelLabel}
       onCancel={props.onCancel}
       renderLayout={props.renderLayout}
+      afterSavePending={pendingAfterSaveRow !== null}
+      onDirtyChange={props.onDirtyChange}
       pinnedFooter={props.pinnedFooter}
       scrollEnabled={props.scrollEnabled}
       waitingFor={waitingFor}
@@ -800,6 +831,9 @@ export const GeneratedEntityForm = <Viewer, Ref extends string>({
           viewer={viewer}
           registerAfterSave={registerAfterSave}
           setWaitingFor={setWaitingFor}
+          setExtraDirty={setExtraDirty}
+          afterSavePending={pendingAfterSaveRow !== null}
+          savedRow={pendingAfterSaveRow ?? undefined}
           reset={form.reset}
         />
       ) : null}

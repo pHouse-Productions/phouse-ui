@@ -32,6 +32,7 @@ type ParseParams = {
 type FieldSchema = {
     safeParse(value: unknown): {
         success: boolean;
+        data?: unknown;
     };
 };
 type Shape = Readonly<Record<string, FieldSchema>>;
@@ -112,6 +113,11 @@ type RecordFormCustomFieldBase<Name extends string = string, TValues = FormValue
     type?: "custom";
     /** Initial value used when `initialValues[name]` is undefined. */
     defaultValue?: unknown;
+    /**
+     * Submits an empty string as null when the schema allows null. So does a value
+     * nobody set, unless the schema lets it be missing.
+     */
+    blankAsNull?: boolean;
     /** Formats a draft value for AI suggestion "Was …" descriptions. */
     formatValue?: (value: unknown) => string;
 };
@@ -255,7 +261,7 @@ export declare const parseNumber: (text: string) => number | undefined;
  * Turns the draft into schema input. A blank optional field becomes undefined,
  * so `z.email().optional()` accepts it and `.default()` applies. A blank date or
  * time becomes null when the schema only allows that, and so does a hidden field.
- * Custom fields pass through.
+ * Custom fields pass through, except a blank one with `blankAsNull`.
  */
 export declare const coerceDraft: (schema: RecordFormSchema, fields: readonly RecordFormField[], draft: Readonly<Record<string, unknown>>) => Record<string, unknown>;
 export declare const validateDraft: <Schema extends RecordFormSchema>(schema: Schema, fields: readonly RecordFormField[], draft: Readonly<Record<string, unknown>>) => RecordFormResult<RecordFormOutput<Schema>>;

@@ -703,6 +703,7 @@ const EntityListContent = <Viewer, Ref extends string>({
         visible={deleteIds !== null}
         onClose={() => setDeleteIds(null)}
         onConfirm={confirmDelete}
+        formatError={config.formatError}
         variant="destructive"
         title={
           deleteIds && deleteIds.length > 1

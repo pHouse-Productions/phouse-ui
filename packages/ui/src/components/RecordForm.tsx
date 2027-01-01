@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -66,6 +67,8 @@ export type RecordFormLayout = {
   footer: ReactNode;
   isDirty: boolean;
   isSubmitting: boolean;
+  /** The record was saved, but a step after it failed. Saving again retries that step. */
+  afterSavePending?: boolean;
 };
 
 /** One visual group of fields inside `RecordForm`. */
@@ -109,7 +112,7 @@ export type RecordFormProps<
     | {
         /**
          * Drives the form from outside, such as with `useOperationForm` in
-         * app-kit. It brings its own `onSubmit`.
+         * app-kit. It brings its own `onSubmit` and `formatError`.
          */
         form: RecordFormState<Schema, TValues>;
         onSubmit?: undefined;
@@ -152,6 +155,13 @@ export type RecordFormProps<
      * with `footerDock={footer}`.
      */
     renderLayout?: (layout: RecordFormLayout) => ReactNode;
+    /** Passed on to `renderLayout`, for a form that saves in two steps. */
+    afterSavePending?: boolean;
+    /**
+     * Runs with true once there are unsaved changes, and with false when they are
+     * saved, undone or gone with the form.
+     */
+    onDirtyChange?: (dirty: boolean) => void;
     /** Set false to leave out the iOS bar with Previous, Next and Done. */
     keyboardToolbar?: boolean;
     /** Turns off saving and says why, such as "Files are still uploading." */
@@ -247,6 +257,8 @@ export const RecordForm = <
   footerSlot,
   pinnedFooter = false,
   renderLayout,
+  afterSavePending = false,
+  onDirtyChange,
   keyboardToolbar = true,
   waitingFor,
   children,
@@ -271,6 +283,16 @@ export const RecordForm = <
     onSubmit,
   });
   const form = givenForm ?? ownForm;
+  // A form driven from outside does not know about `extraDirty` given here.
+  const isDirty = form.isDirty || Boolean(options.extraDirty);
+  const reportDirty = useEffectEvent((dirty: boolean) =>
+    onDirtyChange?.(dirty),
+  );
+  useEffect(() => {
+    if (!isDirty) return;
+    reportDirty(true);
+    return () => reportDirty(false);
+  }, [isDirty]);
   const { mode: aiFillMode, mapValue, ...aiFillBarProps } = aiFill ?? {};
   const mode = options.mode ?? form.mode ?? "create";
   const fields = applyFormMode(resolveFields(options.schema, flatFields), mode);
@@ -612,8 +634,9 @@ export const RecordForm = <
     return renderLayout({
       body: plainForm(content),
       footer: <View style={styles.footerStack}>{footer}</View>,
-      isDirty: form.isDirty,
+      isDirty,
       isSubmitting: form.isSubmitting,
+      afterSavePending,
     });
 
   if (pinnedFooter || scrollRef !== undefined || scrollEnabled !== undefined)

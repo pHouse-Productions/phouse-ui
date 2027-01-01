@@ -54,11 +54,27 @@ describe("when onConfirm fails", () => {
     expect(text()).not.toContain(generic);
   });
 
-  it("falls back when formatError has nothing to say", async () => {
-    render(dialog({ onConfirm: reject("x"), formatError: () => "" }));
+  it.each(["", " \t\n", undefined])(
+    "falls back when formatError answers %j",
+    async (answer) => {
+      render(dialog({ onConfirm: reject("x"), formatError: () => answer }));
+      press(getTestId("confirm-action"));
+      await wait();
+      expect(text()).toContain(generic);
+    },
+  );
+
+  it("passes on what was thrown when it is not an Error", async () => {
+    render(
+      dialog({
+        onConfirm: () => Promise.reject({ code: "locked" }),
+        formatError: (error) => `Code: ${(error as { code: string }).code}`,
+      }),
+    );
     press(getTestId("confirm-action"));
     await wait();
-    expect(text()).toContain(generic);
+    expect(text()).toContain("Code: locked");
+    expect(text()).not.toContain(generic);
   });
 });
 

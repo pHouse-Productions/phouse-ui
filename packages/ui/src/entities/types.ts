@@ -102,14 +102,26 @@ export type EntityFormExtraProps<Row, Viewer = unknown> = {
   readonly viewer: Viewer | undefined;
   /**
    * Registers an async post-save step (such as uploading a receipt).
-   * On create, if `afterSave` throws, retrying NEVER calls `create` a second
-   * time (updates changed fields via `update` when available, then retries `afterSave`).
+   * If `afterSave` throws, retrying NEVER saves the same values a second time
+   * (sends changed fields via `update` when available, then retries `afterSave`).
    */
   readonly registerAfterSave: (
     fn: ((row: Row) => void | Promise<void>) | null,
   ) => void;
   /** Optionally blocks submission with a status note (e.g. while uploading). */
   readonly setWaitingFor?: (reason: string | undefined) => void;
+  /**
+   * Marks the form as changed for something outside its fields, such as a picked
+   * file. Goes back to false after a save, a reset, or a switch to another record.
+   */
+  readonly setExtraDirty: (dirty: boolean) => void;
+  /**
+   * The record was saved, but `afterSave` failed. Stays true until a retry
+   * succeeds, also when the person edits fields or removes the file first.
+   */
+  readonly afterSavePending: boolean;
+  /** The record as saved, while `afterSavePending`. */
+  readonly savedRow?: Row;
   /** Resets the form draft and clears any pending post-save retry state. */
   readonly reset?: () => void;
 };
@@ -290,6 +302,7 @@ export type EntityFormProps<Ref extends string = string> = {
   readonly cancelLabel?: string;
   readonly columns?: GridColumns;
   readonly renderLayout?: RecordFormProps<any>["renderLayout"];
+  readonly onDirtyChange?: RecordFormProps<any>["onDirtyChange"];
   readonly pinnedFooter?: boolean;
   readonly scrollEnabled?: boolean;
 };
@@ -322,6 +335,11 @@ export type EntityUiConfig<Viewer, Ref extends string> = {
    * Shared code never reads `viewer.role` directly.
    */
   readonly matchesAudience?: AudienceMatcher<Viewer>;
+  /**
+   * Turns what a save, `afterSave` or delete threw into words for people. Without
+   * it, or without an answer, generated forms and dialogs show a general message.
+   */
+  readonly formatError?: (error: unknown) => string | undefined;
   /** Optional batch `<rel>.count` column resolver (single call per list, never N+1). */
   readonly useColumnCounts?: ColumnCountResolver<Viewer, Ref>;
   /**

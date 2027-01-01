@@ -35,7 +35,9 @@ type ParseParams = {
   ) => { message: string };
 };
 
-type FieldSchema = { safeParse(value: unknown): { success: boolean } };
+type FieldSchema = {
+  safeParse(value: unknown): { success: boolean; data?: unknown };
+};
 type Shape = Readonly<Record<string, FieldSchema>>;
 
 type SchemaBase = {
@@ -141,6 +143,11 @@ type RecordFormCustomFieldBase<
   type?: "custom";
   /** Initial value used when `initialValues[name]` is undefined. */
   defaultValue?: unknown;
+  /**
+   * Submits an empty string as null when the schema allows null. So does a value
+   * nobody set, unless the schema lets it be missing.
+   */
+  blankAsNull?: boolean;
   /** Formats a draft value for AI suggestion "Was …" descriptions. */
   formatValue?: (value: unknown) => string;
 };
@@ -431,7 +438,7 @@ export const parseNumber = (text: string): number | undefined => {
  * Turns the draft into schema input. A blank optional field becomes undefined,
  * so `z.email().optional()` accepts it and `.default()` applies. A blank date or
  * time becomes null when the schema only allows that, and so does a hidden field.
- * Custom fields pass through.
+ * Custom fields pass through, except a blank one with `blankAsNull`.
  */
 export const coerceDraft = (
   schema: RecordFormSchema,
@@ -451,7 +458,16 @@ const coerceFields = (
       const value = draft[name];
       if (!isFieldVisible(field, draft))
         return [name, getBlankValue(shape, name)];
-      if (field.kind === "custom") return [name, value];
+      if (field.kind === "custom")
+        return [
+          name,
+          field.blankAsNull &&
+          (value === "" ||
+            (value === undefined && !accepts(shape, name, undefined))) &&
+          allowsNull(shape, name)
+            ? null
+            : value,
+        ];
       if (field.kind === "rows") {
         const rowShape = getRowShape(shape?.[name]);
         return [
@@ -527,6 +543,12 @@ const getRowShape = (schema: FieldSchema | undefined): Shape | undefined => {
 
 const accepts = (shape: Shape | undefined, name: string, value: unknown) =>
   shape?.[name]?.safeParse(value).success ?? false;
+
+/** `z.coerce.string()` also takes null, but only to turn it into the text "null". */
+const allowsNull = (shape: Shape | undefined, name: string) => {
+  const result = shape?.[name]?.safeParse(null);
+  return result?.success === true && result.data !== "null";
+};
 
 const getBlankValue = (shape: Shape | undefined, name: string) =>
   !accepts(shape, name, undefined) && accepts(shape, name, null)
