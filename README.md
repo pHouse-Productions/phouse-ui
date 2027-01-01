@@ -37,7 +37,7 @@ Tested with Next.js 16.4, React 19.3, React Native Web 0.22 and Zod 4.6, without
 Both Turbopack and webpack work.
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.13
+npm install github:pHouse-Productions/phouse-ui#v0.1.14
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit
 ```
@@ -126,7 +126,7 @@ const request = vi.fn<Fetch>();
 ### Expo
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.13
+npm install github:pHouse-Productions/phouse-ui#v0.1.14
 npx expo install react-native-safe-area-context react-native-svg
 npm install lucide-react-native zod
 npm install @tanstack/react-query@5   # only for phouse-ui/app-kit

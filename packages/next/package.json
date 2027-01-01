@@ -1,6 +1,6 @@
 {
   "name": "@phouse/next",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "private": true,
   "description": "Next.js settings that let an app use @phouse/ui on React Native Web.",
   "type": "module",

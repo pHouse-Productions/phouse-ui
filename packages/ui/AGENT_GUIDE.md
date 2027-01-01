@@ -51,7 +51,7 @@ Pin a release. The newest is at the top of the
 [tags page](https://github.com/pHouse-Productions/phouse-ui/tags); put it after the `#`.
 
 ```sh
-npm install github:pHouse-Productions/phouse-ui#v0.1.13
+npm install github:pHouse-Productions/phouse-ui#v0.1.14
 npm install react-native-web react-native-safe-area-context react-native-svg lucide-react-native zod
 ```
 
