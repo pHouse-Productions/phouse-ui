@@ -1,5 +1,4 @@
-import type { GestureResponderEvent } from "react-native";
-import { isWeb } from "../platform/web";
+import { Platform, type GestureResponderEvent } from "react-native";
 import { opensElsewhere } from "./sideMenuModel";
 
 export type LinkTarget = {
@@ -17,7 +16,7 @@ export type LinkTarget = {
  * `onPress`.
  */
 export const getLinkProps = ({ href, onPress }: LinkTarget) => {
-  if (!isWeb || !href)
+  if (Platform.OS !== "web" || !href)
     return onPress && { role: "button" as const, onPress: () => onPress() };
   return {
     href,

@@ -401,6 +401,74 @@ describe("RecordDetailView compact mobile header", () => {
     expect(getTestId("detail-header-row").contains(extra)).toBe(false);
   });
 
+  it("renders optional leading slot on phone root detail views without onBack/onClose and alongside them", () => {
+    const onMenu = vi.fn();
+    const onBack = vi.fn();
+    const onClose = vi.fn();
+    setWindowWidth(390);
+    const { rerender } = render(
+      app(
+        <RecordDetailView
+          title="Downtown Clinic"
+          leading={
+            <IconButton
+              icon={Copy}
+              size="sm"
+              aria-label="Open menu"
+              onPress={onMenu}
+              testID="detail-menu"
+            />
+          }
+        />,
+      ),
+    );
+    expect(rowButtons()).toEqual(["Open menu"]);
+    press(getTestId("detail-menu"));
+    expect(onMenu).toHaveBeenCalledOnce();
+
+    // Preserves onBack and onClose order when combined with leading
+    rerender(
+      app(
+        <RecordDetailView
+          title="Downtown Clinic"
+          leading={
+            <IconButton
+              icon={Copy}
+              size="sm"
+              aria-label="Open menu"
+              onPress={onMenu}
+              testID="detail-menu"
+            />
+          }
+          onBack={onBack}
+          onClose={onClose}
+        />,
+      ),
+    );
+    expect(rowButtons()).toEqual(["Open menu", "Back", "Close"]);
+    expect(getComputedStyle(getTestId("detail-back")).marginLeft).not.toBe(
+      "-8px",
+    );
+    press(getTestId("detail-back"));
+    press(getTestId("detail-close"));
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+
+    // Omitting leading keeps existing onBack/onClose untouched
+    rerender(
+      app(
+        <RecordDetailView
+          title="Downtown Clinic"
+          onBack={onBack}
+          onClose={onClose}
+        />,
+      ),
+    );
+    expect(queryTestId("detail-menu")).toBeNull();
+    expect(getComputedStyle(getTestId("detail-back")).marginLeft).toBe("-8px");
+    expect(rowButtons()).toEqual(["Back", "Close"]);
+  });
+
   it("applies minWidth: 0 on HeaderTitle only when lines is defined and keeps headerExtra as a wrapping row", () => {
     setWindowWidth(1440);
     const { rerender } = render(

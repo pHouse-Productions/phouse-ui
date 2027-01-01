@@ -13,6 +13,8 @@
     "./theme/*": "./src/theme/*.ts",
     "./utils/*": "./src/utils/*.ts",
     "./markdown": "./src/components/markdownModel.ts",
+    "./records": "./src/records/index.ts",
+    "./records/core": "./src/records/core/index.ts",
     "./components/recordFormModel": "./src/components/recordFormModel.ts",
     "./AGENT_GUIDE.md": "./AGENT_GUIDE.md"
   },

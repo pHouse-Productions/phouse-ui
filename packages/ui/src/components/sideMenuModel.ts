@@ -112,8 +112,26 @@ type ClickModifiers = {
   metaKey?: boolean;
   ctrlKey?: boolean;
   shiftKey?: boolean;
+  button?: number;
+  nativeEvent?: {
+    metaKey?: boolean;
+    ctrlKey?: boolean;
+    shiftKey?: boolean;
+    button?: number;
+  };
 };
 
-/** A modified click asks the browser for a new tab or window. */
-export const opensElsewhere = (event: ClickModifiers): boolean =>
-  Boolean(event.metaKey || event.ctrlKey || event.shiftKey);
+/** A modified or non-primary click asks the browser for a new tab, window or menu. */
+export const opensElsewhere = (event: ClickModifiers): boolean => {
+  const source = event.nativeEvent ?? event;
+  return Boolean(
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    source.metaKey ||
+    source.ctrlKey ||
+    source.shiftKey ||
+    (typeof event.button === "number" && event.button !== 0) ||
+    (typeof source.button === "number" && source.button !== 0),
+  );
+};

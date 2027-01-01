@@ -83,6 +83,11 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
      * `secondaryActions`, or `overflowActions` instead.
      */
     headerExtra?: ReactNode;
+    /**
+     * Optional leading header control rendered before the back button and title,
+     * such as an `AppShellMenuButton` on phone root detail views.
+     */
+    leading?: ReactNode;
     onBack?: () => void;
     onClose?: () => void;
     metadata?: readonly DetailMetadata[];
@@ -118,4 +123,4 @@ export type RecordDetailViewProps<Tab extends string = string> = SlotProps<"Reco
  * in a `Drawer` with `hideHeader`, `scrollable={false}` and `size="full"`. There it
  * also has a button that widens the drawer to the whole window.
  */
-export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, subtitleHref, onSubtitlePress, breadcrumbs, status, badge, badges, aiAction, primaryAction, secondaryActions, overflowActions, headerExtra, onBack, onClose, metadata, schema, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, unmountInactiveTabs, loading, missing, missingMessage, error, onRetry, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;
+export declare const RecordDetailView: <Tab extends string = string>({ title, subtitle, subtitleHref, onSubtitlePress, breadcrumbs, status, badge, badges, aiAction, primaryAction, secondaryActions, overflowActions, headerExtra, leading, onBack, onClose, metadata, schema, metadataColumns, tabs, tab: controlledTab, defaultTab, onTabChange, unmountInactiveTabs, loading, missing, missingMessage, error, onRetry, scrollRef, scrollEnabled, children, footer, expandable, expanded, defaultExpanded, onExpandedChange, onExpand, expandHref, expandLabel, collapseLabel, styles: slotStyles, style, }: RecordDetailViewProps<Tab>) => import("react").JSX.Element;

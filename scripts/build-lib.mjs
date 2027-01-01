@@ -23,6 +23,9 @@ const serverSafeFiles = [
   "ui/utils/dateOnly.js",
   "ui/components/markdownModel.js",
 ];
+/** Server-safe subtrees whose modules may only import other modules inside the same subtree. */
+const serverSafeSubtrees = ["ui/records/core/"];
+const serverSafeEntries = [...serverSafeFiles, "ui/records/core/index.js"];
 const libraries = ["ui", "app-kit", nodeLibrary];
 const workspacePackages = new Map(
   libraries.map((name) => [`@phouse/${name}`, `${name}/index.js`]),
@@ -112,12 +115,25 @@ const finish = (file, text, files) => {
   if (/@phouse\/|workspace:/.test(result.replace(/^\s*(\/?\*|\/\/).*$/gm, "")))
     fail(`lib/${file} still names a workspace package.`);
   const isServerSafe = serverSafeFiles.includes(file);
+  const subtree = serverSafeSubtrees.find((prefix) => file.startsWith(prefix));
   if (isServerSafe && imports.length > 0)
     fail(`lib/${file} must work on a server, so it cannot import anything.`);
+  if (subtree) {
+    for (const { fileName } of imports) {
+      if (!fileName.startsWith("."))
+        fail(
+          `lib/${file} is server-safe and cannot import external module "${fileName}".`,
+        );
+      const target = toPosix(join(dirname(file), fileName));
+      if (!target.startsWith(subtree))
+        fail(`lib/${file} cannot import "${fileName}" outside ${subtree}.`);
+    }
+  }
   const isClientModule =
     file.endsWith(".js") &&
     !file.startsWith(`${nodeLibrary}/`) &&
-    !isServerSafe;
+    !isServerSafe &&
+    !subtree;
   return isClientModule ? `"use client";\n${result}` : result;
 };
 
@@ -136,7 +152,7 @@ const build = async (target) => {
 
 /** Loads each server entry the way an app does, through the package's `exports`. */
 const checkServerEntries = async () => {
-  for (const file of [`${nodeLibrary}/index.js`, ...serverSafeFiles]) {
+  for (const file of [`${nodeLibrary}/index.js`, ...serverSafeEntries]) {
     const [entry] =
       Object.entries(manifest.exports).find(
         ([, target]) => target.default === `./lib/${file}`,

@@ -49,6 +49,10 @@ describe("side menu model", () => {
   it("leaves modified clicks to the browser", () => {
     expect(opensElsewhere({ metaKey: true })).toBe(true);
     expect(opensElsewhere({ ctrlKey: true })).toBe(true);
+    expect(opensElsewhere({ shiftKey: true })).toBe(true);
+    expect(opensElsewhere({ button: 1 })).toBe(true);
+    expect(opensElsewhere({ button: 2 })).toBe(true);
+    expect(opensElsewhere({ button: 0 })).toBe(false);
     expect(opensElsewhere({})).toBe(false);
   });
 });

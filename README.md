@@ -24,6 +24,8 @@ needs no build tools for it.
 | `phouse-ui/app-kit`        | `@phouse/app-kit`           | Server lists, screens and forms               |
 | `phouse-ui/utils/dateOnly` | `@phouse/ui/utils/dateOnly` | Date functions without React, for servers too |
 | `phouse-ui/markdown`       | `@phouse/ui/markdown`       | Markdown to plain text without React          |
+| `phouse-ui/records`        | `@phouse/ui/records`        | Record relationships, counts, and breadcrumbs |
+| `phouse-ui/records/core`   | `@phouse/ui/records/core`   | Pure TypeScript record relationship helpers   |
 | `phouse-ui/next`           | `@phouse/next`              | `withPhouseUi()` for your `next.config` file  |
 
 The guides and the examples below use the workspace names. In your app, use the import
@@ -135,17 +137,17 @@ settings are needed.
 
 ### Versions
 
-| Package                          | Version               | Needed for             |
-| -------------------------------- | --------------------- | ---------------------- |
-| `react`                          | `^19.2.0`             | Everything             |
-| `zod`                            | `^3.23.0 \|\| ^4.0.0` | Everything             |
-| `lucide-react-native`            | `^1.0.0`              | Everything             |
-| `react-native-svg`               | `>=15`                | Everything             |
-| `react-native-safe-area-context` | `>=5`                 | Everything             |
-| `react-native`                   | `>=0.88`              | iOS, Android and types |
-| `react-dom`                      | `^19.2.0`             | Web                    |
-| `react-native-web`               | `>=0.21`              | Web                    |
-| `@tanstack/react-query`          | `^5.0.0`              | `phouse-ui/app-kit`    |
+| Package                          | Version               | Needed for                               |
+| -------------------------------- | --------------------- | ---------------------------------------- |
+| `react`                          | `^19.2.0`             | Everything                               |
+| `zod`                            | `^3.23.0 \|\| ^4.0.0` | Everything                               |
+| `lucide-react-native`            | `^1.0.0`              | Everything                               |
+| `react-native-svg`               | `>=15`                | Everything                               |
+| `react-native-safe-area-context` | `>=5`                 | Everything                               |
+| `react-native`                   | `>=0.88`              | iOS, Android and types                   |
+| `react-dom`                      | `^19.2.0`             | Web                                      |
+| `react-native-web`               | `>=0.21`              | Web                                      |
+| `@tanstack/react-query`          | `^5.0.0`              | `phouse-ui/app-kit`, `phouse-ui/records` |
 
 React 18 does not work. The components use `ref` as a prop and `useEffectEvent`, which
 came with React 19 and 19.2.

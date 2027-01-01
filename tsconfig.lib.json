@@ -13,6 +13,8 @@
   "files": [
     "packages/ui/src/index.ts",
     "packages/ui/src/platform/PortalProvider.web.tsx",
+    "packages/ui/src/records/index.ts",
+    "packages/ui/src/records/core/index.ts",
     "packages/app-kit/src/index.ts",
     "packages/next/src/index.ts"
   ]

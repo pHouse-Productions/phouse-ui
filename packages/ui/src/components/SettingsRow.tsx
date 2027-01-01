@@ -1,6 +1,6 @@
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { useContext, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { useFocusRing, useInteraction } from "../platform/useInteraction";
 import { useResponsive } from "../platform/useResponsive";
 import { useSlots, type SlotProps } from "../theme/slots";
@@ -9,6 +9,7 @@ import { getDensityScale } from "../tokens/density";
 import { textSize } from "../tokens/scales";
 import type { IconComponent } from "./icon";
 import { Collapsible } from "./Collapsible";
+import { getLinkProps } from "./linkProps";
 import { SettingsInsetContext } from "./SettingsGroup";
 import { SlotIcon } from "./SlotIcon";
 import { Text } from "./Text";
@@ -21,10 +22,16 @@ export type SettingsRowProps = SlotProps<"SettingsRow"> & {
   value?: string;
   /**
    * A control at the end, such as `<Switch hideLabel label="Alerts" … />`. A row
-   * with `onPress` shows a chevron without one.
+   * with `onPress` or `href` shows a chevron without one.
    */
   accessory?: ReactNode;
   onPress?: () => void;
+  /**
+   * Makes the row a real link on the web, so middle-click, Ctrl/Cmd-click and right-click
+   * behave natively. A normal left-click still calls `onPress` for SPA routing. Native
+   * uses `onPress`.
+   */
+  href?: string;
   destructive?: boolean;
   /** Shown right under the row, for a change that was not saved. */
   error?: string;
@@ -42,6 +49,7 @@ export const SettingsRow = ({
   value,
   accessory,
   onPress,
+  href,
   destructive = false,
   error,
   disabled = false,
@@ -59,6 +67,8 @@ export const SettingsRow = ({
   const focusRing = useFocusRing(focusVisible, -2);
   const { row } = getDensityScale(density);
   const quietInk = disabled ? colors.textSubtle : colors.textMuted;
+  const link = getLinkProps({ href: disabled ? undefined : href, onPress });
+  const isNavigable = Boolean(onPress || (Platform.OS === "web" && href));
 
   const content = (
     <>
@@ -99,7 +109,7 @@ export const SettingsRow = ({
           {value}
         </Text>
       )}
-      {onPress && accessory === undefined && !destructive && (
+      {isNavigable && accessory === undefined && !destructive && (
         <ChevronRight size={16} color={colors.textSubtle} strokeWidth={2} />
       )}
     </>
@@ -118,28 +128,45 @@ export const SettingsRow = ({
           pressed && !disabled && "rowPressed",
         ],
         [
-          onPress && hovered && !disabled && styles.hovered,
-          onPress && pressed && !disabled && styles.pressed,
+          link && hovered && !disabled && styles.hovered,
+          link && pressed && !disabled && styles.pressed,
         ],
         style,
       )}
     >
       <View style={styles.line}>
-        {onPress ? (
+        {link ? (
           <Pressable
             {...interactionProps}
-            role="button"
+            {...link}
+            role={
+              disabled && href && Platform.OS === "web" ? "link" : link.role
+            }
             aria-label={value === undefined ? label : `${label}, ${value}`}
             accessibilityHint={description}
             disabled={disabled}
-            onPress={onPress}
             testID={testID}
             style={slot("row", [...box, focusRing])}
           >
             {content}
           </Pressable>
         ) : (
-          <View testID={testID} style={slot("row", box)}>
+          <View
+            testID={testID}
+            role={disabled && Boolean(href) ? "link" : undefined}
+            aria-label={
+              disabled && href
+                ? value === undefined
+                  ? label
+                  : `${label}, ${value}`
+                : undefined
+            }
+            aria-disabled={disabled && Boolean(href) ? true : undefined}
+            accessibilityState={
+              disabled && Boolean(href) ? { disabled: true } : undefined
+            }
+            style={slot("row", box)}
+          >
             {content}
           </View>
         )}

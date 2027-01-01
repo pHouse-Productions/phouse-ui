@@ -156,6 +156,135 @@ describe("SettingsRow", () => {
     expect(document.body.textContent).not.toContain("Email alerts");
     expect(alerts()).toEqual(["That was not saved."]);
   });
+
+  it("renders a real link on web when href is passed, preserving modified and middle clicks", () => {
+    const onPress = vi.fn();
+    render(
+      <UIProvider>
+        <SettingsGroup title="Related">
+          <SettingsRow
+            label="Bookings"
+            value="12"
+            href="/clinics/c1/bookings"
+            onPress={onPress}
+            testID="rel-row"
+          />
+          <SettingsRow
+            label="Direct link"
+            href="/clinics/c1/direct"
+            testID="href-only-row"
+          />
+          <SettingsRow
+            label="Locked link"
+            href="/clinics/c1/locked"
+            disabled
+            testID="disabled-row"
+          />
+          <SettingsRow
+            label="Locked link with press"
+            href="/clinics/c1/locked-press"
+            onPress={onPress}
+            disabled
+            testID="disabled-both-row"
+          />
+        </SettingsGroup>
+      </UIProvider>,
+    );
+
+    const link = getRole("link", "Bookings, 12");
+    expect(link.tagName).toBe("A");
+    expect(link.getAttribute("href")).toBe("/clinics/c1/bookings");
+
+    // Plain left-click intercepts for SPA routing
+    const leftClick = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    });
+    act(() => {
+      link.dispatchEvent(leftClick);
+    });
+    expect(leftClick.defaultPrevented).toBe(true);
+    expect(onPress).toHaveBeenCalledOnce();
+
+    // href without onPress renders a real link and leaves plain clicks to the browser
+    const hrefOnly = getRole("link", "Direct link");
+    expect(hrefOnly.tagName).toBe("A");
+    expect(hrefOnly.getAttribute("href")).toBe("/clinics/c1/direct");
+    expect(hrefOnly.querySelector("svg")).not.toBeNull();
+    const directClick = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    });
+    act(() => {
+      hrefOnly.dispatchEvent(directClick);
+    });
+    expect(directClick.defaultPrevented).toBe(false);
+
+    // Modified, middle, and right clicks leave navigation to the browser
+    onPress.mockClear();
+    for (const init of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { button: 1 },
+      { button: 2 },
+    ]) {
+      const event = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      act(() => {
+        link.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(onPress).not.toHaveBeenCalled();
+
+    // Disabled row with href only exposes disabled link semantics and no live anchor
+    const disabledRow = getTestId("disabled-row");
+    expect(disabledRow.tagName).not.toBe("A");
+    expect(disabledRow.getAttribute("href")).toBeNull();
+    expect(disabledRow.getAttribute("role")).toBe("link");
+    expect(disabledRow.getAttribute("aria-label")).toBe("Locked link");
+    expect(disabledRow.getAttribute("aria-disabled")).toBe("true");
+
+    // Disabled row with both href and onPress suppresses link and press handler
+    const disabledBoth = getTestId("disabled-both-row");
+    expect(disabledBoth.tagName).not.toBe("A");
+    expect(disabledBoth.getAttribute("href")).toBeNull();
+    expect(disabledBoth.getAttribute("role")).toBe("link");
+    expect(disabledBoth.getAttribute("aria-label")).toBe(
+      "Locked link with press",
+    );
+    expect(disabledBoth.getAttribute("aria-disabled")).toBe("true");
+    press(disabledBoth);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it("preserves Pressable button behavior on native even when href is passed", () => {
+    Platform.OS = "ios";
+    const onPress = vi.fn();
+    render(
+      <UIProvider>
+        <SettingsGroup title="Related">
+          <SettingsRow
+            label="Bookings"
+            href="/clinics/c1/bookings"
+            onPress={onPress}
+            testID="native-row"
+          />
+        </SettingsGroup>
+      </UIProvider>,
+    );
+    const button = getRole("button", "Bookings");
+    expect(button.getAttribute("href")).toBeNull();
+    press(button);
+    expect(onPress).toHaveBeenCalledOnce();
+    Platform.OS = "web";
+  });
 });
 
 describe("Skeleton", () => {

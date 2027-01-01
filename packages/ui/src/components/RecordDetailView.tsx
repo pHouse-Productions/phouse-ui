@@ -127,6 +127,11 @@ export type RecordDetailViewProps<Tab extends string = string> =
        * `secondaryActions`, or `overflowActions` instead.
        */
       headerExtra?: ReactNode;
+      /**
+       * Optional leading header control rendered before the back button and title,
+       * such as an `AppShellMenuButton` on phone root detail views.
+       */
+      leading?: ReactNode;
       onBack?: () => void;
       onClose?: () => void;
       metadata?: readonly DetailMetadata[];
@@ -177,6 +182,7 @@ export const RecordDetailView = <Tab extends string = string>({
   secondaryActions = [],
   overflowActions = [],
   headerExtra,
+  leading,
   onBack,
   onClose,
   metadata = [],
@@ -246,6 +252,11 @@ export const RecordDetailView = <Tab extends string = string>({
     overflowActions,
     roomy,
   });
+  const hasLeading =
+    leading !== undefined &&
+    leading !== null &&
+    leading !== false &&
+    leading !== "";
   const hasHeaderExtra =
     headerExtra !== undefined &&
     headerExtra !== null &&
@@ -300,13 +311,14 @@ export const RecordDetailView = <Tab extends string = string>({
                   roomy ? styles.titleGroupRoomy : styles.titleGroupCompact,
                 ]}
               >
+                {leading}
                 {onBack && (
                   <IconButton
                     icon={ArrowLeft}
                     size="sm"
                     aria-label="Back"
                     onPress={() => onBack()}
-                    style={styles.backButton}
+                    style={!hasLeading && styles.backButton}
                     testID="detail-back"
                   />
                 )}

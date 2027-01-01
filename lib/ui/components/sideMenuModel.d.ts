@@ -57,7 +57,14 @@ type ClickModifiers = {
     metaKey?: boolean;
     ctrlKey?: boolean;
     shiftKey?: boolean;
+    button?: number;
+    nativeEvent?: {
+        metaKey?: boolean;
+        ctrlKey?: boolean;
+        shiftKey?: boolean;
+        button?: number;
+    };
 };
-/** A modified click asks the browser for a new tab or window. */
+/** A modified or non-primary click asks the browser for a new tab, window or menu. */
 export declare const opensElsewhere: (event: ClickModifiers) => boolean;
 export {};
